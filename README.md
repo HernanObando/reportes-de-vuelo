@@ -73,6 +73,9 @@ direccion.
 `npm run lint` hace cumplir automáticamente:
 
 - Los archivos de `components/` no importan `src/lib` ni `services/`.
+- Los archivos de `hooks/` no importan `src/lib`: pasan por `services/` del módulo.
+- `src/domain` no importa paquetes de React (`react*`, `@tanstack/react-*`, `react-hook-form`) ni nada de
+  `src/features`, `src/lib`, `src/app` o `src/shared`.
 - Ningún archivo importa el interior de otro módulo (`@/features/<módulo>/...` o rutas relativas hacia
   otro módulo).
 

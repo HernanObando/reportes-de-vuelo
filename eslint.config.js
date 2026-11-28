@@ -46,10 +46,12 @@ const HOOKS_SIN_LIB = {
     'Los hooks no usan src/lib directamente: pasa por services/ del módulo (components → hooks → services → lib).',
 }
 
+// Cualquier paquete de React: "react*" (react, react-dom, react-hook-form…) y "@tanstack/react-*".
 const DOMAIN_SIN_REACT = {
-  regex: '^react(-dom)?(/|$)',
+  regex: '^(react[^/]*|@tanstack/react-[^/]*)(/|$)',
   caseSensitive: true,
-  message: 'src/domain son reglas puras: no importa react ni react-dom.',
+  message:
+    'src/domain son reglas puras: no importa paquetes de React (react*, @tanstack/react-*, react-hook-form).',
 }
 
 const DOMAIN_SIN_CAPAS_DEL_PROYECTO = {
