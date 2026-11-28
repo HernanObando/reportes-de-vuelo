@@ -39,6 +39,26 @@ const COMPONENTES_SIN_SERVICES = {
     'Los componentes no usan services: pasa por un hook del módulo (components → hooks → services → lib).',
 }
 
+const HOOKS_SIN_LIB = {
+  regex: '^(@/|\\.{1,2}/)(.*/)?lib(/|$)',
+  caseSensitive: true,
+  message:
+    'Los hooks no usan src/lib directamente: pasa por services/ del módulo (components → hooks → services → lib).',
+}
+
+const DOMAIN_SIN_REACT = {
+  regex: '^react(-dom)?(/|$)',
+  caseSensitive: true,
+  message: 'src/domain son reglas puras: no importa react ni react-dom.',
+}
+
+const DOMAIN_SIN_CAPAS_DEL_PROYECTO = {
+  regex: '^(@/|(\\.\\./)+)(features|lib|app|shared)(/|$)',
+  caseSensitive: true,
+  message:
+    'src/domain no depende de nada del proyecto: no importa src/features, src/lib, src/app ni src/shared.',
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -62,11 +82,30 @@ export default defineConfig([
     },
   },
   {
+    // DOMAIN_SIN_CAPAS_DEL_PROYECTO ya prohíbe todo src/features, por eso no repite SOLO_INDEX.
+    files: ['src/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [DOMAIN_SIN_REACT, DOMAIN_SIN_CAPAS_DEL_PROYECTO] },
+      ],
+    },
+  },
+  {
     files: ['src/features/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
         { patterns: [SOLO_INDEX_DE_OTRO_MODULO, SIN_RELATIVAS_A_OTRO_MODULO] },
+      ],
+    },
+  },
+  {
+    files: ['src/features/*/hooks/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [SOLO_INDEX_DE_OTRO_MODULO, SIN_RELATIVAS_A_OTRO_MODULO, HOOKS_SIN_LIB] },
       ],
     },
   },
