@@ -1,0 +1,8 @@
+dist
+node_modules
+docs/legacy
+docs/plantillas
+docs/referencia
+Reporte de Vuelos
+graphify-out
+.claude/skills

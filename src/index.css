@@ -1,0 +1,44 @@
+:root {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2937;
+  background: #f9fafb;
+}
+
+body {
+  margin: 0;
+}
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.menu-lateral {
+  width: 220px;
+  background: #0f2a4a;
+  color: #fff;
+  padding: 1rem;
+}
+
+.menu-lateral ul {
+  list-style: none;
+  padding: 0;
+}
+
+.menu-lateral a {
+  display: block;
+  padding: 0.5rem;
+  color: #cbd5e1;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.menu-lateral a.active {
+  background: #1e40af;
+  color: #fff;
+}
+
+.contenido {
+  flex: 1;
+  padding: 1.5rem;
+}
