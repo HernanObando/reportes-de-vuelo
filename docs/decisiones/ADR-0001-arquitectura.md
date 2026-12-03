@@ -39,7 +39,11 @@ Regla de dependencias: `components → hooks → services → lib`, y cualquier 
 `domain` no depende de nada del proyecto. Un módulo usa a otro solo a través de su `index.ts`.
 
 Módulos: vuelos, horas, mantenimiento, tripulacion, programacion, aerocivil, reportes, configuracion,
-direccion.
+direccion y sesion.
+
+`sesion` se añadió en la Fase 1.3 (2026-12-03): inicio de sesión, estado de la sesión (usuario, perfil y
+rol) y pantallas de acceso. Sigue las mismas capas; `src/app` lo usa solo por su `index.ts` para proteger
+rutas y filtrar el menú por rol.
 
 ## Por qué no MVC clásico
 
