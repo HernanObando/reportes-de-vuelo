@@ -15,5 +15,13 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Cobertura de las reglas de negocio (npm run test:cobertura).
+    coverage: {
+      provider: 'v8',
+      include: ['src/domain/**/*.ts'],
+      exclude: ['src/domain/**/*.test.ts', 'src/domain/__legacy__/**'],
+      // skipFull: false para listar también los archivos con 100 %.
+      reporter: [['text', { skipFull: false }]],
+    },
   },
 })

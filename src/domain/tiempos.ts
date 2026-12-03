@@ -1,0 +1,119 @@
+/**
+ * Tiempos de un vuelo: horas "HH:MM" de 24 h, duraciones en minutos enteros y
+ * validaciones del registro de vuelo. Reglas del prototipo (docs/legacy/reportes_vuelo.html)
+ * y ADR-0003. Funciones puras: sin React, sin E/S.
+ */
+
+export const MINUTOS_POR_DIA = 1440
+
+/** Mismo patrón que `m()` del prototipo (línea 105): 00:00 a 23:59, dos dígitos en la hora. */
+const PATRON_HORA_24H = /^([01]\d|2[0-3]):[0-5]\d$/
+
+function exigirMinutosEnteros(minutos: number, nombre: string): void {
+  if (!Number.isInteger(minutos) || minutos < 0) {
+    throw new RangeError(`${nombre} debe ser un número entero de minutos mayor o igual a 0.`)
+  }
+}
+
+/** "HH:MM" (24 h) → minutos desde medianoche, o null si no es válida. Prototipo: `m()`. */
+export function parsearHora(texto: string | null | undefined): number | null {
+  if (!PATRON_HORA_24H.test(texto ?? '')) return null
+  const [horas, minutos] = (texto as string).split(':').map(Number)
+  return horas * 60 + minutos
+}
+
+/**
+ * Minutos de `inicio` a `fin`. Si la resta es negativa, el vuelo cruzó la medianoche y se
+ * suman 1440 (23:30 → 01:00 = 90). null si alguna hora no es válida. Prototipo: `diff()`.
+ */
+export function diferenciaMinutos(inicio: string, fin: string): number | null {
+  const a = parsearHora(inicio)
+  const b = parsearHora(fin)
+  if (a === null || b === null) return null
+  const d = b - a
+  return d < 0 ? d + MINUTOS_POR_DIA : d
+}
+
+/** Minutos → "H:MM" sin límite de 24 h (75030 → "1250:30"). Prototipo: `hm()`. */
+export function formatearDuracion(minutos: number): string {
+  exigirMinutosEnteros(minutos, 'La duración')
+  return `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, '0')}`
+}
+
+/** Minutos → "HH:MM" con dos dígitos en la hora (90 → "01:30"). Prototipo: `hmS()`. */
+export function formatearHora(minutos: number): string {
+  exigirMinutosEnteros(minutos, 'La hora')
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
+}
+
+/** Fecha de calendario "YYYY-MM-DD" de un instante en Colombia. Prototipo: `hoyB()`. */
+export function fechaEnBogota(instante: Date): string {
+  return instante.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+}
+
+export interface EntradaTiemposVuelo {
+  encendido: string
+  apagado: string
+  despegue: string
+  aterrizaje: string
+  /** Opcional: vacío o ausente cuenta como 0, igual que en el prototipo. */
+  visual?: string | null
+  /** Opcional: vacío o ausente cuenta como 0, igual que en el prototipo. */
+  instrumentos?: string | null
+}
+
+export type ErrorTiemposVuelo =
+  /** Alguna de las 4 horas no es "HH:MM" de 24 h (guardar / guardaEdit). */
+  | 'hora_invalida'
+  /** Tiempo de vuelo mayor que el total (guardar / guardaEdit). */
+  | 'vuelo_supera_total'
+  /** Visual o instrumentos escritos pero no son "HH:MM" (readCond). */
+  | 'condicion_invalida'
+  /** Visual + instrumentos mayor que el total (readCond). */
+  | 'condiciones_superan_total'
+
+export type ResultadoTiemposVuelo =
+  | {
+      ok: true
+      tiempoTotalMin: number
+      tiempoVueloMin: number
+      tiempoVisualMin: number
+      tiempoInstrumentosMin: number
+    }
+  | { ok: false; error: ErrorTiemposVuelo; tiempoTotalMin?: number; sumaCondicionesMin?: number }
+
+function minutosDeCondicion(texto: string | null | undefined): number | null {
+  const limpio = (texto ?? '').trim()
+  return limpio === '' ? 0 : parsearHora(limpio)
+}
+
+/**
+ * Calcula y valida los tiempos de un vuelo en el mismo orden que el prototipo
+ * (`guardar` / `guardaEdit` y luego `readCond`) y devuelve el primer error.
+ * - Tiempo total = encendido → apagado. Tiempo de vuelo = despegue → aterrizaje.
+ */
+export function calcularTiemposVuelo(entrada: EntradaTiemposVuelo): ResultadoTiemposVuelo {
+  const total = diferenciaMinutos(entrada.encendido, entrada.apagado)
+  const vuelo = diferenciaMinutos(entrada.despegue, entrada.aterrizaje)
+  if (total === null || vuelo === null) return { ok: false, error: 'hora_invalida' }
+  if (vuelo > total) return { ok: false, error: 'vuelo_supera_total', tiempoTotalMin: total }
+
+  const visual = minutosDeCondicion(entrada.visual)
+  const instrumentos = minutosDeCondicion(entrada.instrumentos)
+  if (visual === null || instrumentos === null) return { ok: false, error: 'condicion_invalida' }
+  if (visual + instrumentos > total) {
+    return {
+      ok: false,
+      error: 'condiciones_superan_total',
+      tiempoTotalMin: total,
+      sumaCondicionesMin: visual + instrumentos,
+    }
+  }
+  return {
+    ok: true,
+    tiempoTotalMin: total,
+    tiempoVueloMin: vuelo,
+    tiempoVisualMin: visual,
+    tiempoInstrumentosMin: instrumentos,
+  }
+}

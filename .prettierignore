@@ -9,3 +9,5 @@ graphify-out
 supabase/config.jsonc
 supabase/.temp
 src/lib/database.types.ts
+src/domain/__legacy__
+coverage
