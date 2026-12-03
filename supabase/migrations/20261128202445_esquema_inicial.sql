@@ -1,13 +1,9 @@
 -- =============================================================================
--- BORRADOR 0001 — Esquema inicial de Reportes de Vuelo (Supabase / PostgreSQL)
+-- Migración 0001 — Esquema inicial de Reportes de Vuelo (Supabase / PostgreSQL)
 --
--- ESTADO: BORRADOR. NO EJECUTAR.
--- - No se ha ejecutado ni validado contra ninguna base de datos.
--- - Pendiente de revisión (Duvan) y de las decisiones de
---   docs/decisiones/ADR-0002-base-de-datos.md.
--- - Diseño explicado en docs/diseno/esquema-bd.md.
--- - En la Fase 1.2 se probará en un proyecto de Supabase y se renombrará según
---   la convención de migraciones de la CLI de Supabase (a verificar).
+-- Creada con `npx supabase migration new esquema_inicial` (Fase 1.2) a partir de
+-- supabase/migrations/BORRADOR_0001_esquema.sql ajustado a las decisiones de
+-- docs/decisiones/ADR-0002-base-de-datos.md. Diseño: docs/diseno/esquema-bd.md.
 --
 -- Convenciones: snake_case en español, uuid como PK, horas en minutos enteros
 -- (sufijo _min), fechas en America/Bogota (date / time / timestamptz).
@@ -54,6 +50,10 @@ $$;
 -- =============================================================================
 
 -- 3.1 Datos de la compañía (una sola fila) ← ajustes.cia
+--     P1: los datos fijos de las plantillas son configurables. El nombre de la
+--     empresa en las plantillas es compania.nombre (en el prototipo estaba fijo
+--     en compHoras); la revisión y su fecha (compHead) tienen columnas propias,
+--     con los valores del prototipo por defecto.
 create table public.compania (
   id uuid primary key default gen_random_uuid(),
   unica boolean not null default true unique check (unica),
@@ -63,6 +63,22 @@ create table public.compania (
   ciudad text,
   director_operaciones text,
   destinatario_estadistica text,
+  revision_plantillas text not null default 'Rev. Original',
+  fecha_revision_plantillas text not null default 'Abril de 2025',
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users (id) on delete set null
+);
+
+-- 3.1b Aeropuertos (P2: lista editable) ← AIRPORTS del prototipo.
+--      Es una lista de sugerencias, como el datalist del prototipo: vuelos.origen
+--      y vuelos.destino no son clave foránea (se puede escribir cualquier OACI).
+create table public.aeropuertos (
+  id uuid primary key default gen_random_uuid(),
+  codigo_oaci text not null unique check (codigo_oaci ~ '^[A-Z]{4}$'),
+  descripcion text not null check (btrim(descripcion) <> ''),
+  activo boolean not null default true,
   created_at timestamptz not null default now(),
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),
@@ -70,6 +86,9 @@ create table public.compania (
 );
 
 -- 3.2 Tripulantes ← crew
+--     P9: los datos personales (documento, vinculación) solo los ven director y
+--     admin. El piloto ve nombre y cargo de todos por la vista
+--     tripulantes_directorio (sección 4).
 create table public.tripulantes (
   id uuid primary key default gen_random_uuid(),
   nombre text not null check (btrim(nombre) <> ''),
@@ -319,18 +338,18 @@ create index adjuntos_certificado_idx on public.adjuntos (certificado_id);
 -- 3.10 Programación por tripulante y día ← schedule (programada y cumplida)
 --      estado_cumplido = ajuste manual de la programación cumplida. La cumplida
 --      efectiva (manual > día con vuelo > programado) se calcula en src/domain.
---      'vuelo_escuela' solo para datos heredados (el prototipo lo muestra como VUELO).
+--      P12: el estado heredado VUELO/ESCUELA se convierte a 'vuelo' al migrar.
 create table public.programacion_dias (
   id uuid primary key default gen_random_uuid(),
   tripulante_id uuid not null references public.tripulantes (id) on delete cascade,
   fecha date not null,
   estado_programado text check (estado_programado in (
     'vuelo', 'reserva', 'libre', 'simulador', 'escuela_tierra',
-    'blanco', 'vacaciones', 'operaciones', 'vuelo_escuela'
+    'blanco', 'vacaciones', 'operaciones'
   )),
   estado_cumplido text check (estado_cumplido in (
     'vuelo', 'reserva', 'libre', 'simulador', 'escuela_tierra',
-    'blanco', 'vacaciones', 'operaciones', 'vuelo_escuela'
+    'blanco', 'vacaciones', 'operaciones'
   )),
   created_at timestamptz not null default now(),
   created_by uuid references auth.users (id) on delete set null,
@@ -454,7 +473,7 @@ as $$
     and p.activo
 $$;
 
--- Supuesto P5: admin incluye todo lo del director.
+-- P5: admin incluye todo lo del director.
 create or replace function privado.es_director()
 returns boolean
 language sql
@@ -532,6 +551,37 @@ as $$
   )
 $$;
 
+-- P9: directorio de tripulantes sin datos personales (id, nombre, cargo, activo).
+--     Devuelve filas solo a usuarios con rol.
+create or replace function privado.directorio_tripulantes()
+returns table (id uuid, nombre text, cargo text, activo boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select t.id, t.nombre, t.cargo, t.activo
+  from public.tripulantes t
+  where privado.rol_actual() is not null
+$$;
+
+-- P7: minutos de vuelo acumulados por aeronave (para el estado de
+--     mantenimiento en solo lectura), sin dar acceso a los vuelos de otros.
+--     Horas totales = aeronaves.horas_iniciales_min + minutos_vuelo (src/domain).
+create or replace function privado.minutos_vuelo_por_aeronave()
+returns table (aeronave_id uuid, minutos_vuelo bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.id, coalesce(sum(v.tiempo_vuelo_min), 0)::bigint
+  from public.aeronaves a
+  left join public.vuelos v on v.aeronave_id = a.id
+  where privado.rol_actual() is not null
+  group by a.id
+$$;
+
 revoke execute on all functions in schema privado from public;
 grant execute on function
   privado.rol_actual(),
@@ -540,8 +590,25 @@ grant execute on function
   privado.es_piloto(),
   privado.tripulante_actual(),
   privado.vuelo_es_propio(text),
-  privado.certificado_es_propio(text)
+  privado.certificado_es_propio(text),
+  privado.directorio_tripulantes(),
+  privado.minutos_vuelo_por_aeronave()
 to authenticated;
+
+-- Vistas públicas sobre esas funciones. security_invoker = true (PostgreSQL 15+)
+-- como recomienda Supabase; la seguridad la aplica la función.
+create view public.tripulantes_directorio
+with (security_invoker = true)
+as select id, nombre, cargo, activo from privado.directorio_tripulantes();
+
+create view public.aeronaves_minutos_vuelo
+with (security_invoker = true)
+as select aeronave_id, minutos_vuelo from privado.minutos_vuelo_por_aeronave();
+
+revoke all on public.tripulantes_directorio from anon, authenticated;
+revoke all on public.aeronaves_minutos_vuelo from anon, authenticated;
+grant select on public.tripulantes_directorio to authenticated;
+grant select on public.aeronaves_minutos_vuelo to authenticated;
 
 
 -- =============================================================================
@@ -589,11 +656,10 @@ create trigger crear_perfil_al_crear_usuario
   after insert on auth.users
   for each row execute function privado.crear_perfil();
 
--- 5.3 syncProg: al registrar o editar un vuelo, el día queda en VUELO en la
---     programación programada del piloto y del copiloto (si ya era VUELO o
---     VUELO/ESCUELA no se toca). No aplica a vuelos importados, igual que en
---     el prototipo. security definer porque el piloto no puede escribir en
---     programacion_dias.
+-- 5.3 syncProg (P10): al registrar o editar un vuelo, el día queda en VUELO en
+--     la programación programada del piloto y del copiloto (si ya era VUELO no
+--     se toca). No aplica a vuelos importados, igual que en el prototipo.
+--     security definer porque el piloto no puede escribir en programacion_dias.
 create or replace function privado.sincronizar_programacion()
 returns trigger
 language plpgsql
@@ -609,8 +675,7 @@ begin
       values (v_tripulante, new.fecha, 'vuelo')
       on conflict (tripulante_id, fecha) do update
         set estado_programado = 'vuelo'
-        where public.programacion_dias.estado_programado is null
-           or public.programacion_dias.estado_programado not in ('vuelo', 'vuelo_escuela');
+        where public.programacion_dias.estado_programado is distinct from 'vuelo';
     end if;
   end loop;
   return null;
@@ -649,6 +714,7 @@ declare
 begin
   foreach t in array array[
     'compania',
+    'aeropuertos',
     'tripulantes',
     'perfiles',
     'tripulante_licencias',
@@ -671,13 +737,66 @@ begin
       'create trigger registrar_auditoria after insert or update or delete on public.%I '
       'for each row execute function privado.registrar_auditoria()', t);
     execute format('alter table public.%I enable row level security', t);
-    execute format('revoke all on table public.%I from anon', t);
+    execute format('revoke all on table public.%I from anon, authenticated', t);
   end loop;
 end;
 $$;
 
 alter table public.auditoria enable row level security;
-revoke all on table public.auditoria from anon;
+revoke all on table public.auditoria from anon, authenticated;
+
+-- 5.6 Semilla de aeropuertos (P2): los 20 de AIRPORTS del prototipo, tal cual.
+--     Nota: el prototipo trae 'SKGO' con la descripción 'Zipaquirá/Guaymaral SKGY'
+--     (el código no coincide con el que aparece en la descripción); se copia sin
+--     cambios y queda como pregunta para Darío.
+insert into public.aeropuertos (codigo_oaci, descripcion)
+values
+  ('SKBO', 'El Dorado, Bogotá'),
+  ('SKRG', 'José María Córdova, Rionegro'),
+  ('SKCL', 'Alfonso Bonilla, Cali'),
+  ('SKBQ', 'E. Cortissoz, Barranquilla'),
+  ('SKCG', 'Rafael Núñez, Cartagena'),
+  ('SKSM', 'Simón Bolívar, Santa Marta'),
+  ('SKBU', 'Bucaramanga'),
+  ('SKCC', 'Camilo Daza, Cúcuta'),
+  ('SKPE', 'Matecaña, Pereira'),
+  ('SKUC', 'Santiago Pérez, Arauca'),
+  ('SKVV', 'Vanguardia, Villavicencio'),
+  ('SKLT', 'Alfredo Vásquez, Leticia'),
+  ('SKMD', 'Olaya Herrera, Medellín'),
+  ('SKSP', 'San Andrés'),
+  ('SKYP', 'Yopal'),
+  ('SKNV', 'Benito Salas, Neiva'),
+  ('SKPS', 'Pasto'),
+  ('SKMR', 'Los Garzones, Montería'),
+  ('SKUL', 'Santiago Vila, Girardot'),
+  ('SKGO', 'Zipaquirá/Guaymaral SKGY');
+
+-- 5.7 Permisos de tabla para la API. El proyecto tiene desactivado "Grant API
+--     access to new tables automatically": authenticated no recibe permisos por
+--     defecto. Se otorgan aquí solo las operaciones que alguna política RLS
+--     permite; RLS sigue filtrando cada fila por rol. anon no recibe nada y
+--     service_role tampoco (la app no la usa).
+grant select, insert, update on public.compania to authenticated;
+grant select, update on public.perfiles to authenticated;
+grant select on public.auditoria to authenticated;
+grant select, insert, update, delete on
+  public.aeropuertos,
+  public.tripulantes,
+  public.tripulante_licencias,
+  public.tripulante_certificados,
+  public.aeronaves,
+  public.servicios_mantenimiento,
+  public.vuelos,
+  public.adjuntos,
+  public.programacion_dias,
+  public.horas_importadas,
+  public.reportes_mensuales,
+  public.reportes_mensuales_archivos,
+  public.documentos,
+  public.respaldos
+to authenticated;
+-- Vistas tripulantes_directorio y aeronaves_minutos_vuelo: grant select en la sección 4.
 
 
 -- [RLS-INICIO]
@@ -712,10 +831,29 @@ create policy perfiles_update_admin on public.perfiles
   using ((select privado.es_admin()))
   with check ((select privado.es_admin()));
 
--- 6.3 tripulantes: todos con rol leen (el piloto elige copiloto); director escribe.
-create policy tripulantes_select on public.tripulantes
+-- 6.2b aeropuertos: todos con rol leen; director (y admin) editan la lista.
+create policy aeropuertos_select on public.aeropuertos
   for select to authenticated
   using ((select privado.rol_actual()) is not null);
+create policy aeropuertos_insert_director on public.aeropuertos
+  for insert to authenticated
+  with check ((select privado.es_director()));
+create policy aeropuertos_update_director on public.aeropuertos
+  for update to authenticated
+  using ((select privado.es_director()))
+  with check ((select privado.es_director()));
+create policy aeropuertos_delete_director on public.aeropuertos
+  for delete to authenticated
+  using ((select privado.es_director()));
+
+-- 6.3 tripulantes (P9): director todo; cada tripulante ve su propia ficha.
+--     El piloto ve nombre y cargo de los demás por la vista tripulantes_directorio.
+create policy tripulantes_select_director on public.tripulantes
+  for select to authenticated
+  using ((select privado.es_director()));
+create policy tripulantes_select_propio on public.tripulantes
+  for select to authenticated
+  using (id = (select privado.tripulante_actual()));
 create policy tripulantes_insert_director on public.tripulantes
   for insert to authenticated
   with check ((select privado.es_director()));
@@ -779,10 +917,11 @@ create policy aeronaves_delete_admin on public.aeronaves
   for delete to authenticated
   using ((select privado.es_admin()));
 
--- 6.7 servicios_mantenimiento: solo director (supuesto P7).
-create policy servicios_mantenimiento_select_director on public.servicios_mantenimiento
+-- 6.7 servicios_mantenimiento (P7): todos con rol leen (el piloto ve el estado
+--     de mantenimiento en solo lectura); director escribe.
+create policy servicios_mantenimiento_select on public.servicios_mantenimiento
   for select to authenticated
-  using ((select privado.es_director()));
+  using ((select privado.rol_actual()) is not null);
 create policy servicios_mantenimiento_insert_director on public.servicios_mantenimiento
   for insert to authenticated
   with check ((select privado.es_director()));
@@ -795,7 +934,7 @@ create policy servicios_mantenimiento_delete_director on public.servicios_manten
   using ((select privado.es_director()));
 
 -- 6.8 vuelos: director todo; el piloto ve y registra vuelos donde es piloto o
---     copiloto (no importados). Editar y borrar: solo director (supuesto P8).
+--     copiloto (no importados). Editar y borrar: solo director (P8).
 create policy vuelos_select_director on public.vuelos
   for select to authenticated
   using ((select privado.es_director()));
@@ -849,7 +988,7 @@ create policy adjuntos_delete_director on public.adjuntos
   for delete to authenticated
   using ((select privado.es_director()));
 
--- 6.10 programacion_dias: director todo; el tripulante ve la suya (supuesto P7).
+-- 6.10 programacion_dias: director todo; el tripulante ve la suya (P7).
 create policy programacion_dias_select_director on public.programacion_dias
   for select to authenticated
   using ((select privado.es_director()));
@@ -930,7 +1069,7 @@ create policy documentos_delete_director on public.documentos
   for delete to authenticated
   using ((select privado.es_director()));
 
--- 6.15 respaldos: solo admin (supuesto P14).
+-- 6.15 respaldos: solo admin (P14).
 create policy respaldos_select_admin on public.respaldos
   for select to authenticated
   using ((select privado.es_admin()));

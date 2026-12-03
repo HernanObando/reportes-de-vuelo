@@ -25,6 +25,7 @@ dist-ssr
 
 # Proyecto
 .env*
+!.env.example
 graphify-out/
 Reporte de Vuelos/
 docs/referencia/

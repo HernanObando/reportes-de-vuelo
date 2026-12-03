@@ -1,8 +1,10 @@
 # Esquema de base de datos (Supabase)
 
-- **Fase:** 1.1 — Diseño. **Estado:** borrador para revisión de Darío y Duvan.
-- **Decisión y convenciones:** [ADR-0002](../decisiones/ADR-0002-base-de-datos.md).
-- **SQL completo (borrador, NO ejecutado):** `supabase/migrations/BORRADOR_0001_esquema.sql`.
+- **Fase:** 1.1 (diseño), ajustado en la Fase 1.2 con las decisiones confirmadas (sección 9).
+- **Decisión y convenciones:** [ADR-0002](../decisiones/ADR-0002-base-de-datos.md) (Aceptada).
+- **SQL completo:** la migración `supabase/migrations/20261128202445_esquema_inicial.sql`, aplicada al
+  proyecto en la Fase 1.2. El borrador de la Fase 1.1 se borró después de aplicarla; queda en el historial
+  de git.
 - **Fuente funcional:** [INVENTARIO.md](../legacy/INVENTARIO.md) del prototipo. Algunos tipos se confirmaron
   leyendo el código del prototipo: `operador` es texto libre, `doc` es "Documento de identidad", `vinc` es
   "Fecha de vinculación", `chq.ac` y `chq.pos` son texto libre y las observaciones admiten hasta 2000
@@ -13,7 +15,8 @@
 | Tabla                         | Para qué sirve                                                                                |
 | ----------------------------- | --------------------------------------------------------------------------------------------- |
 | `perfiles`                    | Perfil de cada usuario de Auth: nombre, rol (piloto, director, admin) y tripulante vinculado. |
-| `compania`                    | Datos de la compañía (una sola fila).                                                         |
+| `compania`                    | Datos de la compañía (una sola fila), incluidos los datos de las plantillas.                  |
+| `aeropuertos`                 | Lista editable de aeropuertos OACI sugeridos al registrar vuelos.                             |
 | `tripulantes`                 | Pilotos, copilotos, operadores y despachadores.                                               |
 | `tripulante_licencias`        | Licencias de cada tripulante (tipo y número).                                                 |
 | `tripulante_certificados`     | Certificado médico, chequeos de vuelo y cursos, con su fecha y vigencia.                      |
@@ -47,8 +50,15 @@ erDiagram
   REPORTES_MENSUALES ||--o{ REPORTES_MENSUALES_ARCHIVOS : genera
 ```
 
-`compania`, `documentos`, `respaldos` y `auditoria` no tienen claves foráneas hacia otras tablas del
-negocio.
+`compania`, `aeropuertos`, `documentos`, `respaldos` y `auditoria` no tienen claves foráneas hacia otras
+tablas del negocio.
+
+Vistas (solo lectura, para el piloto):
+
+| Vista                     | Para qué sirve                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `tripulantes_directorio`  | Nombre y cargo de todos los tripulantes, sin datos personales (P9).             |
+| `aeronaves_minutos_vuelo` | Minutos de vuelo acumulados por aeronave, para el estado de mantenimiento (P7). |
 
 ## 2. Convenciones
 
@@ -89,16 +99,35 @@ registro.
 
 ### 3.2 `compania`
 
-| Columna                    | Tipo      | Nulo | Clave / defecto | Restricción / nota                       |
-| -------------------------- | --------- | ---- | --------------- | ---------------------------------------- |
-| `id`                       | `uuid`    | no   | PK              |                                          |
-| `unica`                    | `boolean` | no   | `true`; único   | `CHECK (unica)`: una sola fila.          |
-| `nombre`                   | `text`    | no   |                 | No vacío.                                |
-| `direccion`                | `text`    | sí   |                 |                                          |
-| `web`                      | `text`    | sí   |                 |                                          |
-| `ciudad`                   | `text`    | sí   |                 |                                          |
-| `director_operaciones`     | `text`    | sí   |                 |                                          |
-| `destinatario_estadistica` | `text`    | sí   |                 | Destinatario de la carta de estadística. |
+| Columna                     | Tipo      | Nulo | Clave / defecto   | Restricción / nota                                |
+| --------------------------- | --------- | ---- | ----------------- | ------------------------------------------------- |
+| `id`                        | `uuid`    | no   | PK                |                                                   |
+| `unica`                     | `boolean` | no   | `true`; único     | `CHECK (unica)`: una sola fila.                   |
+| `nombre`                    | `text`    | no   |                   | No vacío.                                         |
+| `direccion`                 | `text`    | sí   |                   |                                                   |
+| `web`                       | `text`    | sí   |                   |                                                   |
+| `ciudad`                    | `text`    | sí   |                   |                                                   |
+| `director_operaciones`      | `text`    | sí   |                   |                                                   |
+| `destinatario_estadistica`  | `text`    | sí   |                   | Destinatario de la carta de estadística.          |
+| `revision_plantillas`       | `text`    | no   | `'Rev. Original'` | Revisión impresa en las plantillas (P1).          |
+| `fecha_revision_plantillas` | `text`    | no   | `'Abril de 2025'` | Fecha de revisión impresa en las plantillas (P1). |
+
+P1: el nombre de la empresa en las plantillas sale de `nombre` (en el prototipo estaba fijo como "Xcalibur
+Multiphysics S.A.S" en `compHoras`). La revisión y su fecha (`compHead`) tienen columnas propias con los
+valores del prototipo por defecto.
+
+### 3.2b `aeropuertos`
+
+| Columna       | Tipo      | Nulo | Clave / defecto | Restricción / nota |
+| ------------- | --------- | ---- | --------------- | ------------------ |
+| `id`          | `uuid`    | no   | PK              |                    |
+| `codigo_oaci` | `text`    | no   | único           | `^[A-Z]{4}$`.      |
+| `descripcion` | `text`    | no   |                 | Nombre y ciudad.   |
+| `activo`      | `boolean` | no   | `true`          | Oculta sin borrar. |
+
+- Semilla: los 20 aeropuertos de `AIRPORTS` del prototipo, copiados tal cual.
+- Es una lista de sugerencias, igual que el `datalist` del prototipo: `vuelos.origen` y `vuelos.destino` no
+  son clave foránea y aceptan cualquier código OACI válido.
 
 ### 3.3 `tripulantes`
 
@@ -111,6 +140,9 @@ registro.
 | `fecha_vinculacion`   | `date`    | sí   |                 |                                                          |
 | `activo`              | `boolean` | no   | `true`          | Reemplaza el borrado si tiene vuelos.                    |
 | `id_legado`           | `text`    | sí   | único           | Clave del prototipo (`uid()` o `p_<nombre>_<apellido>`). |
+
+P9: la tabla completa solo la ven director y admin; cada tripulante ve su propia ficha. El piloto ve id,
+nombre, cargo y `activo` de todos (para elegir copiloto) en la vista `tripulantes_directorio`.
 
 ### 3.4 `tripulante_licencias`
 
@@ -239,7 +271,7 @@ permite nulo porque el prototipo deja editar a "(Sin tipo)" e importar sin tipo.
 
 Trigger `sincronizar_programacion` (`syncProg` del prototipo): al insertar un vuelo, o al cambiar su fecha,
 piloto o copiloto, el día queda en `vuelo` en `programacion_dias.estado_programado` del piloto y del
-copiloto. Si ya era `vuelo` o `vuelo_escuela` no lo cambia. No aplica a vuelos importados, igual que en el
+copiloto. Si ya era `vuelo` no lo cambia. No aplica a vuelos importados, igual que en el
 prototipo.
 
 ### 3.9 `adjuntos`
@@ -275,7 +307,7 @@ Borrar la fila no borra el archivo de Storage: el servicio del módulo borra amb
 | `estado_cumplido`   | `text` | sí   |                                          | Ajuste manual de la programación cumplida. |
 
 - Estados: `vuelo`, `reserva`, `libre`, `simulador`, `escuela_tierra`, `blanco`, `vacaciones`,
-  `operaciones` y `vuelo_escuela` (solo datos heredados; el prototipo lo muestra como VUELO).
+  `operaciones`. El estado heredado VUELO/ESCUELA se convierte a `vuelo` al migrar (P12).
 - `CHECK`: al menos uno de los dos estados. Un día sin fila equivale al valor vacío del prototipo.
 - La cumplida efectiva (ajuste manual > día con vuelo registrado > programado), la validación de descansos y
   el máximo de 5 asignaciones consecutivas se calculan en `src/domain`.
@@ -356,7 +388,7 @@ Tipos: `reporte_aerocivil`, `control_vuelos`, `horas_tripulacion`, `programacion
 ## 4. Mapa del prototipo al nuevo esquema
 
 Cada colección y campo del inventario tiene destino. "domain" = se calcula en `src/domain` (Fase 2), no
-se guarda. "Pn" = pregunta abierta de la sección 9.
+se guarda. "Pn" = decisión confirmada de la sección 9.
 
 ### 4.1 `flights` → `vuelos`
 
@@ -430,7 +462,7 @@ se guarda. "Pn" = pregunta abierta de la sección 9.
 | Cumplida `C_<YYYY-MM>_<piloto>`: `mes`, `piloto`, `cumplida: 1`, `dias[]`                              | `estado_cumplido` del mismo día (ajuste manual).                                                   |
 | Día vacío (`""`)                                                                                       | Sin fila o estado nulo.                                                                            |
 | Estados VUELO, RESERVA, LIBRE, SIMULADOR, ESCUELA DE TIERRA, BLANCO, VACACIONES (VC / VA), OPERACIONES | `vuelo`, `reserva`, `libre`, `simulador`, `escuela_tierra`, `blanco`, `vacaciones`, `operaciones`. |
-| VUELO/ESCUELA (heredado)                                                                               | `vuelo_escuela` (P12).                                                                             |
+| VUELO/ESCUELA (heredado)                                                                               | Se convierte a `vuelo` (P12).                                                                      |
 
 ### 4.5 `hdia` → `horas_importadas`
 
@@ -458,7 +490,7 @@ se guarda. "Pn" = pregunta abierta de la sección 9.
 | Prototipo                                                                    | Nuevo                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs`: clave, `nombre`, `url`, `cat`, `fecha`                               | `documentos`: `id_legado`, `nombre`, `ruta` (archivo copiado a `reportes/documentos/`), `categoria`, `fecha`.                                                                                                                           |
-| `backups`: `fecha`, `nota`, `data`                                           | `respaldos`: `fecha`, `nota`, `ruta` (el JSON va como archivo al bucket `respaldos`). Migrar las copias antiguas: P4.                                                                                                                   |
+| `backups`: `fecha`, `nota`, `data`                                           | `respaldos`: `fecha`, `nota`, `ruta` (el JSON va como archivo al bucket `respaldos`). Las copias antiguas del prototipo **no se migran** (P4).                                                                                          |
 | `ajustes.cia`: `nombre`, `dir`, `web`, `ciudad`, `director`, `destEst`       | `compania`: `nombre`, `direccion`, `web`, `ciudad`, `director_operaciones`, `destinatario_estadistica`.                                                                                                                                 |
 | `ajustes.pin`: `salt`, `h`                                                   | **Descartado:** lo reemplazan los usuarios con rol (decisión provisional 6). También el bloqueo de 5 intentos / 60 s.                                                                                                                   |
 | `users` (obsoleta): `nombre`, `usuario`, `rol`, `salt`, `h`, `lic`, `licNum` | **Descartada:** el prototipo ya la convierte a `crew` (`migrarUsers`). Las contraseñas no se migran (las gestiona Supabase Auth); los usuarios se crean de nuevo y el rol va en `perfiles.rol`. `lic`/`licNum` ya están en `crew.lics`. |
@@ -475,10 +507,11 @@ se guarda. "Pn" = pregunta abierta de la sección 9.
 | `ASG`, `MAXC`, `restCheck`, `autoProg`                                 | domain (Fase 6).                                                             |
 | `DENS` (densidades)                                                    | domain.                                                                      |
 | `RV` (vigencias)                                                       | `CHECK` de `vigencia_meses` + vigencias fijas en domain.                     |
-| `AIRPORTS`                                                             | P2.                                                                          |
-| Datos fijos de `compHoras` y `compHead`                                | P1.                                                                          |
+| `AIRPORTS`                                                             | Tabla `aeropuertos` con semilla de los 20 del prototipo (P2).                |
+| Nombre de empresa fijo en `compHoras`                                  | `compania.nombre` (P1).                                                      |
+| "Rev. Original" / "Abril de 2025" en `compHead`                        | `compania.revision_plantillas` / `fecha_revision_plantillas` (P1).           |
 | KPIs del mes, `fuelMes`, `statsMes`                                    | domain / consultas (`statsMes` se guarda como foto en `reportes_mensuales`). |
-| Funciones no enlazadas (`docGen`, `cwImport`, `setLic`, `docVuelo`, …) | P3. El esquema ya admite lo que harían.                                      |
+| Funciones no enlazadas (`docGen`, `cwImport`, `setLic`, `docVuelo`, …) | **No se implementan** (P3).                                                  |
 
 ## 5. Usuarios, perfiles y tripulantes
 
@@ -486,38 +519,57 @@ se guarda. "Pn" = pregunta abierta de la sección 9.
   recomienda la documentación de Supabase.
 - **`perfiles`** (1 a 1): `rol` y, si corresponde, `tripulante_id`.
 - **Flujo de alta:**
-  1. El admin crea o invita al usuario en Auth con el metadato `nombre`. Herramienta: a definir en la
-     Fase 1.2; ver P15.
+  1. El registro público está desactivado. El admin crea el usuario desde el panel de Supabase
+     (Authentication > Users), por ahora (P15).
   2. El trigger `crear_perfil` crea el perfil sin rol, así que el usuario no tiene acceso.
   3. El admin asigna el rol y, si es piloto, el tripulante.
 - **Piloto:** tripulante con cargo `piloto` o `copiloto` y usuario con rol `piloto`. Se identifica con
-  `privado.tripulante_actual()`.
+  `privado.tripulante_actual()`. Operadores y despachadores no tienen usuario (P6).
 - **Director y admin:** pueden tener o no un tripulante vinculado.
 - **Desactivar a un usuario:** `perfiles.activo = false`. Pierde todo acceso sin borrar su historial.
 
 ## 6. Matriz de permisos (rol × tabla × operación)
 
 S = select, I = insert, U = update, D = delete. "—" = sin acceso. Un usuario sin rol o inactivo solo ve
-su propio perfil. **Supuesto P5:** admin incluye todo lo del director.
+su propio perfil. Admin incluye todo lo del director (P5).
 
-| Tabla                         | piloto                                             | director | admin   |
-| ----------------------------- | -------------------------------------------------- | -------- | ------- |
-| `perfiles`                    | S (el suyo)                                        | S        | S U     |
-| `compania`                    | S                                                  | S        | S I U   |
-| `tripulantes`                 | S                                                  | S I U D  | S I U D |
-| `tripulante_licencias`        | S (las suyas)                                      | S I U D  | S I U D |
-| `tripulante_certificados`     | S (los suyos)                                      | S I U D  | S I U D |
-| `aeronaves`                   | S                                                  | S U      | S I U D |
-| `servicios_mantenimiento`     | —                                                  | S I U D  | S I U D |
-| `vuelos`                      | S I (donde es piloto o copiloto; no importados)    | S I U D  | S I U D |
-| `adjuntos`                    | S (de sus vuelos y certificados), I (a sus vuelos) | S I U D  | S I U D |
-| `programacion_dias`           | S (la suya)                                        | S I U D  | S I U D |
-| `horas_importadas`            | S (las suyas)                                      | S I U D  | S I U D |
-| `reportes_mensuales`          | —                                                  | S I U D  | S I U D |
-| `reportes_mensuales_archivos` | —                                                  | S I U D  | S I U D |
-| `documentos`                  | —                                                  | S I U D  | S I U D |
-| `respaldos`                   | —                                                  | —        | S I U D |
-| `auditoria`                   | —                                                  | S        | S       |
+| Tabla o vista                     | piloto                                             | director | admin   |
+| --------------------------------- | -------------------------------------------------- | -------- | ------- |
+| `perfiles`                        | S (el suyo)                                        | S        | S U     |
+| `compania`                        | S                                                  | S        | S I U   |
+| `aeropuertos`                     | S                                                  | S I U D  | S I U D |
+| `tripulantes`                     | S (solo su ficha)                                  | S I U D  | S I U D |
+| `tripulantes_directorio` (vista)  | S (id, nombre, cargo, activo de todos)             | S        | S       |
+| `tripulante_licencias`            | S (las suyas)                                      | S I U D  | S I U D |
+| `tripulante_certificados`         | S (los suyos)                                      | S I U D  | S I U D |
+| `aeronaves`                       | S                                                  | S U      | S I U D |
+| `aeronaves_minutos_vuelo` (vista) | S                                                  | S        | S       |
+| `servicios_mantenimiento`         | S (solo lectura)                                   | S I U D  | S I U D |
+| `vuelos`                          | S I (donde es piloto o copiloto; no importados)    | S I U D  | S I U D |
+| `adjuntos`                        | S (de sus vuelos y certificados), I (a sus vuelos) | S I U D  | S I U D |
+| `programacion_dias`               | S (la suya)                                        | S I U D  | S I U D |
+| `horas_importadas`                | S (las suyas)                                      | S I U D  | S I U D |
+| `reportes_mensuales`              | —                                                  | S I U D  | S I U D |
+| `reportes_mensuales_archivos`     | —                                                  | S I U D  | S I U D |
+| `documentos`                      | —                                                  | S I U D  | S I U D |
+| `respaldos`                       | —                                                  | —        | S I U D |
+| `auditoria`                       | —                                                  | S        | S       |
+
+**Permisos de tabla (GRANT).** El proyecto tiene desactivado "Grant API access to new tables
+automatically". Por defecto, `anon` y `authenticated` reciben en las tablas nuevas de `public` solo
+TRUNCATE, REFERENCES, TRIGGER y MAINTAIN, y no reciben `select`, `insert`, `update` ni `delete`. Por eso la
+migración:
+
+1. Quita todo a `anon` y `authenticated` en cada tabla y vista (`revoke all ... from anon, authenticated`).
+2. Da a `authenticated` solo las operaciones que alguna política permite (sección 5.7 del SQL):
+   - `compania`: S I U.
+   - `perfiles`: S U.
+   - `auditoria`: S.
+   - Vistas: S.
+   - Resto de tablas: S I U D.
+3. No da nada a `anon` ni a `service_role`.
+
+Dar la tabla en el GRANT no amplía el acceso: cada fila la sigue filtrando RLS según el rol.
 
 Notas:
 
@@ -525,24 +577,32 @@ Notas:
 - Nadie escribe en `auditoria` desde la API: solo el trigger.
 - `compania` no tiene política de borrado.
 - Aeronaves: el director edita (como en Dirección OPS > Aeronaves) y el admin da de alta y de baja (como
-  en Configuración).
+  en Configuración) (P13).
+- Aeropuertos: el director (y el admin) editan la lista.
+- Mantenimiento en solo lectura para el piloto (P7): lee `aeronaves`, `servicios_mantenimiento` y la vista
+  `aeronaves_minutos_vuelo`, pero no los vuelos de otros.
 - La programación del piloto también cambia por el trigger de `syncProg` al registrar un vuelo, aunque el
-  piloto no tenga permiso de escritura en `programacion_dias`.
+  piloto no tenga permiso de escritura en `programacion_dias` (P10).
 
-## 7. Políticas RLS (borrador, NO ejecutar)
+## 7. Políticas RLS
 
-Copia literal de la sección 6 del SQL borrador. Funciones auxiliares (esquema `privado`, `security
-definer`, `set search_path = ''`):
+Copia literal de la sección 6 del SQL. Funciones auxiliares (esquema `privado`, que no se expone en la API;
+`security definer`, `set search_path = ''`):
 
-| Función                       | Devuelve                                                              |
-| ----------------------------- | --------------------------------------------------------------------- |
-| `rol_actual()`                | Rol del usuario actual; nulo si no tiene perfil, rol o está inactivo. |
-| `es_director()`               | `true` si el rol es `director` o `admin` (supuesto P5).               |
-| `es_admin()`                  | `true` si el rol es `admin`.                                          |
-| `es_piloto()`                 | `true` si el rol es `piloto`.                                         |
-| `tripulante_actual()`         | `tripulante_id` del usuario actual.                                   |
-| `vuelo_es_propio(text)`       | `true` si el usuario es piloto o copiloto de ese vuelo.               |
-| `certificado_es_propio(text)` | `true` si el certificado es de su tripulante.                         |
+| Función                        | Devuelve                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `rol_actual()`                 | Rol del usuario actual; nulo si no tiene perfil, rol o está inactivo.                                              |
+| `es_director()`                | `true` si el rol es `director` o `admin` (P5).                                                                     |
+| `es_admin()`                   | `true` si el rol es `admin`.                                                                                       |
+| `es_piloto()`                  | `true` si el rol es `piloto`.                                                                                      |
+| `tripulante_actual()`          | `tripulante_id` del usuario actual.                                                                                |
+| `vuelo_es_propio(text)`        | `true` si el usuario es piloto o copiloto de ese vuelo.                                                            |
+| `certificado_es_propio(text)`  | `true` si el certificado es de su tripulante.                                                                      |
+| `directorio_tripulantes()`     | id, nombre, cargo y activo de todos los tripulantes (usuarios con rol). Base de la vista `tripulantes_directorio`. |
+| `minutos_vuelo_por_aeronave()` | Minutos de vuelo por aeronave (usuarios con rol). Base de la vista `aeronaves_minutos_vuelo`.                      |
+
+Las dos vistas están en `public` con `security_invoker = true` (requiere PostgreSQL 15 o superior), como
+recomienda Supabase; la restricción la aplica la función.
 
 ```sql
 -- =============================================================================
@@ -576,10 +636,29 @@ create policy perfiles_update_admin on public.perfiles
   using ((select privado.es_admin()))
   with check ((select privado.es_admin()));
 
--- 6.3 tripulantes: todos con rol leen (el piloto elige copiloto); director escribe.
-create policy tripulantes_select on public.tripulantes
+-- 6.2b aeropuertos: todos con rol leen; director (y admin) editan la lista.
+create policy aeropuertos_select on public.aeropuertos
   for select to authenticated
   using ((select privado.rol_actual()) is not null);
+create policy aeropuertos_insert_director on public.aeropuertos
+  for insert to authenticated
+  with check ((select privado.es_director()));
+create policy aeropuertos_update_director on public.aeropuertos
+  for update to authenticated
+  using ((select privado.es_director()))
+  with check ((select privado.es_director()));
+create policy aeropuertos_delete_director on public.aeropuertos
+  for delete to authenticated
+  using ((select privado.es_director()));
+
+-- 6.3 tripulantes (P9): director todo; cada tripulante ve su propia ficha.
+--     El piloto ve nombre y cargo de los demás por la vista tripulantes_directorio.
+create policy tripulantes_select_director on public.tripulantes
+  for select to authenticated
+  using ((select privado.es_director()));
+create policy tripulantes_select_propio on public.tripulantes
+  for select to authenticated
+  using (id = (select privado.tripulante_actual()));
 create policy tripulantes_insert_director on public.tripulantes
   for insert to authenticated
   with check ((select privado.es_director()));
@@ -643,10 +722,11 @@ create policy aeronaves_delete_admin on public.aeronaves
   for delete to authenticated
   using ((select privado.es_admin()));
 
--- 6.7 servicios_mantenimiento: solo director (supuesto P7).
-create policy servicios_mantenimiento_select_director on public.servicios_mantenimiento
+-- 6.7 servicios_mantenimiento (P7): todos con rol leen (el piloto ve el estado
+--     de mantenimiento en solo lectura); director escribe.
+create policy servicios_mantenimiento_select on public.servicios_mantenimiento
   for select to authenticated
-  using ((select privado.es_director()));
+  using ((select privado.rol_actual()) is not null);
 create policy servicios_mantenimiento_insert_director on public.servicios_mantenimiento
   for insert to authenticated
   with check ((select privado.es_director()));
@@ -659,7 +739,7 @@ create policy servicios_mantenimiento_delete_director on public.servicios_manten
   using ((select privado.es_director()));
 
 -- 6.8 vuelos: director todo; el piloto ve y registra vuelos donde es piloto o
---     copiloto (no importados). Editar y borrar: solo director (supuesto P8).
+--     copiloto (no importados). Editar y borrar: solo director (P8).
 create policy vuelos_select_director on public.vuelos
   for select to authenticated
   using ((select privado.es_director()));
@@ -713,7 +793,7 @@ create policy adjuntos_delete_director on public.adjuntos
   for delete to authenticated
   using ((select privado.es_director()));
 
--- 6.10 programacion_dias: director todo; el tripulante ve la suya (supuesto P7).
+-- 6.10 programacion_dias: director todo; el tripulante ve la suya (P7).
 create policy programacion_dias_select_director on public.programacion_dias
   for select to authenticated
   using ((select privado.es_director()));
@@ -794,7 +874,7 @@ create policy documentos_delete_director on public.documentos
   for delete to authenticated
   using ((select privado.es_director()));
 
--- 6.15 respaldos: solo admin (supuesto P14).
+-- 6.15 respaldos: solo admin (P14).
 create policy respaldos_select_admin on public.respaldos
   for select to authenticated
   using ((select privado.es_admin()));
@@ -818,13 +898,13 @@ create policy auditoria_select_director on public.auditoria
 
 ## 8. Storage
 
-| Bucket                     | Contenido                                               | Ruta                                                                   |
-| -------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `vuelos-adjuntos`          | Adjuntos de vuelos.                                     | `<vuelo_id>/<archivo>`                                                 |
-| `mantenimiento-adjuntos`   | Documentos de servicios de mantenimiento.               | `<servicio_id>/<archivo>`                                              |
-| `tripulacion-certificados` | Soportes de certificados médicos, chequeos y cursos.    | `<certificado_id>/<archivo>`                                           |
-| `reportes`                 | PDF mensuales y biblioteca de documentos.               | `mensuales/<YYYY-MM>/<archivo>`, `documentos/<documento_id>/<archivo>` |
-| `respaldos`                | Respaldos en JSON (bucket adicional para paridad; P11). | `<respaldo_id>.json`                                                   |
+| Bucket                     | Contenido                                            | Ruta                                                                   |
+| -------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| `vuelos-adjuntos`          | Adjuntos de vuelos.                                  | `<vuelo_id>/<archivo>`                                                 |
+| `mantenimiento-adjuntos`   | Documentos de servicios de mantenimiento.            | `<servicio_id>/<archivo>`                                              |
+| `tripulacion-certificados` | Soportes de certificados médicos, chequeos y cursos. | `<certificado_id>/<archivo>`                                           |
+| `reportes`                 | PDF mensuales y biblioteca de documentos.            | `mensuales/<YYYY-MM>/<archivo>`, `documentos/<documento_id>/<archivo>` |
+| `respaldos`                | Respaldos en JSON (quinto bucket, aprobado en P11).  | `<respaldo_id>.json`                                                   |
 
 Todos son privados (`public = false`). Permisos:
 
@@ -839,9 +919,8 @@ Todos son privados (`public = false`). Permisos:
 Según la documentación de Supabase: subir = `insert`; descargar y listar = `select`; sobrescribir (upsert)
 = `select` + `update`; borrar = `delete`. El piloto no tiene `update`, así que sube sin upsert.
 
-Pendiente para la Fase 1.2: límites de tamaño y tipos MIME por bucket. La documentación de creación de
-buckets por SQL solo muestra las columnas `id`, `name` y `public`, así que no se incluyen otras columnas en
-el borrador.
+Pendiente: límites de tamaño y tipos MIME por bucket. La documentación de creación de buckets por SQL solo
+muestra las columnas `id`, `name` y `public`, así que no se incluyen otras columnas.
 
 ```sql
 -- =============================================================================
@@ -958,55 +1037,35 @@ create policy respaldos_delete on storage.objects
   using (bucket_id = 'respaldos' and (select privado.es_admin()));
 ```
 
-## 9. Preguntas abiertas
+## 9. Decisiones confirmadas (Fase 1.2)
 
-### Del INVENTARIO ("POR CONFIRMAR") con impacto en el esquema
+Confirmadas por Darío; Supabase confirmado por Duvan. Están registradas también en el ADR-0002.
 
-- **P1. Datos fijos de las plantillas:** empresa "Xcalibur Multiphysics S.A.S" (`compHoras`), "Rev.
-  Original" y "Abril de 2025" (`compHead`). ¿Deben ser configurables? Si sí, se agregan columnas a
-  `compania`.
-- **P2. Lista de aeropuertos (`AIRPORTS`):** ¿tabla `aeropuertos` editable o lista fija en el código? Hoy
-  el esquema solo valida 4 letras OACI.
-- **P3. Funciones no enlazadas** (`docGen`, `cwImport`, `setLic`, `docVuelo`, `dlComp`, `dlCtl`, `dlPDF`,
-  `makePDF`, `dlTpl`, `repHTML`, `nuevoUsuario`): ¿cuáles se implementan? El esquema ya admite subir
-  documentos con categoría (`documentos`) e importar tripulación (`tripulantes`).
+| Pregunta                                   | Decisión                                                                                            | Efecto en el esquema                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| P1. Datos fijos de las plantillas          | Configurables en `compania`.                                                                        | `revision_plantillas`, `fecha_revision_plantillas`; el nombre sale de `compania.nombre`. |
+| P2. Lista de aeropuertos                   | Tabla editable con semilla del prototipo.                                                           | Tabla `aeropuertos` + 20 filas.                                                          |
+| P3. Funciones no enlazadas                 | No se implementan.                                                                                  | Ninguno.                                                                                 |
+| P4. Respaldos antiguos                     | No se migran.                                                                                       | Ninguno.                                                                                 |
+| P5. Admin incluye director                 | Sí.                                                                                                 | `es_director()` acepta `director` y `admin`.                                             |
+| P6. Usuarios de operadores y despachadores | No.                                                                                                 | Ninguno.                                                                                 |
+| P7. Pantallas del piloto                   | Ve su programación, sus horas, registra sus vuelos y ve el estado de mantenimiento en solo lectura. | Lectura de `servicios_mantenimiento` y vista `aeronaves_minutos_vuelo`.                  |
+| P8. Corrección de vuelos                   | Solo el director edita y borra vuelos.                                                              | Ninguno (ya era así).                                                                    |
+| P9. Privacidad de tripulantes              | El piloto solo ve nombre y cargo; los datos personales, solo director y admin.                      | `tripulantes` restringida; vista `tripulantes_directorio`.                               |
+| P10. `syncProg`                            | Se mantiene como trigger.                                                                           | Trigger `sincronizar_programacion`.                                                      |
+| P11. Bucket `respaldos`                    | Aprobado.                                                                                           | Bucket `respaldos`.                                                                      |
+| P12. VUELO/ESCUELA                         | Se convierte a `vuelo`.                                                                             | Sin estado `vuelo_escuela`.                                                              |
+| P13. Configuración frente a operación      | Sí.                                                                                                 | Ninguno (ya era así).                                                                    |
+| P14. Respaldos solo admin                  | Sí.                                                                                                 | Ninguno (ya era así).                                                                    |
+| P15. Alta de usuarios                      | Registro público desactivado; el admin crea los usuarios desde el panel de Supabase, por ahora.     | Ninguno (configuración de Auth).                                                         |
 
-Los demás puntos "POR CONFIRMAR" no cambian el esquema:
+Pendiente para Darío: en la lista `AIRPORTS` del prototipo, el código `SKGO` tiene la descripción
+"Zipaquirá/Guaymaral SKGY" (el código no coincide con el que aparece en la descripción). Se sembró tal cual
+y se puede corregir en la tabla `aeropuertos`.
 
-- Los resuelven las decisiones provisionales del ADR-0002: base de horas, umbrales, fatiga, unidades de
-  aeronave, 5 pilotos por hoja y usuarios y roles.
-- Son lógica de `src/domain` o de la interfaz: heurística de RESERVA y abreviatura VC / VA.
+## 10. Verificación al aplicar (Fase 1.2)
 
-### Supuestos de este diseño (a confirmar)
-
-- **P4. Respaldos antiguos:** ¿se migran las copias guardadas en el prototipo? Su JSON tiene el formato
-  viejo y habría que convertirlo.
-- **P5. Admin y director:** ¿el admin incluye todo lo del director? Supuesto: sí.
-- **P6. Operadores y despachadores:** ¿tienen usuario? ¿Con qué rol? Supuesto: no tienen usuario; el rol
-  `piloto` exige un tripulante vinculado.
-- **P7. Pantallas del piloto:** supuesto: ve su programación (solo lectura), pero no Mantenimiento ni el
-  historial completo de vuelos. Si debe ver Mantenimiento, hace falta una forma de leer las horas
-  acumuladas de cada aeronave sin darle acceso a los vuelos de otros.
-- **P8. Corrección de vuelos:** ¿el piloto puede corregir o borrar un vuelo que registró? Supuesto: no; solo
-  el director, como "Modificar datos de vuelo" en Dirección OPS.
-- **P9. Privacidad:** el piloto ve la lista de tripulantes para elegir copiloto y, con ella, el documento de
-  identidad y la fecha de vinculación de todos. ¿Es aceptable? Si no, esos datos pasan a otra tabla.
-- **P10. `syncProg` como trigger:** ¿se mantiene que registrar un vuelo marque VUELO en la programación
-  programada? El aviso "estaba LIBRE o VACACIONES" del copiloto necesitará una función en el servidor en
-  la Fase 4, porque el piloto no puede leer la programación del copiloto.
-- **P11. Bucket `respaldos`:** es un quinto bucket, además de los cuatro pedidos, para mantener la función
-  de respaldos del prototipo. ¿Se aprueba?
-- **P12. VUELO/ESCUELA heredado:** supuesto: se conserva como `vuelo_escuela` y se muestra como VUELO. ¿O
-  se convierte a `vuelo` en la migración?
-- **P13. Configuración frente a operación:** datos de la compañía y alta y baja de aeronaves para admin;
-  edición de aeronaves para director. ¿Correcto?
-- **P14. Respaldos:** solo admin (en el prototipo estaban en Dirección OPS). ¿Correcto?
-- **P15. Alta de usuarios:** ¿quién crea los usuarios y con qué herramienta (panel de Supabase o una función
-  en el servidor)? Se propone desactivar el registro público. Se define en la Fase 1.2.
-
-## 10. Pendiente de verificar al ejecutar (Fase 1.2)
-
-Este borrador no se ha ejecutado. Al probarlo en un proyecto de Supabase hay que comprobar:
+Al aplicar la migración en el proyecto de Supabase se comprueba:
 
 - **Sintaxis completa** del SQL y orden de creación.
 - **Triggers:** que funcionen con `revoke execute on all functions in schema privado from public`

@@ -6,3 +6,6 @@ docs/referencia
 Reporte de Vuelos
 graphify-out
 .claude/skills
+supabase/config.jsonc
+supabase/.temp
+src/lib/database.types.ts
