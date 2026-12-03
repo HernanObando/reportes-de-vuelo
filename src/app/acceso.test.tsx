@@ -1,0 +1,158 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { Providers } from './Providers'
+import { rutas } from './rutas'
+import {
+  controlSimulado,
+  supabaseSimulado,
+  USUARIOS_PRUEBA,
+  type RolPrueba,
+} from '@/test/supabaseSimulado'
+
+vi.mock('@/lib/supabase', async () => ({
+  supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
+}))
+
+function renderizarApp(ruta: string) {
+  const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  )
+  return router
+}
+
+const TITULO_DE_RUTA: Record<string, string> = {
+  '/vuelo': 'Vuelo',
+  '/horas': 'Horas',
+  '/mantenimiento': 'Mantenimiento',
+  '/historial': 'Historial',
+  '/direccion': 'Dirección',
+  '/configuracion': 'Configuración',
+}
+
+beforeEach(() => controlSimulado.reiniciar())
+
+describe('Sin sesión', () => {
+  it.each(['/', '/vuelo', '/direccion', '/configuracion'])(
+    'la ruta %s redirige a /login',
+    async (ruta) => {
+      const router = renderizarApp(ruta)
+      expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/login')
+    },
+  )
+
+  it('tras iniciar sesión vuelve a la ruta que se pidió', async () => {
+    controlSimulado.registrar('director')
+    const router = renderizarApp('/direccion')
+    await screen.findByRole('heading', { name: 'Iniciar sesión' })
+
+    fireEvent.change(screen.getByLabelText('Correo'), {
+      target: { value: USUARIOS_PRUEBA.director.correo },
+    })
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-de-prueba' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Dirección' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/direccion')
+  })
+})
+
+describe('Menú lateral por rol', () => {
+  it.each<[RolPrueba, string[]]>([
+    ['piloto', ['Vuelo', 'Horas', 'Mantenimiento']],
+    ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección']],
+    ['admin', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
+  ])('%s ve solo sus opciones', async (rol, esperadas) => {
+    controlSimulado.conSesion(rol)
+    renderizarApp('/vuelo')
+    const menu = await screen.findByRole('navigation', { name: 'Menú principal' })
+    const enlaces = within(menu)
+      .getAllByRole('link')
+      .map((enlace) => enlace.textContent)
+    expect(enlaces).toEqual(esperadas)
+  })
+})
+
+describe('Rutas por rol', () => {
+  it.each<[RolPrueba, string, boolean]>([
+    ['piloto', '/vuelo', true],
+    ['piloto', '/horas', true],
+    ['piloto', '/mantenimiento', true],
+    ['piloto', '/historial', false],
+    ['piloto', '/direccion', false],
+    ['piloto', '/configuracion', false],
+    ['director', '/vuelo', true],
+    ['director', '/horas', true],
+    ['director', '/mantenimiento', true],
+    ['director', '/historial', true],
+    ['director', '/direccion', true],
+    ['director', '/configuracion', false],
+    ['admin', '/vuelo', true],
+    ['admin', '/historial', true],
+    ['admin', '/direccion', true],
+    ['admin', '/configuracion', true],
+  ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {
+    controlSimulado.conSesion(rol)
+    renderizarApp(ruta)
+    if (permitido) {
+      expect(await screen.findByRole('heading', { name: TITULO_DE_RUTA[ruta] })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'No tienes acceso' })).not.toBeInTheDocument()
+    } else {
+      expect(await screen.findByRole('heading', { name: 'No tienes acceso' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: TITULO_DE_RUTA[ruta] })).not.toBeInTheDocument()
+    }
+  })
+})
+
+describe('Encabezado', () => {
+  it('muestra nombre, correo y rol, y "Cerrar sesión" lleva a /login', async () => {
+    controlSimulado.conSesion('director')
+    const router = renderizarApp('/vuelo')
+    const encabezado = await screen.findByRole('banner')
+
+    expect(within(encabezado).getByText(USUARIOS_PRUEBA.director.nombre)).toBeInTheDocument()
+    expect(within(encabezado).getByText(USUARIOS_PRUEBA.director.correo)).toBeInTheDocument()
+    expect(within(encabezado).getByText('Director')).toBeInTheDocument()
+
+    fireEvent.click(within(encabezado).getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(supabaseSimulado.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('Usuario sin rol, sin perfil o desactivado', () => {
+  it('sin rol: muestra el mensaje y permite cerrar sesión', async () => {
+    controlSimulado.conSesion('piloto', { rol: null, tripulante_id: null })
+    renderizarApp('/vuelo')
+
+    expect(
+      await screen.findByText('Tu usuario no tiene rol asignado, contacta al administrador.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Menú principal' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+  })
+
+  it('sin perfil: muestra el mismo mensaje', async () => {
+    controlSimulado.conSesionSinPerfil()
+    renderizarApp('/vuelo')
+    expect(
+      await screen.findByText('Tu usuario no tiene rol asignado, contacta al administrador.'),
+    ).toBeInTheDocument()
+  })
+
+  it('desactivado: muestra que el usuario está desactivado', async () => {
+    controlSimulado.conSesion('director', { activo: false })
+    renderizarApp('/direccion')
+    expect(
+      await screen.findByText('Tu usuario está desactivado, contacta al administrador.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Dirección' })).not.toBeInTheDocument()
+  })
+})

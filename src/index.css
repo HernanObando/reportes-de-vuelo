@@ -38,7 +38,105 @@ body {
   color: #fff;
 }
 
+.principal {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.encabezado {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.usuario {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.usuario-nombre {
+  font-weight: 600;
+}
+
+.usuario-correo {
+  color: #6b7280;
+}
+
+.usuario-rol {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+}
+
 .contenido {
   flex: 1;
   padding: 1.5rem;
+}
+
+.cargando {
+  padding: 1.5rem;
+}
+
+.pantalla-acceso {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  background: #0f2a4a;
+}
+
+.tarjeta-acceso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(360px, 90vw);
+  padding: 2rem;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.tarjeta-acceso h1 {
+  margin: 0 0 0.5rem;
+}
+
+.tarjeta-acceso input {
+  padding: 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.tarjeta-acceso button {
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: #1e40af;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tarjeta-acceso button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.marca-acceso {
+  margin: 0;
+  color: #6b7280;
+}
+
+.error-campo,
+.error-formulario {
+  margin: 0;
+  color: #b91c1c;
 }
