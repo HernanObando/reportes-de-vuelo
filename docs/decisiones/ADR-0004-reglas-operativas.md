@@ -28,6 +28,16 @@ entra siempre como parámetro: ninguna regla lee el reloj.
    El prototipo no tenía historial: un solo médico y una fecha por curso fijo, y en las listas cada fila
    generaba su alerta.
 
+3. **Orden de pilotos en la propuesta automática:** alfabético por nombre. `proponerProgramacion` recibe la
+   lista ya ordenada; la pantalla de programación la ordena así (Fase 6).
+4. **Combustible heredado en galones sin tipo:** no se inventa el tipo. El vuelo se migra con el combustible
+   vacío y una nota en `observaciones` con el valor original (Fase 9). **Pendiente de que Duvan lo
+   confirme.** Así se respeta la restricción `vuelos_combustible_con_tipo` de la base.
+5. **Programación del copiloto al registrar un vuelo:** ya la escribe el trigger `sincronizar_programacion`
+   (security definer, probado en la Fase 1.2). Pone VUELO al piloto y al copiloto, salvo en los vuelos
+   importados, como `syncProg`. En la Fase 4 solo falta mostrar el aviso de LIBRE o VACACIONES, que
+   calcula `efectoDeVueloEnProgramada`.
+
 ## 1. Programación de tripulaciones (`programacion.ts`)
 
 | Regla                                                                                                      | Función nueva                    | Prototipo                            |
@@ -82,7 +92,7 @@ El mínimo de 9 días ya queda implícito: el bloque de 3 más 3 pares suman 9.
 4. Los días VUELO con `(día0 + i) mod 7 = 3` pasan a RESERVA.
 
 El resultado es **determinista**: depende solo de las entradas, incluido el **orden** de los pilotos. En el
-prototipo ese orden era el de alta en la base; en la app lo fijará la pantalla de programación (Fase 6).
+prototipo ese orden era el de alta en la base; en la app será alfabético por nombre (decisión 3, Fase 6).
 
 ## 2. Combustible (`combustible.ts`)
 
@@ -108,7 +118,8 @@ Validaciones (`validarCombustible`, prototipo `cbRead` l. 441–445), en este or
 **Tanqueado del mes:**
 
 - Solo cuentan los vuelos del mes con tanqueado mayor que 0.
-- Tanqueado en **galones sin tipo**: no se puede convertir, así que no se suma y se cuenta aparte.
+- Tanqueado en **galones sin tipo**: no se puede convertir, así que no se suma y se cuenta aparte. En la
+  base no existirá (decisión 4): la regla queda para paridad y por si llegan datos así.
 - Tanqueado en **libras sin tipo**: se suma a las libras pero no a los galones, igual que el prototipo.
 - Salen todas las aeronaves (también las que no tanquearon), ordenadas por matrícula.
 
