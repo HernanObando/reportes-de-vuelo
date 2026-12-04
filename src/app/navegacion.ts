@@ -12,6 +12,7 @@ const DIRECCION: readonly Rol[] = ['director', 'admin']
 
 export const MENU: ItemMenu[] = [
   { ruta: '/vuelo', etiqueta: 'Vuelo', roles: TODOS },
+  { ruta: '/mis-vuelos', etiqueta: 'Mis vuelos', roles: ['piloto'] },
   { ruta: '/horas', etiqueta: 'Horas', roles: TODOS },
   { ruta: '/mantenimiento', etiqueta: 'Mantenimiento', roles: TODOS },
   { ruta: '/mi-ficha', etiqueta: 'Mi ficha', roles: ['piloto'] },

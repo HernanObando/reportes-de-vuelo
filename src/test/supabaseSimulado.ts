@@ -58,6 +58,7 @@ const CASCADAS: Record<string, { tabla: string; columna: string }[]> = {
   ],
   tripulante_certificados: [{ tabla: 'adjuntos', columna: 'certificado_id' }],
   aeronaves: [{ tabla: 'servicios_mantenimiento', columna: 'aeronave_id' }],
+  vuelos: [{ tabla: 'adjuntos', columna: 'vuelo_id' }],
 }
 
 export const USUARIOS_PRUEBA = {
@@ -166,6 +167,14 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   }
   eq(columna: string, valor: unknown) {
     this.filtros.push((f) => f[columna] === valor)
+    return this
+  }
+  gte(columna: string, valor: string) {
+    this.filtros.push((f) => String(f[columna] ?? '') >= valor)
+    return this
+  }
+  lte(columna: string, valor: string) {
+    this.filtros.push((f) => String(f[columna] ?? '') <= valor)
     return this
   }
   in(columna: string, valores: readonly unknown[]) {
@@ -358,6 +367,10 @@ export const controlSimulado = {
   /** Copia de las filas actuales de una tabla. */
   filas(tabla: string): FilaSimulada[] {
     return filasDe(tabla).map((f) => ({ ...f }))
+  },
+  /** Borra todas las filas de una tabla (por ejemplo, para simular que otro usuario las eliminó). */
+  vaciar(tabla: string) {
+    estado.tablas.set(tabla, [])
   },
   /** Agrega archivos a un bucket. */
   sembrarArchivos(bucket: string, rutas: string[]) {

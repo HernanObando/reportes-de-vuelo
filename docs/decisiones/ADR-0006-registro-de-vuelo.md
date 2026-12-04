@@ -47,7 +47,7 @@ restrict`). La base rechaza borrar o cambiar un aeropuerto en uso (error 23503, 
    de subir. Primero se guarda el vuelo y luego se sube cada archivo (`<vuelo_id>/<uuid>-<nombre>` en el
    bucket `vuelos-adjuntos` + fila en `adjuntos`). Si un archivo falla, el vuelo queda guardado y se avisa
    cuál no se adjuntó. El piloto no puede borrar objetos de Storage, así que un archivo subido cuya fila
-   de `adjuntos` falla puede quedar sin referencia (nadie lo ve sin su fila). La lógica de subida se
+   de `adjuntos` falla puede quedar sin referencia (nadie lo ve sin su fila). La lógica de subida (ya movida a `src/shared`, ver abajo) se
    repite respecto de tripulación porque un módulo no importa los services de otro (ADR-0001).
 7. **Al guardar.** Aviso de confirmación, formulario limpio (fecha de hoy y piloto fijo por rol) y se
    refrescan las horas de las aeronaves (`CLAVE_MANTENIMIENTO`). El trigger de la base marca VUELO en la
@@ -59,3 +59,58 @@ Bloque SQL que siempre termina con una excepción (todo se deshace). Como el pil
 vuelo HK900 con copiloto PRUEBA Copiloto: la programación del día quedó en `vuelo` para los dos, las horas
 de HK900 pasaron de 0 a 80 min (tiempo de vuelo), `horas_para_limites` devolvió 2 filas y consultar a dos
 terceros devolvió 0. Después: 0 vuelos y 0 filas de programación ese día.
+
+## Decisiones de Darío tras la prueba manual de la Fase 4.1
+
+1. **Claves foráneas:** siguen pendientes de la confirmación de Duvan.
+2. **Límites al registrar:** el Diálogo de confirmación se mantiene al **100 %** (rojo, "alcanza o supera").
+   Además, **nota ámbar informativa dentro del formulario** (sin diálogo) desde el **50 %** hasta antes del
+   100 %, calculada con `src/domain/limites.ts` y las horas previas de `horas_para_limites`. La nota se ve
+   mientras se llena el formulario y no impide guardar.
+3. **"Otro" exige texto:** aprobado.
+4. **Subida de documentos compartida:** la lógica pasó a `src/shared/services/adjuntos.ts` (subir, quitar,
+   borrar archivos y URL firmada) y la usan tripulación (bucket `tripulacion-certificados`) y vuelos (bucket
+   `vuelos-adjuntos`). Es una carpeta nueva de `shared` que sí usa `src/lib`; los componentes siguen sin
+   llamarla directamente (pasan por hooks y services del módulo).
+5. **Archivos huérfanos en Storage:** una herramienta de limpieza para el admin, en la **Fase 8**.
+
+## Fase 4.2 — Historial, edición y eliminación
+
+- **Dónde vive:** módulo `vuelos` (historial, detalle, edición y "Mis vuelos"). El `HistorialPage` de
+  `reportes` (en construcción) ya no se usa en las rutas y queda sin tocar.
+- **Rutas:** `/historial` (director y admin), `/historial/:id`, `/historial/:id/editar`; `/mis-vuelos` y
+  `/mis-vuelos/:id` para el piloto (decisión P7: no ve el historial completo; la base ya le devuelve solo sus
+  vuelos por RLS). Menú: "Mis vuelos" solo para el piloto.
+- **Filtros y totales:** reglas puras en `src/domain/historialVuelos.ts` (mes, aeronave, tripulante como
+  piloto o copiloto, tipo de vuelo; número de vuelos, tiempo total y de vuelo del filtro). El mes se filtra
+  también en la consulta (por defecto, el mes actual); la API devuelve como máximo 1000 filas, y si se
+  llega a ese número la pantalla lo avisa.
+- **Edición (P8, director y admin):** el mismo formulario de la 4.1 con las mismas validaciones y avisos. Lo
+  que el vuelo ya usa (aeronave, aeropuertos, tripulantes) sigue disponible aunque hoy esté inactivo. Al
+  calcular límites se descuenta el propio vuelo guardado (`horasPreviasSinVuelo`) para no contarlo dos
+  veces. Los documentos se agregan o se marcan para quitar y se aplican al guardar.
+- **Eliminación:** con confirmación. Se leen las rutas de los documentos, se borra el vuelo (sus filas de
+  `adjuntos` caen en cascada) y luego los archivos de Storage; si alguno no se puede borrar, se avisa.
+- **Horas:** al editar o eliminar se refrescan las listas de vuelos y las horas de las aeronaves
+  (`CLAVE_VUELOS` y `CLAVE_MANTENIMIENTO`). Las horas de los tripulantes (módulo Horas) se calculan de los
+  vuelos; cuando exista esa pantalla leerá los datos ya actualizados.
+
+### Efecto en la programación (decisión de Darío: dejarlo como está)
+
+- El trigger `sincronizar_programacion` solo **marca** `vuelo` en la programación **programada** al
+  registrar un vuelo y al cambiar su fecha, piloto o copiloto; no desmarca nada y al eliminar no hace nada
+  (igual que el prototipo).
+- La programación **cumplida** no se guarda: `src/domain/programacion.ts` la calcula (ajuste manual > día con
+  vuelo registrado > programado). Al eliminar o mover un vuelo, la cumplida se corrige sola.
+- Lo que queda es la programada del día viejo, que conserva `vuelo`. Es el plan del director y no se toca
+  sola. La pantalla lo avisa al editar y al eliminar. Sin cambios en la base.
+
+### Verificación contra la base real (Fase 4.2)
+
+Bloque SQL que siempre termina con una excepción (se deshace todo). Piloto de prueba: `update` 0 filas,
+`delete` 0 filas, ve los documentos de su propio vuelo y no ve un vuelo ajeno. Director: `update` 1 fila,
+`delete` 1 fila y los documentos del vuelo caen en cascada. Programación: al cambiar la fecha, la nueva queda
+en `vuelo` y la vieja también. Después: los mismos vuelos, documentos y filas de programación que antes.
+El borrado de archivos de Storage no se puede probar con SQL (Storage prohíbe borrar objetos directamente);
+la política `vuelos_adjuntos_delete` de `storage.objects` se verificó en `pg_policies`: solo el director y
+el admin (`privado.es_director()`).

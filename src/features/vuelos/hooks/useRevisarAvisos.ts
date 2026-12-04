@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import {
   avisosDeProgramacion,
+  horasPreviasSinVuelo,
   limitesAlcanzadosConVuelo,
   type AvisoProgramacion,
   type LimiteAlcanzado,
@@ -28,7 +29,7 @@ function motivo(razon: unknown): string {
  */
 export function useRevisarAvisos() {
   return useMutation<ResultadoAvisos, Error, EntradaAvisos>({
-    mutationFn: async ({ fecha, tiempoTotalMin, tripulantes }) => {
+    mutationFn: async ({ fecha, tiempoTotalMin, tripulantes, original }) => {
       const [estados, horas] = await Promise.allSettled([
         consultarEstadosDelDia(fecha, tripulantes),
         consultarHorasPrevias(fecha, tripulantes),
@@ -44,7 +45,7 @@ export function useRevisarAvisos() {
           fecha,
           tiempoTotalMin,
           tripulantes,
-          horasPrevias: horas.value,
+          horasPrevias: original ? horasPreviasSinVuelo(horas.value, original) : horas.value,
         })
       } else {
         resultado.noRevisado.push({ que: 'limites', motivo: motivo(horas.reason) })

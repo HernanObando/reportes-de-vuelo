@@ -7,12 +7,12 @@
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
 import { aErrorDeDatos, ErrorDeDatos, exigirFila } from '@/lib/errores'
-import { nombreDeArchivoSeguro } from '@/lib/archivos'
 import {
-  MENSAJE_ARCHIVO_GRANDE,
-  MENSAJE_TIPO_NO_PERMITIDO,
-  problemaDeArchivo,
-} from '@/shared/utils/archivos'
+  borrarArchivosDeStorage,
+  quitarAdjunto,
+  subirAdjunto as subirAdjuntoCompartido,
+  urlDeAdjunto as urlDeAdjuntoCompartida,
+} from '@/shared/services/adjuntos'
 import {
   BUCKET_CERTIFICADOS,
   CAMPOS_POR_TIPO,
@@ -29,9 +29,6 @@ import {
   type Tripulante,
   type UsuarioVinculado,
 } from '../types'
-
-/** Duración de las URL firmadas para ver o descargar un adjunto. */
-const SEGUNDOS_URL_FIRMADA = 60
 
 const CARGOS: readonly CargoTripulante[] = ['piloto', 'copiloto', 'operador', 'despachador']
 
@@ -245,19 +242,9 @@ async function rutasDeAdjuntos(certificadoIds: readonly string[]): Promise<strin
   return (data ?? []).map((a) => a.ruta)
 }
 
-/**
- * Borra archivos de Storage después de borrar sus filas. Si falla, los archivos quedan
- * huérfanos (sin fila que los muestre) y se informa cuántos.
- */
-async function borrarArchivos(rutas: readonly string[]): Promise<ResultadoEliminacion> {
-  if (rutas.length === 0) return { archivosSinBorrar: 0 }
-  try {
-    const { data, error } = await supabase.storage.from(BUCKET_CERTIFICADOS).remove([...rutas])
-    if (error) return { archivosSinBorrar: rutas.length }
-    return { archivosSinBorrar: Math.max(0, rutas.length - (data?.length ?? 0)) }
-  } catch {
-    return { archivosSinBorrar: rutas.length }
-  }
+/** Borra archivos de Storage después de borrar sus filas (ver shared/services/adjuntos.ts). */
+function borrarArchivos(rutas: readonly string[]): Promise<ResultadoEliminacion> {
+  return borrarArchivosDeStorage(BUCKET_CERTIFICADOS, rutas)
 }
 
 /**
@@ -368,67 +355,23 @@ export async function eliminarCertificado(id: string): Promise<ResultadoEliminac
   return borrarArchivos(rutas)
 }
 
-/**
- * Sube el soporte de un certificado: primero el archivo a Storage
- * (<certificado_id>/<uuid>-<nombre seguro>) y luego su fila en adjuntos. Si la fila
- * falla, se intenta borrar el archivo para no dejarlo huérfano. Rechaza antes de subir lo
- * que no sea PDF, JPG o PNG y lo que pase de 10 MB (el bucket tiene las mismas
- * restricciones: src/shared/utils/archivos.ts).
- */
-export async function subirAdjunto(certificadoId: string, archivo: File): Promise<void> {
-  const problema = problemaDeArchivo(archivo)
-  if (problema === 'tipo') {
-    throw new ErrorDeDatos('tipo_no_permitido', MENSAJE_TIPO_NO_PERMITIDO)
-  }
-  if (problema === 'tamano') {
-    throw new ErrorDeDatos('archivo_grande', MENSAJE_ARCHIVO_GRANDE)
-  }
-  const ruta = `${certificadoId}/${crypto.randomUUID()}-${nombreDeArchivoSeguro(archivo.name)}`
-  const almacen = supabase.storage.from(BUCKET_CERTIFICADOS)
-  const { error: errorSubida } = await almacen.upload(ruta, archivo, { upsert: false })
-  if (errorSubida) {
-    throw aErrorDeDatos(errorSubida, {
-      sin_permiso: 'No tienes permiso para adjuntar archivos.',
-      archivo_grande: MENSAJE_ARCHIVO_GRANDE,
-      tipo_no_permitido: MENSAJE_TIPO_NO_PERMITIDO,
-    })
-  }
-  const { error } = await supabase.from('adjuntos').insert({
-    bucket: BUCKET_CERTIFICADOS,
-    certificado_id: certificadoId,
-    ruta,
-    nombre_archivo: archivo.name,
-    tipo_mime: archivo.type || null,
-    tamano_bytes: archivo.size,
-  })
-  if (error) {
-    await borrarArchivos([ruta])
-    throw aErrorDeDatos(error, { sin_permiso: 'No tienes permiso para adjuntar archivos.' })
-  }
+/** Sube el soporte de un certificado (lógica compartida: src/shared/services/adjuntos.ts). */
+export function subirAdjunto(certificadoId: string, archivo: File): Promise<void> {
+  return subirAdjuntoCompartido(
+    BUCKET_CERTIFICADOS,
+    { columna: 'certificado_id', id: certificadoId },
+    archivo,
+  )
 }
 
 /** Quita un adjunto: primero su fila y luego el archivo. */
-export async function eliminarAdjunto(
+export function eliminarAdjunto(
   adjunto: Pick<Adjunto, 'id' | 'ruta'>,
 ): Promise<ResultadoEliminacion> {
-  const { data, error } = await supabase.from('adjuntos').delete().eq('id', adjunto.id).select('id')
-  if (error) throw aErrorDeDatos(error)
-  exigirFila(data, 'No se quitó: el archivo no existe o no tienes permiso para quitarlo.')
-  return borrarArchivos([adjunto.ruta])
+  return quitarAdjunto(BUCKET_CERTIFICADOS, adjunto)
 }
 
-/**
- * URL temporal (60 s) para ver un adjunto o, con `nombreDescarga`, para descargarlo con
- * ese nombre. Storage solo la entrega si RLS deja leer el archivo.
- */
-export async function urlDeAdjunto(ruta: string, nombreDescarga?: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET_CERTIFICADOS)
-    .createSignedUrl(
-      ruta,
-      SEGUNDOS_URL_FIRMADA,
-      nombreDescarga ? { download: nombreDescarga } : undefined,
-    )
-  if (error) throw aErrorDeDatos(error, { no_encontrado: 'El archivo ya no existe.' })
-  return data.signedUrl
+/** URL temporal (60 s) para ver un adjunto o, con `nombreDescarga`, descargarlo con ese nombre. */
+export function urlDeAdjunto(ruta: string, nombreDescarga?: string): Promise<string> {
+  return urlDeAdjuntoCompartida(BUCKET_CERTIFICADOS, ruta, nombreDescarga)
 }

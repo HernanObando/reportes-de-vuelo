@@ -230,3 +230,38 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
   }
   return { ok: true, datos }
 }
+
+const texto = (n: number | null | undefined): string =>
+  n === null || n === undefined ? '' : String(n)
+
+/** Vuelo guardado → valores del formulario (para editarlo). */
+export function valoresDeVuelo(d: DatosVuelo): ValoresVuelo {
+  const c = d.combustible
+  return {
+    fecha: d.fecha,
+    aeronaveId: d.aeronaveId,
+    tipoVuelo: d.tipoVuelo,
+    tipoVueloOtro: d.tipoVueloOtro ?? '',
+    origen: d.origen,
+    destino: d.destino,
+    numeroHoja: d.numeroHoja ?? '',
+    pilotoId: d.pilotoId,
+    copilotoId: d.copilotoId ?? '',
+    operador: d.operador ?? '',
+    horaEncendido: d.horaEncendido,
+    horaApagado: d.horaApagado,
+    horaDespegue: d.horaDespegue,
+    horaAterrizaje: d.horaAterrizaje,
+    tiempoVisual: d.tiempoVisualMin === null ? '' : formatearDuracion(d.tiempoVisualMin),
+    tiempoInstrumentos:
+      d.tiempoInstrumentosMin === null ? '' : formatearDuracion(d.tiempoInstrumentosMin),
+    combustibleTipo: c?.tipo ?? '',
+    tanqueado: texto(c?.tanqueado?.valor),
+    tanqueadoUnidad: c?.tanqueado?.unidad ?? 'lb',
+    total: texto(c?.total?.valor),
+    totalUnidad: c?.total?.unidad ?? 'lb',
+    remanente: texto(c?.remanente?.valor),
+    remanenteUnidad: c?.remanente?.unidad ?? 'lb',
+    observaciones: d.observaciones ?? '',
+  }
+}

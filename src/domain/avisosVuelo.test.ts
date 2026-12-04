@@ -1,4 +1,10 @@
-import { avisosDeProgramacion, limitesAlcanzadosConVuelo, type HorasPrevias } from './avisosVuelo'
+import {
+  avisosDeProgramacion,
+  horasPreviasSinVuelo,
+  limitesAlcanzadosConVuelo,
+  limitesCercanosConVuelo,
+  type HorasPrevias,
+} from './avisosVuelo'
 
 describe('avisosDeProgramacion', () => {
   it('avisa LIBRE y VACACIONES de los tripulantes del vuelo, en el orden del vuelo', () => {
@@ -111,5 +117,44 @@ describe('limitesAlcanzadosConVuelo', () => {
       horasPrevias: [previa('pilo', '2026-11-20', 16200, 'importada')],
     })
     expect(r.map((x) => x.evaluacion.periodo)).toEqual(['trimestre'])
+  })
+})
+
+describe('limitesCercanosConVuelo (nota ámbar: desde el 50 %, sin llegar al 100 %)', () => {
+  const base = { fecha: '2026-12-04', tiempoTotalMin: 60, tripulantes: ['pilo', 'copi'] }
+
+  it('el día: 4 h previas + 1 h = 5 h (55 % de 9 h) → ámbar solo para quien las tiene', () => {
+    const r = limitesCercanosConVuelo({
+      ...base,
+      horasPrevias: [previa('pilo', '2026-12-04', 240)],
+    })
+    expect(r.filter((x) => x.evaluacion.periodo === 'dia')).toEqual([
+      expect.objectContaining({ tripulanteId: 'pilo' }),
+    ])
+  })
+
+  it('sin horas previas y un vuelo corto no hay nota; al 100 % ya no es ámbar sino rojo', () => {
+    expect(limitesCercanosConVuelo({ ...base, horasPrevias: [] })).toEqual([])
+    const rojo = { ...base, horasPrevias: [previa('pilo', '2026-12-04', 480)] }
+    expect(limitesCercanosConVuelo(rojo).some((x) => x.evaluacion.periodo === 'dia')).toBe(false)
+    expect(limitesAlcanzadosConVuelo(rojo)).toHaveLength(1)
+  })
+})
+
+describe('horasPreviasSinVuelo', () => {
+  const original = { fecha: '2026-12-04', tiempoTotalMin: 90, tripulantes: ['pilo'] }
+
+  it('resta el vuelo original solo del día y tripulante que corresponde', () => {
+    const horas = [
+      previa('pilo', '2026-12-04', 120),
+      previa('pilo', '2026-12-03', 120),
+      previa('copi', '2026-12-04', 120),
+      previa('pilo', '2026-12-04', 120, 'importada'),
+    ]
+    expect(horasPreviasSinVuelo(horas, original).map((h) => h.minutos)).toEqual([30, 120, 120, 120])
+  })
+
+  it('nunca deja menos de 0', () => {
+    expect(horasPreviasSinVuelo([previa('pilo', '2026-12-04', 60)], original)[0].minutos).toBe(0)
   })
 })

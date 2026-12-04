@@ -33,7 +33,13 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - avisos antes de guardar (LIBRE o VACACIONES programado y límites de horas), que no bloquean;
   - claves foráneas de origen y destino a la lista de aeropuertos.
 
-Horas e Historial todavía muestran "En construcción".
+- Historial, edición y eliminación de vuelos (Fase 4.2):
+  - Historial para director y admin con filtros por mes, aeronave, tripulante y tipo, totales y detalle con documentos;
+  - "Mis vuelos" para el piloto, en solo lectura;
+  - editar y eliminar vuelos (director y admin) con los mismos avisos del registro;
+  - nota ámbar informativa desde el 50 % de un límite, dentro del formulario.
+
+Horas todavía muestra "En construcción".
 
 ## Stack
 

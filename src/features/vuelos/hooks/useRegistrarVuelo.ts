@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CLAVE_MANTENIMIENTO } from '@/features/mantenimiento'
+import { CLAVE_VUELOS } from './claves'
 import { registrarVuelo, subirAdjuntosDeVuelo } from '../services/vuelosService'
 import type { DatosVuelo, VueloRegistrado } from '../types'
 
@@ -21,6 +22,10 @@ export function useRegistrarVuelo() {
       const adjuntos = await subirAdjuntosDeVuelo(vueloId, archivos)
       return { vueloId, adjuntos }
     },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: CLAVE_MANTENIMIENTO }),
+    onSuccess: () =>
+      Promise.all([
+        cliente.invalidateQueries({ queryKey: CLAVE_VUELOS }),
+        cliente.invalidateQueries({ queryKey: CLAVE_MANTENIMIENTO }),
+      ]),
   })
 }

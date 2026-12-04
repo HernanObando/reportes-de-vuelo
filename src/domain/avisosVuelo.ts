@@ -80,7 +80,10 @@ export interface EntradaLimitesConVuelo {
  * nuevo a sus horas previas. Las horas importadas de un mes solo cuentan si ese mes no tiene
  * vuelos, regla de `registrosDeHoras`; el vuelo nuevo cuenta como vuelo de su mes.
  */
-export function limitesAlcanzadosConVuelo(entrada: EntradaLimitesConVuelo): LimiteAlcanzado[] {
+function limitesConVuelo(
+  entrada: EntradaLimitesConVuelo,
+  estado: EvaluacionLimite['estado'],
+): LimiteAlcanzado[] {
   const resultado: LimiteAlcanzado[] = []
   for (const tripulanteId of entrada.tripulantes) {
     const propias = entrada.horasPrevias.filter((h) => h.tripulanteId === tripulanteId)
@@ -106,8 +109,47 @@ export function limitesAlcanzadosConVuelo(entrada: EntradaLimitesConVuelo): Limi
       entrada.fecha,
     )
     for (const evaluacion of evaluarLimites(acumulados)) {
-      if (evaluacion.estado === 'rojo') resultado.push({ tripulanteId, evaluacion })
+      if (evaluacion.estado === estado) resultado.push({ tripulanteId, evaluacion })
     }
   }
   return resultado
+}
+
+/** Límites que cada tripulante alcanza o supera con el vuelo (estado rojo): piden confirmación. */
+export function limitesAlcanzadosConVuelo(entrada: EntradaLimitesConVuelo): LimiteAlcanzado[] {
+  return limitesConVuelo(entrada, 'rojo')
+}
+
+/**
+ * Límites que con el vuelo llegan al 50 % o más pero no al 100 % (estado ámbar): nota
+ * informativa dentro del formulario, sin diálogo (decisión de Darío, Fase 4.1).
+ */
+export function limitesCercanosConVuelo(entrada: EntradaLimitesConVuelo): LimiteAlcanzado[] {
+  return limitesConVuelo(entrada, 'ambar')
+}
+
+/** Vuelo que ya está guardado y se está editando: sus horas no deben contarse dos veces. */
+export interface VueloOriginal {
+  fecha: string
+  tiempoTotalMin: number
+  /** Piloto y copiloto del vuelo guardado. */
+  tripulantes: readonly string[]
+}
+
+/**
+ * Horas previas sin el vuelo que se está editando: resta su tiempo total del día y del
+ * tripulante que corresponda (el vuelo nuevo se suma aparte). Las horas importadas no se
+ * tocan, y nunca queda menos de 0.
+ */
+export function horasPreviasSinVuelo(
+  horasPrevias: readonly HorasPrevias[],
+  original: VueloOriginal,
+): HorasPrevias[] {
+  return horasPrevias.map((h) =>
+    h.origen === 'vuelo' &&
+    h.fecha === original.fecha &&
+    original.tripulantes.includes(h.tripulanteId)
+      ? { ...h, minutos: Math.max(0, h.minutos - original.tiempoTotalMin) }
+      : h,
+  )
 }

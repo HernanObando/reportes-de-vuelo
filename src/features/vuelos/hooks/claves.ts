@@ -3,4 +3,9 @@ export const CLAVE_VUELOS = ['vuelos'] as const
 
 export const CLAVES = {
   directorio: [...CLAVE_VUELOS, 'directorio-tripulacion'] as const,
+  lista: (mes: string | null) => [...CLAVE_VUELOS, 'lista', mes ?? 'todos'] as const,
+  uno: (vueloId: string) => [...CLAVE_VUELOS, 'uno', vueloId] as const,
+  adjuntos: (vueloId: string) => [...CLAVE_VUELOS, 'adjuntos', vueloId] as const,
+  horasPrevias: (fecha: string, tripulantes: readonly string[]) =>
+    [...CLAVE_VUELOS, 'horas-previas', fecha, ...tripulantes] as const,
 }

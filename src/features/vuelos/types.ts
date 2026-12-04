@@ -1,5 +1,6 @@
 // Tipos del módulo vuelos (Fase 4.1): registro de vuelo. Referencia: views.vuelo, guardar,
 // readCond, cbRead y TIPOS del prototipo (docs/legacy/reportes_vuelo.html). ADR-0006.
+import type { VueloOriginal } from '@/domain/avisosVuelo'
 import type { DatosCombustible } from '@/domain/combustible'
 
 /** Valores de vuelos.tipo_vuelo (CHECK de la tabla). */
@@ -76,4 +77,30 @@ export interface EntradaAvisos {
   tiempoTotalMin: number
   /** Piloto y, si hay, copiloto. */
   tripulantes: readonly string[]
+  /** Al editar: el vuelo guardado, para no contar sus horas dos veces. */
+  original?: VueloOriginal
 }
+
+/** Vuelo ya guardado (lista, detalle y edición). */
+export interface VueloGuardado extends DatosVuelo {
+  id: string
+  /** Archivo de Excel de origen; null si se registró en la app. */
+  fuenteImportacion: string | null
+}
+
+/** Documento adjunto de un vuelo (tabla adjuntos). */
+export interface AdjuntoDeVuelo {
+  id: string
+  ruta: string
+  nombreArchivo: string
+  tipoMime: string | null
+  tamanoBytes: number | null
+}
+
+/** Resultado de eliminar un vuelo: cuántos documentos no se pudieron borrar de Storage. */
+export interface ResultadoEliminacionVuelo {
+  archivosSinBorrar: number
+}
+
+/** Máximo de filas que devuelve la API por consulta (límite por defecto de Supabase). */
+export const MAXIMO_FILAS_API = 1000

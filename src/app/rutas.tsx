@@ -2,10 +2,15 @@ import { Navigate, type RouteObject } from 'react-router-dom'
 import { Layout } from './Layout'
 import { RequiereRol, RequiereSesion } from './RutasProtegidas'
 import { LoginPage } from '@/features/sesion'
-import { VueloPage } from '@/features/vuelos'
+import {
+  DetalleVueloPage,
+  EditarVueloPage,
+  HistorialPage,
+  MisVuelosPage,
+  VueloPage,
+} from '@/features/vuelos'
 import { HorasPage } from '@/features/horas'
 import { MantenimientoPage } from '@/features/mantenimiento'
-import { HistorialPage } from '@/features/reportes'
 import { AeropuertosPage, DireccionPage } from '@/features/direccion'
 import { ConfiguracionPage } from '@/features/configuracion'
 import {
@@ -54,6 +59,38 @@ export const rutas: RouteObject[] = [
             element: (
               <RequiereRol ruta="/historial">
                 <HistorialPage />
+              </RequiereRol>
+            ),
+          },
+          {
+            path: 'historial/:id',
+            element: (
+              <RequiereRol ruta="/historial">
+                <DetalleVueloPage rutaLista="/historial" puedeGestionar />
+              </RequiereRol>
+            ),
+          },
+          {
+            path: 'historial/:id/editar',
+            element: (
+              <RequiereRol ruta="/historial">
+                <EditarVueloPage />
+              </RequiereRol>
+            ),
+          },
+          {
+            path: 'mis-vuelos',
+            element: (
+              <RequiereRol ruta="/mis-vuelos">
+                <MisVuelosPage />
+              </RequiereRol>
+            ),
+          },
+          {
+            path: 'mis-vuelos/:id',
+            element: (
+              <RequiereRol ruta="/mis-vuelos">
+                <DetalleVueloPage rutaLista="/mis-vuelos" puedeGestionar={false} />
               </RequiereRol>
             ),
           },

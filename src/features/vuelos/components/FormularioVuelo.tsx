@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { limitesCercanosConVuelo, horasPreviasSinVuelo } from '@/domain/avisosVuelo'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { calcularCombustible } from '@/domain/combustible'
 import { diferenciaMinutos, formatearDuracion } from '@/domain/tiempos'
@@ -15,25 +16,30 @@ import {
 } from '@/shared/ui'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
+import { useActualizarVuelo } from '../hooks/useMutacionesVuelo'
 import { useRegistrarVuelo } from '../hooks/useRegistrarVuelo'
+import { useHorasPrevias } from '../hooks/useVuelos'
 import { useRevisarAvisos, type ResultadoAvisos } from '../hooks/useRevisarAvisos'
 import {
   MAX_OBSERVACIONES,
   TIPOS_VUELO,
+  type AdjuntoDeVuelo,
   type DatosVuelo,
   type TripulanteDelDirectorio,
+  type VueloGuardado,
 } from '../types'
 import { CampoAeropuerto } from './CampoAeropuerto'
 import { CampoHora } from './CampoHora'
 import {
   textoDuracion,
   validarVuelo,
+  valoresDeVuelo,
   VALORES_VUELO_VACIOS,
   type ErroresVuelo,
   type ValoresVuelo,
 } from './esquemaVuelo'
 import { SelectorArchivos } from './SelectorArchivos'
-import { formatoCombustible, textoLimite } from './formato'
+import { formatoCombustible, textoLimite, textoNotaCercana } from './formato'
 import estilos from './vuelos.module.css'
 
 interface FormularioVueloProps {
@@ -41,6 +47,12 @@ interface FormularioVueloProps {
   aeronaves: readonly Aeronave[]
   aeropuertos: readonly Aeropuerto[]
   tripulacion: readonly TripulanteDelDirectorio[]
+  /** Si se indica, el formulario edita este vuelo en lugar de registrar uno nuevo (Fase 4.2). */
+  vuelo?: VueloGuardado
+  /** Documentos que ya tiene el vuelo que se edita. */
+  adjuntosActuales?: readonly AdjuntoDeVuelo[]
+  /** Se llama al guardar los cambios (por ejemplo, para volver al detalle). */
+  alGuardarCambios?: () => void
 }
 
 const UNIDADES = [
@@ -56,29 +68,45 @@ export function FormularioVuelo({
   aeronaves,
   aeropuertos,
   tripulacion,
+  vuelo,
+  adjuntosActuales = [],
+  alGuardarCambios,
 }: FormularioVueloProps) {
+  const editando = vuelo !== undefined
   const { perfil } = useSesion()
   const { avisar } = useAvisos()
   const revisar = useRevisarAvisos()
   const registrar = useRegistrarVuelo()
+  const actualizar = useActualizarVuelo()
 
-  const aeronavesActivas = aeronaves.filter((a) => a.activa)
-  const aeropuertosActivos = aeropuertos.filter((a) => a.activo)
-  const activos = tripulacion.filter((t) => t.activo)
+  // Al editar, lo que el vuelo ya usa sigue disponible aunque hoy esté inactivo.
+  const aeronavesActivas = aeronaves.filter((a) => a.activa || a.id === vuelo?.aeronaveId)
+  const aeropuertosActivos = aeropuertos.filter(
+    (a) => a.activo || a.codigoOaci === vuelo?.origen || a.codigoOaci === vuelo?.destino,
+  )
+  const activos = tripulacion.filter(
+    (t) =>
+      t.activo ||
+      t.id === vuelo?.pilotoId ||
+      t.id === vuelo?.copilotoId ||
+      t.nombre === vuelo?.operador,
+  )
 
   // Un piloto solo puede registrar vuelos en los que participa (RLS): su propio tripulante queda fijo.
-  const esPiloto = perfil?.rol === 'piloto'
+  const esPiloto = !editando && perfil?.rol === 'piloto'
   const yo = esPiloto ? tripulacion.find((t) => t.id === perfil?.tripulanteId) : undefined
   const pilotoFijo = yo && yo.cargo !== 'copiloto' ? yo : undefined
   const copilotoFijo = yo && yo.cargo === 'copiloto' ? yo : undefined
 
   const { register, handleSubmit, control, setValue, reset, formState } = useForm<ValoresVuelo>({
-    defaultValues: {
-      ...VALORES_VUELO_VACIOS,
-      fecha: hoy,
-      pilotoId: pilotoFijo?.id ?? '',
-      copilotoId: copilotoFijo?.id ?? '',
-    },
+    defaultValues: vuelo
+      ? valoresDeVuelo(vuelo)
+      : {
+          ...VALORES_VUELO_VACIOS,
+          fecha: hoy,
+          pilotoId: pilotoFijo?.id ?? '',
+          copilotoId: copilotoFijo?.id ?? '',
+        },
     resolver: ((valores) => {
       const r = validarVuelo(valores, {
         aeronaves: aeronavesActivas.map((a) => a.id),
@@ -103,14 +131,21 @@ export function FormularioVuelo({
     null,
   )
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null)
+  const [aQuitar, setAQuitar] = useState<readonly string[]>([])
+
+  const original = vuelo && {
+    fecha: vuelo.fecha,
+    tiempoTotalMin: vuelo.tiempoTotalMin,
+    tripulantes: vuelo.copilotoId ? [vuelo.pilotoId, vuelo.copilotoId] : [vuelo.pilotoId],
+  }
 
   const nombreDe = (id: string) => tripulacion.find((t) => t.id === id)?.nombre ?? 'Tripulante'
 
   // Cálculo en vivo (total, vuelo) y combustible consumido.
   const totalMin = diferenciaMinutos(v.horaEncendido, v.horaApagado)
   const vueloMin = diferenciaMinutos(v.horaDespegue, v.horaAterrizaje)
-  const total = textoDuracion(totalMin ?? undefined)
-  const vuelo = textoDuracion(vueloMin ?? undefined)
+  const textoTotal = textoDuracion(totalMin ?? undefined)
+  const textoVuelo = textoDuracion(vueloMin ?? undefined)
   const vistoTotal = totalMin
   const consumo = (() => {
     const tipo = v.combustibleTipo
@@ -127,9 +162,43 @@ export function FormularioVuelo({
     })
   })()
 
+  // Nota ámbar (50 % a menos de 100 %), sin diálogo: con las horas previas de la base y este vuelo.
+  const tripulantesDelForm = [v.pilotoId, v.copilotoId].filter((id) => id)
+  const horasPrevias = useHorasPrevias(v.fecha, tripulantesDelForm)
+  const notasCercanas =
+    horasPrevias.data && totalMin !== null
+      ? limitesCercanosConVuelo({
+          fecha: v.fecha,
+          tiempoTotalMin: totalMin,
+          tripulantes: tripulantesDelForm,
+          horasPrevias: original
+            ? horasPreviasSinVuelo(horasPrevias.data, original)
+            : horasPrevias.data,
+        })
+      : []
+
   const guardar = async (datos: DatosVuelo) => {
     setErrorGuardar(null)
     try {
+      if (vuelo) {
+        const r = await actualizar.mutateAsync({
+          vueloId: vuelo.id,
+          datos,
+          archivos,
+          quitar: adjuntosActuales.filter((a) => aQuitar.includes(a.id)),
+        })
+        setPendiente(null)
+        avisar('exito', 'Vuelo actualizado correctamente.')
+        const problemas = [
+          ...r.adjuntos.fallidos.map((f) => `no se adjuntó ${f.nombre} (${f.motivo})`),
+          ...r.sinQuitar.map((n) => `no se quitó ${n}`),
+        ]
+        if (problemas.length > 0) {
+          avisar('error', `El vuelo quedó guardado, pero ${problemas.join('; ')}.`)
+        }
+        alGuardarCambios?.()
+        return
+      }
       const { adjuntos } = await registrar.mutateAsync({ datos, archivos })
       setPendiente(null)
       avisar('exito', 'Vuelo registrado correctamente.')
@@ -168,6 +237,7 @@ export function FormularioVuelo({
       fecha: datos.fecha,
       tiempoTotalMin: datos.tiempoTotalMin,
       tripulantes,
+      original,
     })
     if (avisos.programacion.length + avisos.limites.length + avisos.noRevisado.length === 0) {
       await guardar(datos)
@@ -329,8 +399,8 @@ export function FormularioVuelo({
           />
         </div>
         <p className={estilos.resultado} aria-live="polite" data-testid="calculo-tiempos">
-          Tiempo total: <strong>{total ?? '—'}</strong> · Tiempo de vuelo:{' '}
-          <strong>{vuelo ?? '—'}</strong>
+          Tiempo total: <strong>{textoTotal ?? '—'}</strong> · Tiempo de vuelo:{' '}
+          <strong>{textoVuelo ?? '—'}</strong>
         </p>
         <div className={estilos.rejillaPareja}>
           <CampoTexto
@@ -419,6 +489,35 @@ export function FormularioVuelo({
       </Tarjeta>
 
       <Tarjeta titulo="Documentos">
+        {editando && adjuntosActuales.length > 0 && (
+          <ul className={estilos.listaArchivos} aria-label="Documentos actuales del vuelo">
+            {adjuntosActuales.map((a) => {
+              const quitado = aQuitar.includes(a.id)
+              return (
+                <li key={a.id}>
+                  <span className={quitado ? estilos.tachado : undefined}>{a.nombreArchivo}</span>
+                  <Boton
+                    variante="texto"
+                    tamano="pequeno"
+                    aria-label={`${quitado ? 'Conservar' : 'Quitar'} ${a.nombreArchivo}`}
+                    onClick={() =>
+                      setAQuitar((previo) =>
+                        quitado ? previo.filter((id) => id !== a.id) : [...previo, a.id],
+                      )
+                    }
+                  >
+                    {quitado ? 'Conservar' : 'Quitar'}
+                  </Boton>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {aQuitar.length > 0 && (
+          <p className={estilos.ayuda}>
+            Los documentos marcados se quitarán al guardar los cambios.
+          </p>
+        )}
         <SelectorArchivos
           archivos={archivos}
           alCambiar={setArchivos}
@@ -447,6 +546,19 @@ export function FormularioVuelo({
         )}
       </Tarjeta>
 
+      {notasCercanas.length > 0 && (
+        <div className={estilos.notaAmbar} role="status" aria-label="Nota sobre límites de horas">
+          <strong>Ten en cuenta:</strong>
+          <ul>
+            {notasCercanas.map((n) => (
+              <li key={`${n.tripulanteId}-${n.evaluacion.periodo}`}>
+                {textoNotaCercana(nombreDe(n.tripulanteId), n.evaluacion)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {revisar.isError && (
         <MensajeError
           titulo="No se pudo revisar el vuelo"
@@ -458,10 +570,10 @@ export function FormularioVuelo({
       <div className={estilos.acciones}>
         <Boton
           type="submit"
-          cargando={revisar.isPending || registrar.isPending}
+          cargando={revisar.isPending || registrar.isPending || actualizar.isPending}
           textoCargando="Guardando…"
         >
-          Guardar reporte
+          {editando ? 'Guardar cambios' : 'Guardar reporte'}
         </Boton>
       </div>
 
@@ -471,7 +583,7 @@ export function FormularioVuelo({
         textoConfirmar="Guardar de todos modos"
         alConfirmar={() => pendiente && void guardar(pendiente.datos)}
         alCancelar={() => setPendiente(null)}
-        procesando={registrar.isPending}
+        procesando={registrar.isPending || actualizar.isPending}
       >
         {pendiente && (
           <ul className={estilos.listaAvisos}>

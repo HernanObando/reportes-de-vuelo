@@ -345,6 +345,32 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
     expect(dialogo).not.toHaveTextContent('Beto Díaz')
   })
 
+  it('nota ámbar dentro del formulario desde el 50 %, sin diálogo, y no impide guardar', async () => {
+    renderizar()
+    controlSimulado.definirFuncion('horas_para_limites', () => [
+      { tripulante_id: 't-ana', fecha: hoy, minutos: 240, origen: 'vuelo' },
+    ])
+    await llenarVuelo()
+    // 4:00 previas + 1:30 de este vuelo = 5:30 de 9:00 h (61 %).
+    const nota = await screen.findByRole('status', { name: 'Nota sobre límites de horas' })
+    expect(nota).toHaveTextContent(
+      'Ana Rojas llegaría al 61 % del límite del día (5:30 de 9:00 h).',
+    )
+    expect(nota).not.toHaveTextContent('Beto Díaz')
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('sin horas previas no hay nota ámbar', async () => {
+    renderizar()
+    await llenarVuelo()
+    await waitFor(() => expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('1:30'))
+    expect(
+      screen.queryByRole('status', { name: 'Nota sobre límites de horas' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('sin avisos guarda directo, sin diálogo', async () => {
     renderizar()
     await llenarVuelo()
@@ -355,8 +381,9 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
 
   it('si una revisión falla, lo dice en el diálogo y deja guardar', async () => {
     renderizar()
-    controlSimulado.fallarFuncion('horas_para_limites', errorPostgrest('42501'))
     await llenarVuelo()
+    // Después de llenar: la consulta en vivo de la nota ámbar ya se hizo; falla la del guardado.
+    controlSimulado.fallarFuncion('horas_para_limites', errorPostgrest('42501'))
     guardar()
     const dialogo = await screen.findByRole('dialog')
     expect(dialogo).toHaveTextContent('No se pudo revisar los límites de horas')

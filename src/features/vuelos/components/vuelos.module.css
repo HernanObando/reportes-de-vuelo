@@ -159,3 +159,55 @@
   gap: var(--espacio-2);
   min-height: var(--alto-control);
 }
+
+/* Nota informativa (ámbar): desde el 50 % de un límite, sin llegar al 100 %. */
+.notaAmbar {
+  margin: 0 0 var(--espacio-4);
+  padding: var(--espacio-3);
+  border: 1px solid var(--color-ambar-borde, #d99a00);
+  border-radius: var(--radio);
+  background: var(--color-ambar-fondo, #fff6dd);
+  color: var(--color-ambar-texto, #5c4300);
+}
+
+.notaAmbar ul {
+  margin: var(--espacio-1) 0 0;
+  padding-left: var(--espacio-4);
+}
+
+.tachado {
+  text-decoration: line-through;
+  color: var(--color-texto-suave);
+}
+
+/* Detalle del vuelo. */
+.volver {
+  display: inline-block;
+  margin-bottom: var(--espacio-3);
+  color: var(--color-marino);
+  font-weight: 600;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espacio-3) var(--espacio-4);
+  margin: 0;
+}
+
+.dato dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.dato dd {
+  margin: 0;
+}
+
+.textoLibre {
+  margin: 0;
+  white-space: pre-wrap;
+}

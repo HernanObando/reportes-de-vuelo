@@ -25,6 +25,8 @@ Implementado (Fase 2.2, ver `docs/decisiones/ADR-0004-reglas-operativas.md`):
 
 Implementado (Fase 4.1, ver `docs/decisiones/ADR-0006-registro-de-vuelo.md`):
 
-- `avisosVuelo.ts`: avisos previos al guardar un vuelo (LIBRE o VACACIONES y límites de horas alcanzados).
+- `avisosVuelo.ts`: avisos previos al guardar un vuelo (LIBRE o VACACIONES, límites alcanzados al 100 % y
+  límites cercanos desde el 50 %); descuenta el vuelo que se edita.
+- `historialVuelos.ts` (Fase 4.2): filtros y totales del historial de vuelos.
 - `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
   la aplicación.
