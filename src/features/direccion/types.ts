@@ -1,8 +1,8 @@
 // Tipos del módulo direccion (Fase 3.2): lista de aeropuertos.
 
 /**
- * Aeropuerto de la lista que se sugiere como origen y destino de los vuelos (P2). Los vuelos
- * guardan el código como texto: no hay clave foránea hacia esta tabla.
+ * Aeropuerto de la lista que se elige como origen y destino de los vuelos (P2). vuelos.origen y
+ * vuelos.destino son clave foránea del código OACI (ADR-0005, decisión 22).
  */
 export interface Aeropuerto {
   id: string

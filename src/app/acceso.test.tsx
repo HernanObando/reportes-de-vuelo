@@ -24,7 +24,7 @@ function renderizarApp(ruta: string) {
 }
 
 const TITULO_DE_RUTA: Record<string, string> = {
-  '/vuelo': 'Vuelo',
+  '/vuelo': 'Registrar vuelo',
   '/horas': 'Horas',
   '/mantenimiento': 'Mantenimiento',
   '/mi-ficha': 'Mi ficha',

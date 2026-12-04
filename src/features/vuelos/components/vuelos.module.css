@@ -1,0 +1,161 @@
+/* Estilos del módulo vuelos: formulario "Registrar vuelo". */
+
+.formulario {
+  max-width: 960px;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-3);
+}
+
+/* Visual e instrumentos: dos columnas iguales, simétricas. */
+.rejillaPareja {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espacio-3) var(--espacio-4);
+}
+
+.rejillaCombustible {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr 1fr 2fr 1fr;
+  gap: var(--espacio-3);
+}
+
+@media (max-width: 720px) {
+  .rejillaPareja {
+    grid-template-columns: 1fr;
+  }
+
+  .rejillaCombustible {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+
+.resultado {
+  margin: var(--espacio-3) 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+  font-size: 0.95rem;
+}
+
+.etiquetaSuelta {
+  display: block;
+  margin-bottom: var(--espacio-1);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.ayuda {
+  margin: var(--espacio-1) 0 0;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.observaciones {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.errorTexto,
+.errorLista {
+  margin: var(--espacio-1) 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+
+.errorLista {
+  padding-left: var(--espacio-4);
+}
+
+.listaArchivos {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+}
+
+.listaArchivos li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  padding: var(--espacio-1) 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--espacio-5);
+}
+
+.listaAvisos {
+  margin: 0 0 var(--espacio-3);
+  padding-left: var(--espacio-4);
+}
+
+/* Selector de aeropuerto. */
+.aeropuerto {
+  min-width: 0;
+}
+
+.sugerencias {
+  list-style: none;
+  margin: var(--espacio-1) 0 0;
+  padding: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.sugerencia {
+  display: block;
+  width: 100%;
+  min-height: var(--alto-control);
+  padding: 6px 10px;
+  border: 0;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sugerencia:hover,
+.sugerencia:focus-visible {
+  background: var(--color-fondo);
+}
+
+.sinSugerencias {
+  padding: 8px 10px;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.aeropuertoElegido {
+  min-width: 0;
+}
+
+.filaElegida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+}

@@ -45,11 +45,6 @@ function sembrarAeropuertos() {
   ])
 }
 
-/** Un vuelo SKRG → SKCL (los vuelos guardan el código como texto). */
-function sembrarVuelo() {
-  controlSimulado.sembrar('vuelos', [{ id: 'v-1', origen: 'SKRG', destino: 'SKCL' }])
-}
-
 beforeEach(() => controlSimulado.reiniciar())
 
 describe('useAeropuertos', () => {
@@ -102,9 +97,28 @@ describe('useGuardarAeropuerto', () => {
     })
   })
 
-  it('con vuelos se puede cambiar la descripción, pero no el código', async () => {
+  it('cambiar el código de un aeropuerto en uso: la base lo rechaza (23503) y se explica', async () => {
     sembrarAeropuertos()
-    sembrarVuelo()
+    controlSimulado.fallar('aeropuertos', 'update', errorPostgrest('23503'))
+    const rionegro: Aeropuerto = {
+      id: 'ap-skrg',
+      codigoOaci: 'SKRG',
+      descripcion: 'José María Córdova, Rionegro',
+      activo: true,
+    }
+    const { result } = renderizar(() => useGuardarAeropuerto())
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          aeropuerto: rionegro,
+          datos: { codigoOaci: 'SKRN', descripcion: 'JMC, Rionegro', activo: true },
+        }),
+      ).rejects.toThrow('No se puede cambiar el código: hay vuelos con SKRG como origen o destino.')
+    })
+  })
+
+  it('se puede cambiar la descripción sin tocar el código', async () => {
+    sembrarAeropuertos()
     const rionegro: Aeropuerto = {
       id: 'ap-skrg',
       codigoOaci: 'SKRG',
@@ -121,18 +135,6 @@ describe('useGuardarAeropuerto', () => {
     expect(controlSimulado.filas('aeropuertos').find((a) => a.id === 'ap-skrg')).toMatchObject({
       codigo_oaci: 'SKRG',
       descripcion: 'JMC, Rionegro',
-    })
-
-    await act(async () => {
-      await expect(
-        result.current.mutateAsync({
-          aeropuerto: rionegro,
-          datos: { codigoOaci: 'SKRN', descripcion: 'JMC, Rionegro', activo: true },
-        }),
-      ).rejects.toThrow('No se puede cambiar el código: hay vuelos con SKRG como origen o destino.')
-    })
-    expect(controlSimulado.filas('aeropuertos').find((a) => a.id === 'ap-skrg')).toMatchObject({
-      codigo_oaci: 'SKRG',
     })
   })
 
@@ -186,43 +188,21 @@ describe('useCambiarActivoAeropuerto', () => {
 })
 
 describe('useEliminarAeropuerto', () => {
-  it('elimina si ningún vuelo lo usa (busca un vuelo como origen y como destino)', async () => {
+  it('elimina el aeropuerto (sin consultar los vuelos: la base lo protege)', async () => {
     sembrarAeropuertos()
-    sembrarVuelo()
     const { result } = renderizar(() => useEliminarAeropuerto())
     await act(() => result.current.mutateAsync(SKBO))
     expect(controlSimulado.filas('aeropuertos').map((a) => a.codigo_oaci)).toEqual(['SKRG', 'SKCL'])
-    expect(supabaseSimulado.from).toHaveBeenCalledWith('vuelos')
+    expect(supabaseSimulado.from).not.toHaveBeenCalledWith('vuelos')
   })
 
-  it.each([
-    ['origen', 'SKRG'],
-    ['destino', 'SKCL'],
-  ])('no elimina si un vuelo lo usa como %s', async (_, codigo) => {
+  it('si un vuelo lo usa como origen o destino, la base lo rechaza (23503) y se explica', async () => {
     sembrarAeropuertos()
-    sembrarVuelo()
-    const { result } = renderizar(() => useEliminarAeropuerto())
-    const aeropuerto = {
-      id: `ap-${codigo.toLowerCase()}`,
-      codigoOaci: codigo,
-      descripcion: '',
-      activo: true,
-    }
-    await act(async () => {
-      await expect(result.current.mutateAsync(aeropuerto)).rejects.toThrow(
-        `No se puede eliminar ${codigo}: hay vuelos que lo usan como origen o destino. Desactívalo para que no se sugiera más.`,
-      )
-    })
-    expect(controlSimulado.filas('aeropuertos')).toHaveLength(3)
-  })
-
-  it('si no se puede consultar los vuelos, no elimina', async () => {
-    sembrarAeropuertos()
-    controlSimulado.fallar('vuelos', 'select', errorPostgrest('42501'))
+    controlSimulado.fallar('aeropuertos', 'delete', errorPostgrest('23503'))
     const { result } = renderizar(() => useEliminarAeropuerto())
     await act(async () => {
       await expect(result.current.mutateAsync(SKBO)).rejects.toThrow(
-        'No tienes permiso para hacer esta acción.',
+        'No se puede eliminar SKBO: hay vuelos que lo usan como origen o destino. Desactívalo para que no se sugiera más.',
       )
     })
     expect(controlSimulado.filas('aeropuertos')).toHaveLength(3)

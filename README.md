@@ -6,7 +6,7 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 
 ## Estado
 
-**Fase 3 — Pantallas.** Listo hasta ahora:
+**Fases 3 y 4 — Pantallas.** Listo hasta ahora:
 
 - Estructura del proyecto, menú lateral y rutas (Fase 0).
 - Base de datos en Supabase con roles, RLS, Storage y auditoría (Fases 1.1 y 1.2).
@@ -28,7 +28,12 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
     código si hay vuelos que los usan;
   - archivos limitados a 10 MB y a PDF, JPG o PNG, en la app y en Storage.
 
-Vuelo, Horas e Historial todavía muestran "En construcción".
+- Registro de vuelo (Fase 4.1, [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md)):
+  - formulario "Registrar vuelo" con tiempos en vivo, combustible, documentos y observaciones;
+  - avisos antes de guardar (LIBRE o VACACIONES programado y límites de horas), que no bloquean;
+  - claves foráneas de origen y destino a la lista de aeropuertos.
+
+Horas e Historial todavía muestran "En construcción".
 
 ## Stack
 
@@ -131,7 +136,8 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0004](docs/decisiones/ADR-0004-reglas-operativas.md): programación, combustible, mantenimiento y
     vencimientos;
   - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual; también
-    aeronaves, datos de la compañía y aeropuertos (Fase 3.2).
+    aeronaves, datos de la compañía y aeropuertos (Fase 3.2);
+  - [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md): registro de vuelo (Fase 4.1).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

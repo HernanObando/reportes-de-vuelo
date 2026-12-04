@@ -1,0 +1,428 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fechaEnBogota } from '@/domain/tiempos'
+import { ProveedorSesion } from '@/features/sesion'
+import { ProveedorAvisos } from '@/shared/ui'
+import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
+import { BUCKET_VUELOS } from '../types'
+import { VueloPage } from './VueloPage'
+
+vi.mock('@/lib/supabase', async () => ({
+  supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
+}))
+
+const hoy = fechaEnBogota(new Date())
+
+function sembrar() {
+  controlSimulado.sembrar('tripulantes_directorio', [
+    { id: 't-piloto', nombre: 'Prueba Piloto', cargo: 'piloto', activo: true },
+    { id: 't-ana', nombre: 'Ana Rojas', cargo: 'piloto', activo: true },
+    { id: 't-beto', nombre: 'Beto Díaz', cargo: 'copiloto', activo: true },
+    { id: 't-inactivo', nombre: 'Inés Inactiva', cargo: 'piloto', activo: false },
+    { id: 't-oscar', nombre: 'Oscar Operador', cargo: 'operador', activo: true },
+  ])
+  const aeronave = (id: string, matricula: string, activa: boolean) => ({
+    id,
+    matricula,
+    modelo: null,
+    intervalo_servicio_min: 6000,
+    horas_iniciales_min: 0,
+    servicio_base_min: 0,
+    activa,
+  })
+  controlSimulado.sembrar('aeronaves', [
+    aeronave('av-900', 'HK900', true),
+    aeronave('av-901', 'HK901', true),
+    aeronave('av-old', 'HK111', false),
+  ])
+  controlSimulado.sembrar('aeropuertos', [
+    { id: 'ap-skar', codigo_oaci: 'SKAR', descripcion: 'El Edén, Armenia', activo: true },
+    { id: 'ap-skbo', codigo_oaci: 'SKBO', descripcion: 'El Dorado, Bogotá', activo: true },
+    { id: 'ap-skcl', codigo_oaci: 'SKCL', descripcion: 'Alfonso Bonilla, Cali', activo: false },
+  ])
+}
+
+function renderizar(rol: RolPrueba = 'director', perfil = {}) {
+  sembrar()
+  controlSimulado.conSesion(rol, perfil)
+  const cliente = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={cliente}>
+      <ProveedorAvisos>
+        <ProveedorSesion>
+          <VueloPage />
+        </ProveedorSesion>
+      </ProveedorAvisos>
+    </QueryClientProvider>,
+  )
+}
+
+const escribir = (etiqueta: string, valor: string) =>
+  fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
+
+function elegirAeropuerto(campo: 'Origen' | 'Destino', codigo: string) {
+  const lista = screen.getByRole('list', { name: `Opciones de ${campo}` })
+  fireEvent.click(within(lista).getByRole('button', { name: new RegExp(codigo) }))
+}
+
+/** Llena un vuelo válido que cruza la medianoche (total 1:30, vuelo 1:20). */
+async function llenarVuelo() {
+  await screen.findByLabelText('Aeronave')
+  escribir('Aeronave', 'av-900')
+  escribir('Tipo de vuelo', 'ferry')
+  elegirAeropuerto('Origen', 'SKAR')
+  elegirAeropuerto('Destino', 'SKBO')
+  escribir('Piloto', 't-ana')
+  escribir('Copiloto', 't-beto')
+  escribir('Hora encendido', '2330')
+  escribir('Hora apagado', '0100')
+  escribir('Hora despegue', '2335')
+  escribir('Hora aterrizaje', '0055')
+}
+
+const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar reporte' }))
+
+beforeEach(() => controlSimulado.reiniciar())
+
+describe('Registrar vuelo: pantalla', () => {
+  it('ofrece solo aeronaves activas, busca aeropuertos activos y deja Observaciones al final', async () => {
+    renderizar()
+    const aeronave = await screen.findByLabelText('Aeronave')
+    const matriculas = within(aeronave)
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(matriculas).toEqual(['(Elige)', 'HK900', 'HK901'])
+    expect(screen.getByLabelText('Fecha')).toHaveValue(hoy)
+
+    const lista = screen.getByRole('list', { name: 'Opciones de Origen' })
+    expect(within(lista).queryByText(/SKCL/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getAllByLabelText('Origen')[0], { target: { value: 'armenia' } })
+    expect(within(lista).getAllByRole('button')).toHaveLength(1)
+    expect(within(lista).getByRole('button')).toHaveTextContent('SKAR')
+
+    const obs = screen.getByPlaceholderText('Escriba aquí cualquier información relevante al vuelo')
+    const botones = screen.getAllByRole('textbox')
+    expect(botones[botones.length - 1]).toBe(obs)
+  })
+
+  it('guardar vacío muestra los mensajes junto a cada campo y no guarda', async () => {
+    renderizar()
+    await screen.findByLabelText('Aeronave')
+    guardar()
+    expect(await screen.findByText('Elige la aeronave.')).toBeInTheDocument()
+    expect(screen.getByText('Elige el tipo de vuelo.')).toBeInTheDocument()
+    expect(screen.getByText('Elige el piloto.')).toBeInTheDocument()
+    expect(screen.getAllByText(/Escribe la hora como HH:MM/)).toHaveLength(4)
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
+  })
+
+  it('calcula en vivo el tiempo total y de vuelo cruzando la medianoche', async () => {
+    renderizar()
+    await screen.findByLabelText('Aeronave')
+    escribir('Hora encendido', '2330')
+    escribir('Hora apagado', '0100')
+    expect(screen.getByLabelText('Hora encendido')).toHaveValue('23:30')
+    escribir('Hora despegue', '2335')
+    escribir('Hora aterrizaje', '0055')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 1:30')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo de vuelo: 1:20')
+  })
+
+  it('combustible: consumido en vivo en lb y gal (AVGAS 6 lb/gal)', async () => {
+    renderizar()
+    await screen.findByLabelText('Aeronave')
+    expect(screen.getByTestId('calculo-combustible')).toHaveTextContent('—')
+    escribir('Tipo de combustible', 'avgas')
+    escribir('Total en aeronave', '100')
+    escribir('Remanente', '40')
+    expect(screen.getByTestId('calculo-combustible')).toHaveTextContent('60 lb · 10 gal')
+    escribir('Unidad total', 'gal')
+    // 100 gal = 600 lb; 40 lb de remanente → 560 lb consumidos.
+    expect(screen.getByTestId('calculo-combustible')).toHaveTextContent('560 lb · 93,3 gal')
+  })
+
+  it('valida visual + instrumentos, tiempo de vuelo y combustible al guardar', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Tiempo visual (H:MM)', '1:00')
+    escribir('Tiempo instrumentos (H:MM)', '0:45')
+    escribir('Tipo de combustible', 'jet_a1')
+    escribir('Total en aeronave', '100')
+    escribir('Remanente', '120')
+    guardar()
+    expect(await screen.findByText(/Visual \+ instrumentos \(1:45\)/)).toBeInTheDocument()
+    expect(
+      screen.getByText('El remanente no puede superar el total en la aeronave.'),
+    ).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
+  })
+
+  it('el tipo "Otro" pide que se especifique', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Tipo de vuelo', 'otro')
+    guardar()
+    expect(await screen.findByText('Escribe cuál es el tipo de vuelo.')).toBeInTheDocument()
+  })
+
+  it('piloto ≠ copiloto', async () => {
+    renderizar()
+    await llenarVuelo()
+    // El copiloto no se ofrece igual al piloto: elegir al piloto como copiloto no es posible.
+    const copiloto = screen.getByLabelText('Copiloto')
+    expect(within(copiloto).queryByRole('option', { name: 'Ana Rojas' })).not.toBeInTheDocument()
+    expect(
+      within(copiloto).queryByRole('option', { name: 'Inés Inactiva' }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('Registrar vuelo: guardado', () => {
+  it('guarda el vuelo, avisa, limpia el formulario y refresca mantenimiento', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Operador', 'Oscar Operador')
+    escribir('Hoja N°', '123')
+    fireEvent.change(screen.getByPlaceholderText(/información relevante/), {
+      target: { value: 'Sin novedad' },
+    })
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    const [fila] = controlSimulado.filas('vuelos')
+    expect(fila).toMatchObject({
+      fecha: hoy,
+      aeronave_id: 'av-900',
+      piloto_id: 't-ana',
+      copiloto_id: 't-beto',
+      operador: 'Oscar Operador',
+      origen: 'SKAR',
+      destino: 'SKBO',
+      hora_encendido: '23:30',
+      hora_apagado: '01:00',
+      tiempo_total_min: 90,
+      tiempo_vuelo_min: 80,
+      tipo_vuelo: 'ferry',
+      numero_hoja: '123',
+      observaciones: 'Sin novedad',
+      combustible_tipo: null,
+    })
+    await waitFor(() => expect(screen.getByLabelText('Hora encendido')).toHaveValue(''))
+    expect(screen.getByLabelText('Piloto')).toHaveValue('')
+  })
+
+  it('guarda combustible en galones', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Tipo de combustible', 'jet_a1')
+    escribir('Total en aeronave', '50')
+    escribir('Unidad total', 'gal')
+    escribir('Remanente', '20')
+    escribir('Unidad remanente', 'gal')
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      combustible_tipo: 'jet_a1',
+      combustible_total: 50,
+      combustible_total_unidad: 'gal',
+      combustible_remanente: 20,
+      combustible_remanente_unidad: 'gal',
+      combustible_tanqueado: null,
+    })
+  })
+
+  it('sube los documentos al bucket y crea las filas de adjuntos', async () => {
+    renderizar()
+    await llenarVuelo()
+    const pdf = new File(['x'], 'hoja de vuelo.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText('Documentos del vuelo'), { target: { files: [pdf] } })
+    expect(screen.getByRole('list', { name: 'Archivos para adjuntar' })).toHaveTextContent(
+      'hoja de vuelo.pdf',
+    )
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    const [vuelo] = controlSimulado.filas('vuelos')
+    const [adjunto] = controlSimulado.filas('adjuntos')
+    expect(adjunto).toMatchObject({
+      bucket: BUCKET_VUELOS,
+      vuelo_id: vuelo.id,
+      nombre_archivo: 'hoja de vuelo.pdf',
+      tipo_mime: 'application/pdf',
+    })
+    expect(controlSimulado.archivos(BUCKET_VUELOS)).toEqual([adjunto.ruta])
+    expect(String(adjunto.ruta).startsWith(`${vuelo.id}/`)).toBe(true)
+  })
+
+  it('rechaza al elegir un archivo de tipo no permitido o de más de 10 MB', async () => {
+    renderizar()
+    await screen.findByLabelText('Documentos del vuelo')
+    const exe = new File(['x'], 'virus.exe', { type: 'application/x-msdownload' })
+    const grande = new File(['x'], 'grande.png', { type: 'image/png' })
+    Object.defineProperty(grande, 'size', { value: 11 * 1024 * 1024 })
+    fireEvent.change(screen.getByLabelText('Documentos del vuelo'), {
+      target: { files: [exe, grande] },
+    })
+    expect(
+      screen.getByText(/virus\.exe: Solo se aceptan archivos PDF, JPG o PNG\./),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/grande\.png: El archivo supera el límite de 10 MB\./),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Archivos para adjuntar' })).not.toBeInTheDocument()
+  })
+
+  it('si un documento falla, el vuelo queda guardado y se avisa cuál no se adjuntó', async () => {
+    renderizar()
+    await llenarVuelo()
+    controlSimulado.fallarStorage(BUCKET_VUELOS, 'upload', {
+      name: 'StorageApiError',
+      message: 'falla',
+      status: 500,
+      statusCode: '500',
+    })
+    const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText('Documentos del vuelo'), { target: { files: [pdf] } })
+    guardar()
+    expect(
+      await screen.findByText(/El vuelo quedó guardado, pero no se adjuntaron: a\.pdf/),
+    ).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')).toHaveLength(1)
+    expect(controlSimulado.filas('adjuntos')).toHaveLength(0)
+  })
+
+  it('un error de la base se muestra y no limpia el formulario', async () => {
+    renderizar()
+    await llenarVuelo()
+    controlSimulado.fallar('vuelos', 'insert', errorPostgrest('42501'))
+    guardar()
+    expect(
+      await screen.findByText(/No tienes permiso para registrar este vuelo/),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Hora encendido')).toHaveValue('23:30')
+  })
+})
+
+describe('Registrar vuelo: avisos antes de guardar', () => {
+  it('programación LIBRE: confirma o cancela con el diálogo', async () => {
+    renderizar()
+    controlSimulado.definirFuncion('estado_programado_del_dia', () => [
+      { tripulante_id: 't-ana', estado: 'libre' },
+      { tripulante_id: 't-beto', estado: 'vacaciones' },
+    ])
+    await llenarVuelo()
+    guardar()
+    const dialogo = await screen.findByRole('dialog', { name: 'Revisa antes de guardar' })
+    expect(dialogo).toHaveTextContent('Ana Rojas estaba programado en LIBRE ese día.')
+    expect(dialogo).toHaveTextContent('Beto Díaz estaba programado en VACACIONES ese día.')
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
+
+    guardar()
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Guardar de todos modos',
+      }),
+    )
+    await screen.findByText('Vuelo registrado correctamente.')
+    expect(controlSimulado.filas('vuelos')).toHaveLength(1)
+  })
+
+  it('límite del día: 8 h previas + este vuelo de 1:30 supera las 9 h', async () => {
+    renderizar()
+    controlSimulado.definirFuncion('horas_para_limites', () => [
+      { tripulante_id: 't-ana', fecha: hoy, minutos: 480, origen: 'vuelo' },
+    ])
+    await llenarVuelo()
+    guardar()
+    const dialogo = await screen.findByRole('dialog')
+    expect(dialogo).toHaveTextContent(
+      'Ana Rojas superaría el límite del día: 9:30 de 9:00 h (105 %).',
+    )
+    expect(dialogo).not.toHaveTextContent('Beto Díaz')
+  })
+
+  it('sin avisos guarda directo, sin diálogo', async () => {
+    renderizar()
+    await llenarVuelo()
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('si una revisión falla, lo dice en el diálogo y deja guardar', async () => {
+    renderizar()
+    controlSimulado.fallarFuncion('horas_para_limites', errorPostgrest('42501'))
+    await llenarVuelo()
+    guardar()
+    const dialogo = await screen.findByRole('dialog')
+    expect(dialogo).toHaveTextContent('No se pudo revisar los límites de horas')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar de todos modos' }))
+    await screen.findByText('Vuelo registrado correctamente.')
+  })
+})
+
+describe('Registrar vuelo: según el rol', () => {
+  it('el piloto queda fijo como piloto del vuelo y elige copiloto', async () => {
+    renderizar('piloto')
+    const piloto = await screen.findByLabelText('Piloto')
+    expect(piloto).toBeDisabled()
+    expect(piloto).toHaveValue('t-piloto')
+    await screen.findByLabelText('Aeronave')
+    escribir('Aeronave', 'av-900')
+    escribir('Tipo de vuelo', 'survey')
+    elegirAeropuerto('Origen', 'SKAR')
+    elegirAeropuerto('Destino', 'SKBO')
+    escribir('Hora encendido', '0800')
+    escribir('Hora apagado', '0900')
+    escribir('Hora despegue', '0805')
+    escribir('Hora aterrizaje', '0855')
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({ piloto_id: 't-piloto' })
+  })
+
+  it('un piloto con cargo copiloto queda fijo como copiloto y elige piloto', async () => {
+    renderizar('piloto', { tripulante_id: 't-beto' })
+    const copiloto = await screen.findByLabelText('Copiloto')
+    expect(copiloto).toBeDisabled()
+    expect(copiloto).toHaveValue('t-beto')
+    expect(screen.getByLabelText('Piloto')).not.toBeDisabled()
+  })
+
+  it('un piloto sin tripulante vinculado no puede registrar', async () => {
+    renderizar('piloto', { tripulante_id: null })
+    expect(await screen.findByText(/no está vinculado a un tripulante/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar reporte' })).not.toBeInTheDocument()
+  })
+
+  it('el director y el admin eligen piloto y copiloto libremente', async () => {
+    renderizar('admin')
+    expect(await screen.findByLabelText('Piloto')).not.toBeDisabled()
+    expect(screen.getByLabelText('Copiloto')).not.toBeDisabled()
+  })
+})
+
+describe('Registrar vuelo: carga', () => {
+  it('si falla una lista, muestra el error con Reintentar', async () => {
+    sembrar()
+    controlSimulado.conSesion('director')
+    controlSimulado.fallar('aeropuertos', 'select', errorPostgrest('42501'))
+    const cliente = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={cliente}>
+        <ProveedorAvisos>
+          <ProveedorSesion>
+            <VueloPage />
+          </ProveedorSesion>
+        </ProveedorAvisos>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+})

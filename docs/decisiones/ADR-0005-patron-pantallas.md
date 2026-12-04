@@ -346,7 +346,8 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
   (Fase 4).
 - **No se elimina si un vuelo lo usa** como origen o destino. Los vuelos guardan el código como texto, sin
   clave foránea, así que el service busca un vuelo con ese código antes de borrar (`limit(1)`). En la
-  Fase 4 lo cerrará la base con claves foráneas (decisión 22).
+  Fase 4 lo cerrará la base con claves foráneas (decisión 22). _Actualización (Fase 4.1, ADR-0006): las claves
+  foráneas ya están aplicadas y el service no hace esa búsqueda._
 - **Tampoco se cambia el código si un vuelo lo usa**, porque esos vuelos quedarían con un código que no
   está en la lista. La descripción sí se puede cambiar (decisión 19).
 - Dirección tiene dos secciones con enlaces: "Tablero de operaciones" (incluye la ficha y el alta de

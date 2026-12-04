@@ -5,7 +5,7 @@
 //   }))
 //
 // Tablas en memoria con las consultas que usa la app: select (columnas), insert, update,
-// delete, eq, in, order, limit, single y maybeSingle. No aplica RLS ni CHECK: la seguridad se
+// delete, eq, in, order, limit, single y maybeSingle, y rpc (funciones de la base). No aplica RLS ni CHECK: la seguridad se
 // prueba contra la base real con el método de la Fase 1.2. Los errores se inyectan con
 // controlSimulado.fallar(...). Storage guarda las rutas de los archivos subidos.
 import { vi } from 'vitest'
@@ -73,6 +73,7 @@ const estado = {
   tablas: new Map<string, FilaSimulada[]>(),
   archivos: new Map<string, Set<string>>(),
   errores: new Map<string, unknown[]>(),
+  funciones: new Map<string, (argumentos: unknown) => unknown>(),
   secuencia: 0,
   cuentas: new Map<string, { id: string; contrasena: string }>(),
   errorInicioSesion: null as unknown,
@@ -325,6 +326,13 @@ export const supabaseSimulado = {
     }),
   },
   from: vi.fn((tabla: string) => new ConsultaSimulada(tabla)),
+  // Funciones de la base (supabase.rpc): sin definir devuelven una lista vacía.
+  rpc: vi.fn(async (nombre: string, argumentos?: unknown) => {
+    const error = errorInyectado(`rpc:${nombre}`)
+    if (error) return { data: null, error }
+    const funcion = estado.funciones.get(nombre)
+    return { data: funcion ? funcion(argumentos) : [], error: null }
+  }),
   storage: {
     from: vi.fn((bucket: string) => almacenSimulado(bucket)),
   },
@@ -336,6 +344,7 @@ export const controlSimulado = {
     estado.tablas.clear()
     estado.archivos.clear()
     estado.errores.clear()
+    estado.funciones.clear()
     estado.secuencia = 0
     estado.cuentas.clear()
     estado.errorInicioSesion = null
@@ -361,6 +370,15 @@ export const controlSimulado = {
   /** La próxima operación sobre esa tabla devuelve `error` (se puede llamar varias veces). */
   fallar(tabla: string, operacion: Operacion, error: unknown) {
     const clave = `${tabla}:${operacion}`
+    estado.errores.set(clave, [...(estado.errores.get(clave) ?? []), error])
+  },
+  /** Define lo que devuelve una función de la base (rpc) según sus argumentos. */
+  definirFuncion(nombre: string, funcion: (argumentos: unknown) => unknown) {
+    estado.funciones.set(nombre, funcion)
+  },
+  /** La próxima llamada a esa función de la base (rpc) devuelve `error`. */
+  fallarFuncion(nombre: string, error: unknown) {
+    const clave = `rpc:${nombre}`
     estado.errores.set(clave, [...(estado.errores.get(clave) ?? []), error])
   },
   /** La próxima operación de Storage sobre ese bucket devuelve `error`. */

@@ -1,13 +1,12 @@
 /**
  * Lista de aeropuertos en Supabase (ADR-0005): tabla aeropuertos. RLS (ADR-0002): todos los
- * roles leen; el director y el admin crean, editan y eliminan. Como los vuelos guardan el
- * código OACI como texto (sin clave foránea), este service comprueba antes de eliminar o de
- * cambiar el código que ningún vuelo lo use. Cada función lanza ErrorDeDatos con el mensaje en
- * español.
+ * roles leen; el director y el admin crean, editan y eliminan. vuelos.origen y vuelos.destino
+ * son clave foránea del código OACI: la base impide eliminar o cambiar el código de un
+ * aeropuerto que algún vuelo use. Cada función lanza ErrorDeDatos con el mensaje en español.
  */
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
-import { aErrorDeDatos, ErrorDeDatos, exigirFila } from '@/lib/errores'
+import { aErrorDeDatos, exigirFila } from '@/lib/errores'
 import type { Aeropuerto, DatosAeropuerto } from '../types'
 
 type FilaAeropuerto = Pick<Tables<'aeropuertos'>, 'id' | 'codigo_oaci' | 'descripcion' | 'activo'>
@@ -44,17 +43,6 @@ export async function listarAeropuertos(): Promise<Aeropuerto[]> {
   return (data ?? []).map(aAeropuerto)
 }
 
-/** true si algún vuelo usa el código como origen o destino. */
-async function codigoEnUso(codigo: string): Promise<boolean> {
-  const [origen, destino] = await Promise.all([
-    supabase.from('vuelos').select('id').eq('origen', codigo).limit(1),
-    supabase.from('vuelos').select('id').eq('destino', codigo).limit(1),
-  ])
-  if (origen.error) throw aErrorDeDatos(origen.error)
-  if (destino.error) throw aErrorDeDatos(destino.error)
-  return (origen.data?.length ?? 0) > 0 || (destino.data?.length ?? 0) > 0
-}
-
 export async function crearAeropuerto(datos: DatosAeropuerto): Promise<void> {
   const { error } = await supabase.from('aeropuertos').insert(aFilaAeropuerto(datos))
   if (error) {
@@ -63,28 +51,24 @@ export async function crearAeropuerto(datos: DatosAeropuerto): Promise<void> {
 }
 
 /**
- * Edita el aeropuerto. El código solo se puede cambiar si ningún vuelo lo usa: los vuelos
- * guardan el código como texto y quedarían apuntando a un código que ya no está en la lista.
+ * Edita el aeropuerto. El código no se puede cambiar si un vuelo lo usa: lo impide la clave
+ * foránea de vuelos.origen y vuelos.destino (23503, ON UPDATE RESTRICT; ADR-0005, decisión 22).
  */
 export async function actualizarAeropuerto(
   aeropuerto: Pick<Aeropuerto, 'id' | 'codigoOaci'>,
   datos: DatosAeropuerto,
 ): Promise<void> {
-  if (
-    normalizarCodigoOaci(datos.codigoOaci) !== aeropuerto.codigoOaci &&
-    (await codigoEnUso(aeropuerto.codigoOaci))
-  ) {
-    throw new ErrorDeDatos(
-      'relacionado',
-      `No se puede cambiar el código: hay vuelos con ${aeropuerto.codigoOaci} como origen o destino.`,
-    )
-  }
   const { data, error } = await supabase
     .from('aeropuertos')
     .update(aFilaAeropuerto(datos))
     .eq('id', aeropuerto.id)
     .select('id')
-  if (error) throw aErrorDeDatos(error, { duplicado: mensajeDuplicado(datos) })
+  if (error) {
+    throw aErrorDeDatos(error, {
+      duplicado: mensajeDuplicado(datos),
+      relacionado: `No se puede cambiar el código: hay vuelos con ${aeropuerto.codigoOaci} como origen o destino.`,
+    })
+  }
   exigirFila(data, 'No se guardó: el aeropuerto no existe o no tienes permiso para modificarlo.')
 }
 
@@ -99,21 +83,19 @@ export async function cambiarActivoAeropuerto(id: string, activo: boolean): Prom
   exigirFila(data, 'No se guardó: el aeropuerto no existe o no tienes permiso para modificarlo.')
 }
 
-/** Elimina el aeropuerto si ningún vuelo lo usa como origen o destino. */
+/** Elimina el aeropuerto. Si un vuelo lo usa como origen o destino, la base lo rechaza (23503). */
 export async function eliminarAeropuerto(
   aeropuerto: Pick<Aeropuerto, 'id' | 'codigoOaci'>,
 ): Promise<void> {
-  if (await codigoEnUso(aeropuerto.codigoOaci)) {
-    throw new ErrorDeDatos(
-      'relacionado',
-      `No se puede eliminar ${aeropuerto.codigoOaci}: hay vuelos que lo usan como origen o destino. Desactívalo para que no se sugiera más.`,
-    )
-  }
   const { data, error } = await supabase
     .from('aeropuertos')
     .delete()
     .eq('id', aeropuerto.id)
     .select('id')
-  if (error) throw aErrorDeDatos(error)
+  if (error) {
+    throw aErrorDeDatos(error, {
+      relacionado: `No se puede eliminar ${aeropuerto.codigoOaci}: hay vuelos que lo usan como origen o destino. Desactívalo para que no se sugiera más.`,
+    })
+  }
   exigirFila(data, 'No se eliminó: el aeropuerto no existe o no tienes permiso para eliminarlo.')
 }

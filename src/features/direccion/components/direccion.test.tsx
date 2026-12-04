@@ -188,7 +188,8 @@ describe('Aeropuertos', () => {
 
   it('eliminar pide confirmación; con vuelos no se elimina y lo explica', async () => {
     sembrarAeropuertos()
-    controlSimulado.sembrar('vuelos', [{ id: 'v-1', origen: 'SKBO', destino: 'SKRG' }])
+    // La base rechaza el borrado del primer intento (clave foránea de vuelos); el segundo pasa.
+    controlSimulado.fallar('aeropuertos', 'delete', errorPostgrest('23503'))
     renderizar()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar SKRG' }))

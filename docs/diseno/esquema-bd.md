@@ -135,8 +135,8 @@ código de formato, revisión y fecha de revisión, con los valores del prototip
 | `activo`      | `boolean` | no   | `true`          | Oculta sin borrar. |
 
 - Semilla: los 20 aeropuertos de `AIRPORTS` del prototipo, copiados tal cual.
-- Es una lista de sugerencias, igual que el `datalist` del prototipo: `vuelos.origen` y `vuelos.destino` no
-  son clave foránea y aceptan cualquier código OACI válido.
+- `vuelos.origen` y `vuelos.destino` son clave foránea de `codigo_oaci` (`on update restrict on delete
+restrict`, Fase 4.1, ADR-0006): no se borra ni se cambia un aeropuerto que algún vuelo usa.
 
 ### 3.3 `tripulantes`
 
@@ -233,8 +233,8 @@ de `horas_aeronave_min`, como hacía `servicio` en el prototipo.
 | `aeronave_id`                  | `uuid`    | no   | FK `aeronaves(id)` `on delete restrict`; índice   |                                                            |
 | `piloto_id`                    | `uuid`    | no   | FK `tripulantes(id)` `on delete restrict`; índice |                                                            |
 | `copiloto_id`                  | `uuid`    | sí   | FK `tripulantes(id)` `on delete restrict`; índice | Distinto de `piloto_id`.                                   |
-| `origen`                       | `text`    | no   |                                                   | OACI: `^[A-Z]{4}$`.                                        |
-| `destino`                      | `text`    | no   |                                                   | OACI: `^[A-Z]{4}$`.                                        |
+| `origen`                       | `text`    | no   | FK → `aeropuertos.codigo_oaci`                    | OACI: `^[A-Z]{4}$`.                                        |
+| `destino`                      | `text`    | no   | FK → `aeropuertos.codigo_oaci`                    | OACI: `^[A-Z]{4}$`.                                        |
 | `hora_encendido`               | `time`    | sí   |                                                   | Obligatoria salvo en vuelos importados.                    |
 | `hora_apagado`                 | `time`    | sí   |                                                   | Ídem.                                                      |
 | `hora_despegue`                | `time`    | sí   |                                                   | Ídem.                                                      |
@@ -612,6 +612,16 @@ Copia literal de la sección 6 del SQL. Funciones auxiliares (esquema `privado`,
 
 Las dos vistas están en `public` con `security_invoker = true` (requiere PostgreSQL 15 o superior), como
 recomienda Supabase; la restricción la aplica la función.
+
+Avisos del registro de vuelo (Fase 4.1, ADR-0006, migración `20261204194814_funciones_avisos_vuelo.sql`).
+Cada una vive en `privado` (`security definer`, `search_path` vacío) con un envoltorio `security invoker` en
+`public`. Director y admin: cualquier tripulante; piloto: solo si él está en la lista consultada; máximo 2
+tripulantes por consulta; sin permiso a `anon`.
+
+| Función                                             | Devuelve                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `estado_programado_del_dia(p_fecha, p_tripulantes)` | (tripulante, estado) solo si el estado programado de ese día es `libre` o `vacaciones`.                 |
+| `horas_para_limites(p_fecha, p_tripulantes)`        | (tripulante, día, minutos, origen) con el tiempo total por día desde el inicio del año o del trimestre. |
 
 ```sql
 -- =============================================================================

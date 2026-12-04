@@ -3,3 +3,5 @@ export { MantenimientoPage } from './components/MantenimientoPage'
 // La flota la usan otros módulos (tripulación: aeronave del chequeo y equipo del curso).
 export { useAeronaves } from './hooks/useAeronaves'
 export type { Aeronave } from './types'
+// Registrar un vuelo cambia las horas de la aeronave: el módulo de vuelos refresca esta caché.
+export { CLAVE_MANTENIMIENTO } from './hooks/claves'

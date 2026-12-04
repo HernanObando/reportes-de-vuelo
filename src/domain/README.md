@@ -22,5 +22,9 @@ Implementado (Fase 2.2, ver `docs/decisiones/ADR-0004-reglas-operativas.md`):
 - `combustible.ts`: densidades, conversión, consumo, validaciones y tanqueado del mes.
 - `mantenimiento.ts`: horas de la aeronave, próximo servicio y alerta; lectura de "1250:30".
 - `vencimientos.ts`: suma de meses, vencimientos por tipo, alertas de tripulación.
+
+Implementado (Fase 4.1, ver `docs/decisiones/ADR-0006-registro-de-vuelo.md`):
+
+- `avisosVuelo.ts`: avisos previos al guardar un vuelo (LIBRE o VACACIONES y límites de horas alcanzados).
 - `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
   la aplicación.

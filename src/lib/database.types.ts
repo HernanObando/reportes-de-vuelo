@@ -904,6 +904,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "vuelos_destino_fkey"
+            columns: ["destino"]
+            isOneToOne: false
+            referencedRelation: "aeropuertos"
+            referencedColumns: ["codigo_oaci"]
+          },
+          {
+            foreignKeyName: "vuelos_origen_fkey"
+            columns: ["origen"]
+            isOneToOne: false
+            referencedRelation: "aeropuertos"
+            referencedColumns: ["codigo_oaci"]
+          },
+          {
             foreignKeyName: "vuelos_piloto_id_fkey"
             columns: ["piloto_id"]
             isOneToOne: false
@@ -934,7 +948,22 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      estado_programado_del_dia: {
+        Args: { p_fecha: string; p_tripulantes: string[] }
+        Returns: {
+          estado: string
+          tripulante_id: string
+        }[]
+      }
+      horas_para_limites: {
+        Args: { p_fecha: string; p_tripulantes: string[] }
+        Returns: {
+          fecha: string
+          minutos: number
+          origen: string
+          tripulante_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
