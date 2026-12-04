@@ -6,16 +6,24 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 
 ## Estado
 
-**Fase 0 — Fundamentos.** Está lista la estructura del proyecto, el menú lateral y las rutas de cada
-módulo. Las pantallas todavía muestran "En construcción": aún no hay base de datos, reglas de negocio ni
-reportes.
+**Fase 2 — Reglas de negocio.** Listo hasta ahora:
+
+- Estructura del proyecto, menú lateral y rutas (Fase 0).
+- Base de datos en Supabase con roles, RLS, Storage y auditoría (Fases 1.1 y 1.2).
+- Inicio de sesión y acceso por rol (Fase 1.3).
+- Reglas de tiempos, horas, límites y fatiga en `src/domain` (Fase 2.1).
+
+Las pantallas de cada módulo todavía muestran "En construcción".
 
 ## Stack
 
 - React + TypeScript, con Vite.
 - Navegación: react-router-dom. Datos del servidor: @tanstack/react-query.
-- Formularios y validación: react-hook-form y zod.
-- Pruebas: Vitest + Testing Library (jsdom).
+- Formularios y validación: react-hook-form y zod (con @hookform/resolvers).
+- Base de datos, autenticación y archivos: Supabase (PostgreSQL + Auth + Storage + RLS) con
+  @supabase/supabase-js; ver [ADR-0002](docs/decisiones/ADR-0002-base-de-datos.md). La app necesita
+  `.env.local` con la URL y la clave publicable (copiar `.env.example`).
+- Pruebas: Vitest + Testing Library (jsdom), cobertura con @vitest/coverage-v8.
 - Calidad: ESLint y Prettier.
 
 ## Empezar
@@ -29,15 +37,16 @@ npm run dev
 
 ## Comandos
 
-| Comando                | Uso                                               |
-| ---------------------- | ------------------------------------------------- |
-| `npm run dev`          | Servidor de desarrollo                            |
-| `npm run build`        | Chequeo de tipos (`tsc -b`) y build de producción |
-| `npm run preview`      | Sirve el build                                    |
-| `npm run lint`         | ESLint, incluida la regla de capas (ver abajo)    |
-| `npm run format`       | Prettier: formatea todo el proyecto               |
-| `npm run format:check` | Prettier: solo verifica el formato, sin modificar |
-| `npm run test`         | Vitest (una ejecución)                            |
+| Comando                  | Uso                                               |
+| ------------------------ | ------------------------------------------------- |
+| `npm run dev`            | Servidor de desarrollo                            |
+| `npm run build`          | Chequeo de tipos (`tsc -b`) y build de producción |
+| `npm run preview`        | Sirve el build                                    |
+| `npm run lint`           | ESLint, incluida la regla de capas (ver abajo)    |
+| `npm run format`         | Prettier: formatea todo el proyecto               |
+| `npm run format:check`   | Prettier: solo verifica el formato, sin modificar |
+| `npm run test`           | Vitest (una ejecución)                            |
+| `npm run test:cobertura` | Vitest con reporte de cobertura de `src/domain`   |
 
 Antes de dar un cambio por terminado deben pasar `build`, `lint`, `test` y `format:check`.
 
