@@ -6,14 +6,21 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 
 ## Estado
 
-**Fase 2 — Reglas de negocio.** Listo hasta ahora:
+**Fase 3 — Pantallas.** Listo hasta ahora:
 
 - Estructura del proyecto, menú lateral y rutas (Fase 0).
 - Base de datos en Supabase con roles, RLS, Storage y auditoría (Fases 1.1 y 1.2).
 - Inicio de sesión y acceso por rol (Fase 1.3).
-- Reglas de tiempos, horas, límites y fatiga en `src/domain` (Fase 2.1).
+- Reglas de negocio en `src/domain`, con pruebas al 100 %:
+  - tiempos, horas, límites y fatiga (Fase 2.1);
+  - programación, combustible, mantenimiento y vencimientos (Fase 2.2).
+- Base visual y componentes comunes en `src/shared/ui` (Fase 3.1).
+- Tablero de operaciones en Dirección (Fase 3.1):
+  - tripulantes con filtros por cargo y alertas de vencimiento;
+  - ficha con licencias, certificados y soportes en PDF o imagen (máximo 10 MB);
+  - "Mi ficha" en solo lectura para el piloto.
 
-Las pantallas de cada módulo todavía muestran "En construcción".
+Los demás módulos todavía muestran "En construcción".
 
 ## Stack
 
@@ -23,6 +30,8 @@ Las pantallas de cada módulo todavía muestran "En construcción".
 - Base de datos, autenticación y archivos: Supabase (PostgreSQL + Auth + Storage + RLS) con
   @supabase/supabase-js; ver [ADR-0002](docs/decisiones/ADR-0002-base-de-datos.md). La app necesita
   `.env.local` con la URL y la clave publicable (copiar `.env.example`).
+- Estilos: CSS Modules y variables CSS, sin frameworks. Tipografía Inter servida desde el propio sitio
+  (@fontsource-variable/inter). Ver [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md).
 - Pruebas: Vitest + Testing Library (jsdom), cobertura con @vitest/coverage-v8.
 - Calidad: ESLint y Prettier.
 
@@ -49,6 +58,11 @@ npm run dev
 | `npm run test:cobertura` | Vitest con reporte de cobertura de `src/domain`   |
 
 Antes de dar un cambio por terminado deben pasar `build`, `lint`, `test` y `format:check`.
+
+Las pruebas se corren desde la consola de VS Code (PowerShell). Desde Git Bash fallan las aserciones de
+jest-dom, porque Vitest carga dos veces `expect` por la diferencia `c:`/`C:` en la ruta.
+
+Las pruebas nunca usan la base real: `src/test/supabaseSimulado.ts` simula las tablas y Storage en memoria.
 
 ## Estructura
 
@@ -94,11 +108,23 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
 - Nombres del dominio aeronáutico en español (vuelo, tripulante, aeronave, quincena, matrícula…).
 - Las horas se guardan en **minutos enteros**.
 - Zona horaria **America/Bogota**. Formato de hora **24 h `HH:MM`**.
+- Fechas en pantalla como **DD/MM/AAAA** (`fechaParaMostrar`, en `src/shared/utils/fechas.ts`). En la base
+  se guardan como `date`.
+- Errores de Supabase siempre en español (`src/lib/errores.ts`).
+- Sin `alert()` ni `confirm()` del navegador: se usan los diálogos y avisos de `src/shared/ui`.
 - Pruebas junto al código: `archivo.test.ts(x)`.
 
 ## Documentación
 
-- `docs/decisiones/`: decisiones de arquitectura (ADR).
+- `docs/decisiones/`: decisiones de arquitectura (ADR):
+  - [ADR-0001](docs/decisiones/ADR-0001-arquitectura.md): arquitectura por módulos con capas;
+  - [ADR-0002](docs/decisiones/ADR-0002-base-de-datos.md): base de datos en Supabase;
+  - [ADR-0003](docs/decisiones/ADR-0003-reglas-horas.md): reglas de tiempos, horas, límites y fatiga;
+  - [ADR-0004](docs/decisiones/ADR-0004-reglas-operativas.md): programación, combustible, mantenimiento y
+    vencimientos;
+  - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual.
+- `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
+  editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e
   [inventario](docs/legacy/INVENTARIO.md) de sus pantallas, reglas y reportes.
 - `docs/plantillas/`: plantillas oficiales de Excel y Word.
