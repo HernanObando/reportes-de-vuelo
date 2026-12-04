@@ -1,0 +1,12 @@
+// Componentes visuales reutilizables (Fase 3.1, ADR-0005). Sin datos ni reglas de negocio.
+export { Boton, EnlaceBoton, type BotonProps, type VarianteBoton } from './Boton'
+export { CampoSeleccion, CampoTexto, Casilla, type OpcionSeleccion } from './Campo'
+export { Dialogo } from './Dialogo'
+export { DialogoConfirmacion } from './DialogoConfirmacion'
+export { EncabezadoPagina } from './EncabezadoPagina'
+export { EnConstruccion } from './EnConstruccion'
+export { Cargando, EstadoVacio, MensajeError } from './Estados'
+export { InsigniaAlerta, type NivelAlerta } from './InsigniaAlerta'
+export { ProveedorAvisos } from './ProveedorAvisos'
+export { Tabla } from './Tabla'
+export { Tarjeta } from './Tarjeta'

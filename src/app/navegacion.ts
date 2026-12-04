@@ -14,6 +14,7 @@ export const MENU: ItemMenu[] = [
   { ruta: '/vuelo', etiqueta: 'Vuelo', roles: TODOS },
   { ruta: '/horas', etiqueta: 'Horas', roles: TODOS },
   { ruta: '/mantenimiento', etiqueta: 'Mantenimiento', roles: TODOS },
+  { ruta: '/mi-ficha', etiqueta: 'Mi ficha', roles: ['piloto'] },
   { ruta: '/historial', etiqueta: 'Historial', roles: DIRECCION },
   { ruta: '/direccion', etiqueta: 'Dirección', roles: DIRECCION },
   { ruta: '/configuracion', etiqueta: 'Configuración', roles: ['admin'] },

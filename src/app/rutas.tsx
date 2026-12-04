@@ -8,6 +8,12 @@ import { MantenimientoPage } from '@/features/mantenimiento'
 import { HistorialPage } from '@/features/reportes'
 import { DireccionPage } from '@/features/direccion'
 import { ConfiguracionPage } from '@/features/configuracion'
+import {
+  FichaTripulantePage,
+  MiFichaPage,
+  NuevoTripulantePage,
+  TableroOperacionesPage,
+} from '@/features/tripulacion'
 
 export const rutas: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -52,12 +58,25 @@ export const rutas: RouteObject[] = [
             ),
           },
           {
+            path: 'mi-ficha',
+            element: (
+              <RequiereRol ruta="/mi-ficha">
+                <MiFichaPage />
+              </RequiereRol>
+            ),
+          },
+          {
             path: 'direccion',
             element: (
               <RequiereRol ruta="/direccion">
                 <DireccionPage />
               </RequiereRol>
             ),
+            children: [
+              { index: true, element: <TableroOperacionesPage /> },
+              { path: 'tripulantes/nuevo', element: <NuevoTripulantePage /> },
+              { path: 'tripulantes/:id', element: <FichaTripulantePage /> },
+            ],
           },
           {
             path: 'configuracion',

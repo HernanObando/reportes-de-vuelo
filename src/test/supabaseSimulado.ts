@@ -3,6 +3,11 @@
 //   vi.mock('@/lib/supabase', async () => ({
 //     supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
 //   }))
+//
+// Tablas en memoria con las consultas que usa la app: select (columnas), insert, update,
+// delete, eq, in, order, single y maybeSingle. No aplica RLS ni CHECK: la seguridad se
+// prueba contra la base real con el método de la Fase 1.2. Los errores se inyectan con
+// controlSimulado.fallar(...). Storage guarda las rutas de los archivos subidos.
 import { vi } from 'vitest'
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 
@@ -20,6 +25,33 @@ interface PerfilSimulado {
 
 type Escuchador = (evento: string, sesion: SesionSimulada | null) => void
 
+export type FilaSimulada = Record<string, unknown>
+type Operacion = 'select' | 'insert' | 'update' | 'delete'
+type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl'
+interface Resultado {
+  data: unknown
+  error: unknown
+}
+
+/** Error con la forma de PostgREST ({ code, message, details, hint }). */
+export function errorPostgrest(code: string, message = `Error simulado ${code}`) {
+  return { code, message, details: null, hint: null }
+}
+
+/** Error con la forma de StorageApiError (status numérico y statusCode en texto). */
+export function errorStorage(status: number, message = `Error simulado ${status}`) {
+  return { name: 'StorageApiError', message, status, statusCode: String(status) }
+}
+
+/** Borrados en cascada de las tablas que usa la app (on delete cascade del esquema). */
+const CASCADAS: Record<string, { tabla: string; columna: string }[]> = {
+  tripulantes: [
+    { tabla: 'tripulante_licencias', columna: 'tripulante_id' },
+    { tabla: 'tripulante_certificados', columna: 'tripulante_id' },
+  ],
+  tripulante_certificados: [{ tabla: 'adjuntos', columna: 'certificado_id' }],
+}
+
 export const USUARIOS_PRUEBA = {
   piloto: { id: 'u-piloto', correo: 'prueba.piloto@example.com', nombre: 'Prueba Piloto' },
   director: { id: 'u-director', correo: 'prueba.director@example.com', nombre: 'Prueba Director' },
@@ -30,7 +62,10 @@ export type RolPrueba = keyof typeof USUARIOS_PRUEBA
 
 const estado = {
   sesion: null as SesionSimulada | null,
-  perfiles: new Map<string, PerfilSimulado>(),
+  tablas: new Map<string, FilaSimulada[]>(),
+  archivos: new Map<string, Set<string>>(),
+  errores: new Map<string, unknown[]>(),
+  secuencia: 0,
   cuentas: new Map<string, { id: string; contrasena: string }>(),
   errorInicioSesion: null as unknown,
   escuchadores: [] as Escuchador[],
@@ -38,6 +73,204 @@ const estado = {
 
 function emitir(evento: string) {
   for (const escuchador of estado.escuchadores) escuchador(evento, estado.sesion)
+}
+
+function filasDe(tabla: string): FilaSimulada[] {
+  let filas = estado.tablas.get(tabla)
+  if (!filas) {
+    filas = []
+    estado.tablas.set(tabla, filas)
+  }
+  return filas
+}
+
+function archivosDe(bucket: string): Set<string> {
+  let archivos = estado.archivos.get(bucket)
+  if (!archivos) {
+    archivos = new Set()
+    estado.archivos.set(bucket, archivos)
+  }
+  return archivos
+}
+
+/** Saca el siguiente error inyectado para esa operación, si hay. */
+function errorInyectado(clave: string): unknown {
+  const cola = estado.errores.get(clave)
+  return cola && cola.length > 0 ? cola.shift() : undefined
+}
+
+/** Completa id y created_at como lo haría la base. */
+function nuevaFila(valores: FilaSimulada): FilaSimulada {
+  estado.secuencia += 1
+  const marca = String(estado.secuencia).padStart(6, '0')
+  return { id: `id-${marca}`, created_at: `2026-01-01T00:00:00.${marca}Z`, ...valores }
+}
+
+function borrarEnCascada(tabla: string, borradas: readonly FilaSimulada[]) {
+  for (const { tabla: hija, columna } of CASCADAS[tabla] ?? []) {
+    const ids = new Set(borradas.map((f) => f.id))
+    const filas = filasDe(hija)
+    const hijas = filas.filter((f) => ids.has(f[columna]))
+    estado.tablas.set(
+      hija,
+      filas.filter((f) => !ids.has(f[columna])),
+    )
+    borrarEnCascada(hija, hijas)
+  }
+}
+
+/** Consulta encadenable y "thenable", como el constructor de postgrest-js. */
+class ConsultaSimulada implements PromiseLike<Resultado> {
+  private operacion: Operacion = 'select'
+  private columnas: string[] | null = null
+  private devolverFilas = false
+  private valores: FilaSimulada[] = []
+  private cambios: FilaSimulada = {}
+  private readonly filtros: ((f: FilaSimulada) => boolean)[] = []
+  private readonly orden: { columna: string; ascendente: boolean }[] = []
+  private modo: 'lista' | 'single' | 'maybeSingle' = 'lista'
+  private readonly tabla: string
+
+  constructor(tabla: string) {
+    this.tabla = tabla
+  }
+
+  select(columnas = '*') {
+    if (this.operacion !== 'select') this.devolverFilas = true
+    this.columnas = columnas === '*' ? null : columnas.split(',').map((c) => c.trim())
+    return this
+  }
+  insert(valores: FilaSimulada | FilaSimulada[]) {
+    this.operacion = 'insert'
+    this.valores = Array.isArray(valores) ? valores : [valores]
+    return this
+  }
+  update(cambios: FilaSimulada) {
+    this.operacion = 'update'
+    this.cambios = cambios
+    return this
+  }
+  delete() {
+    this.operacion = 'delete'
+    return this
+  }
+  eq(columna: string, valor: unknown) {
+    this.filtros.push((f) => f[columna] === valor)
+    return this
+  }
+  in(columna: string, valores: readonly unknown[]) {
+    this.filtros.push((f) => valores.includes(f[columna]))
+    return this
+  }
+  order(columna: string, opciones?: { ascending?: boolean }) {
+    this.orden.push({ columna, ascendente: opciones?.ascending ?? true })
+    return this
+  }
+  single() {
+    this.modo = 'single'
+    return this
+  }
+  maybeSingle() {
+    this.modo = 'maybeSingle'
+    return this
+  }
+
+  then<R1 = Resultado, R2 = never>(
+    alResolver?: ((valor: Resultado) => R1 | PromiseLike<R1>) | null,
+    alRechazar?: ((motivo: unknown) => R2 | PromiseLike<R2>) | null,
+  ): PromiseLike<R1 | R2> {
+    return Promise.resolve()
+      .then(() => this.ejecutar())
+      .then(alResolver, alRechazar)
+  }
+
+  private proyectar(fila: FilaSimulada): FilaSimulada {
+    if (!this.columnas) return { ...fila }
+    return Object.fromEntries(this.columnas.map((c) => [c, fila[c] ?? null]))
+  }
+
+  private ejecutar(): Resultado {
+    const error = errorInyectado(`${this.tabla}:${this.operacion}`)
+    if (error) return { data: null, error }
+
+    const filas = filasDe(this.tabla)
+    const coincide = (f: FilaSimulada) => this.filtros.every((filtro) => filtro(f))
+    let resultado: FilaSimulada[]
+    switch (this.operacion) {
+      case 'select':
+        resultado = filas.filter(coincide)
+        break
+      case 'insert':
+        resultado = this.valores.map(nuevaFila)
+        filas.push(...resultado)
+        break
+      case 'update':
+        resultado = filas.filter(coincide)
+        for (const f of resultado) Object.assign(f, this.cambios)
+        break
+      case 'delete':
+        resultado = filas.filter(coincide)
+        estado.tablas.set(
+          this.tabla,
+          filas.filter((f) => !coincide(f)),
+        )
+        borrarEnCascada(this.tabla, resultado)
+        break
+    }
+    for (const { columna, ascendente } of [...this.orden].reverse()) {
+      resultado = [...resultado].sort((a, b) => {
+        const x = String(a[columna] ?? '')
+        const y = String(b[columna] ?? '')
+        return (x < y ? -1 : x > y ? 1 : 0) * (ascendente ? 1 : -1)
+      })
+    }
+    if (this.operacion !== 'select' && !this.devolverFilas) return { data: null, error: null }
+    const datos = resultado.map((f) => this.proyectar(f))
+    if (this.modo === 'lista') return { data: datos, error: null }
+    if (datos.length === 1) return { data: datos[0], error: null }
+    if (datos.length === 0 && this.modo === 'maybeSingle') return { data: null, error: null }
+    return {
+      data: null,
+      error: errorPostgrest('PGRST116', 'JSON object requested, multiple (or no) rows returned'),
+    }
+  }
+}
+
+/** Storage simulado de un bucket: guarda solo las rutas. */
+function almacenSimulado(bucket: string) {
+  const archivos = archivosDe(bucket)
+  const fallo = (operacion: OperacionStorage) => errorInyectado(`storage:${bucket}:${operacion}`)
+  return {
+    upload: vi.fn(async (ruta: string, _archivo: unknown, opciones?: { upsert?: boolean }) => {
+      const error = fallo('upload')
+      if (error) return { data: null, error }
+      if (archivos.has(ruta) && !opciones?.upsert) {
+        return { data: null, error: errorStorage(409, 'The resource already exists') }
+      }
+      archivos.add(ruta)
+      return { data: { path: ruta, id: `obj-${ruta}`, fullPath: `${bucket}/${ruta}` }, error: null }
+    }),
+    remove: vi.fn(async (rutas: string[]) => {
+      const error = fallo('remove')
+      if (error) return { data: null, error }
+      const borradas = rutas.filter((r) => archivos.delete(r))
+      return { data: borradas.map((name) => ({ name, bucket_id: bucket })), error: null }
+    }),
+    createSignedUrl: vi.fn(
+      async (ruta: string, segundos: number, opciones?: { download?: string | boolean }) => {
+        const error = fallo('createSignedUrl')
+        if (error) return { data: null, error }
+        if (!archivos.has(ruta)) return { data: null, error: errorStorage(404, 'Object not found') }
+        const descarga = opciones?.download ? `&download=${String(opciones.download)}` : ''
+        return {
+          data: {
+            signedUrl: `https://simulado.test/${bucket}/${ruta}?expira=${segundos}${descarga}`,
+          },
+          error: null,
+        }
+      },
+    ),
+  }
 }
 
 export const supabaseSimulado = {
@@ -77,36 +310,64 @@ export const supabaseSimulado = {
       return { error: null }
     }),
   },
-  from: vi.fn(() => ({
-    select: () => ({
-      eq: (_columna: string, id: string) => ({
-        maybeSingle: async () => ({ data: estado.perfiles.get(id) ?? null, error: null }),
-      }),
-    }),
-  })),
+  from: vi.fn((tabla: string) => new ConsultaSimulada(tabla)),
+  storage: {
+    from: vi.fn((bucket: string) => almacenSimulado(bucket)),
+  },
 }
 
 export const controlSimulado = {
   reiniciar() {
     estado.sesion = null
-    estado.perfiles.clear()
+    estado.tablas.clear()
+    estado.archivos.clear()
+    estado.errores.clear()
+    estado.secuencia = 0
     estado.cuentas.clear()
     estado.errorInicioSesion = null
     estado.escuchadores = []
     vi.clearAllMocks()
   },
+  /** Agrega filas a una tabla (se completan id y created_at si faltan). */
+  sembrar(tabla: string, filas: FilaSimulada[]) {
+    filasDe(tabla).push(...filas.map(nuevaFila))
+  },
+  /** Copia de las filas actuales de una tabla. */
+  filas(tabla: string): FilaSimulada[] {
+    return filasDe(tabla).map((f) => ({ ...f }))
+  },
+  /** Agrega archivos a un bucket. */
+  sembrarArchivos(bucket: string, rutas: string[]) {
+    for (const ruta of rutas) archivosDe(bucket).add(ruta)
+  },
+  /** Rutas guardadas en un bucket. */
+  archivos(bucket: string): string[] {
+    return [...archivosDe(bucket)]
+  },
+  /** La próxima operación sobre esa tabla devuelve `error` (se puede llamar varias veces). */
+  fallar(tabla: string, operacion: Operacion, error: unknown) {
+    const clave = `${tabla}:${operacion}`
+    estado.errores.set(clave, [...(estado.errores.get(clave) ?? []), error])
+  },
+  /** La próxima operación de Storage sobre ese bucket devuelve `error`. */
+  fallarStorage(bucket: string, operacion: OperacionStorage, error: unknown) {
+    const clave = `storage:${bucket}:${operacion}`
+    estado.errores.set(clave, [...(estado.errores.get(clave) ?? []), error])
+  },
   /** Crea la cuenta y el perfil del usuario de prueba de ese rol (sin iniciar sesión). */
   registrar(rol: RolPrueba, cambios: Partial<PerfilSimulado> = {}) {
     const u = USUARIOS_PRUEBA[rol]
     estado.cuentas.set(u.correo, { id: u.id, contrasena: 'clave-de-prueba' })
-    estado.perfiles.set(u.id, {
+    const perfiles = filasDe('perfiles')
+    const perfil: PerfilSimulado = {
       id: u.id,
       nombre: u.nombre,
       rol,
       tripulante_id: rol === 'piloto' ? 't-piloto' : null,
       activo: true,
       ...cambios,
-    })
+    }
+    estado.tablas.set('perfiles', [...perfiles.filter((p) => p.id !== u.id), { ...perfil }])
   },
   /** Deja la sesión ya iniciada para el usuario de prueba de ese rol. */
   conSesion(rol: RolPrueba, cambios: Partial<PerfilSimulado> = {}) {

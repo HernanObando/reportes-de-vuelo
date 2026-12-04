@@ -1,3 +1,6 @@
+import { EncabezadoPagina } from './EncabezadoPagina'
+import { EstadoVacio } from './Estados'
+
 interface EnConstruccionProps {
   titulo: string
 }
@@ -5,8 +8,10 @@ interface EnConstruccionProps {
 export function EnConstruccion({ titulo }: EnConstruccionProps) {
   return (
     <section>
-      <h1>{titulo}</h1>
-      <p>En construcción</p>
+      <EncabezadoPagina titulo={titulo} />
+      <EstadoVacio titulo="En construcción">
+        Este módulo se construye en una fase posterior.
+      </EstadoVacio>
     </section>
   )
 }

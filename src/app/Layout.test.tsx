@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { Layout } from './Layout'
-import { MENU } from './navegacion'
+import { menuDelRol } from './navegacion'
 import { Providers } from './Providers'
 import { controlSimulado } from '@/test/supabaseSimulado'
 
@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', async () => ({
 beforeEach(() => controlSimulado.reiniciar())
 
 describe('Layout', () => {
-  it('para el admin muestra los 6 módulos con su ruta', async () => {
+  it('para el admin muestra sus módulos con su ruta', async () => {
     controlSimulado.conSesion('admin')
     const router = createMemoryRouter([{ path: '/', element: <Layout /> }])
     render(
@@ -22,8 +22,9 @@ describe('Layout', () => {
     )
 
     const menu = await screen.findByRole('navigation', { name: 'Menú principal' })
-    await within(menu).findByRole('link', { name: MENU[0].etiqueta })
-    for (const item of MENU) {
+    const opciones = menuDelRol('admin')
+    await within(menu).findByRole('link', { name: opciones[0].etiqueta })
+    for (const item of opciones) {
       expect(within(menu).getByRole('link', { name: item.etiqueta })).toHaveAttribute(
         'href',
         item.ruta,

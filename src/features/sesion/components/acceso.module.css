@@ -1,0 +1,68 @@
+/* Pantallas de acceso (inicio de sesión y sesión bloqueada), fuera del layout. */
+.pantalla {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: var(--espacio-4);
+  background:
+    radial-gradient(circle at 20% 10%, rgb(201 162 75 / 18%), transparent 45%),
+    linear-gradient(135deg, var(--color-marino-oscuro), var(--color-marino-medio));
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  width: min(400px, 100%);
+  padding: var(--espacio-6) var(--espacio-5);
+  border-top: 3px solid var(--color-dorado);
+  border-radius: var(--radio-grande);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-dialogo);
+}
+
+.tarjeta h1 {
+  margin-bottom: var(--espacio-2);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.marca p {
+  margin: 0;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--color-dorado);
+  border-radius: 50%;
+  color: var(--color-marino);
+  font-size: 1rem;
+}
+
+.errorFormulario {
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-left: 4px solid var(--color-rojo-texto);
+  border-radius: var(--radio);
+  background: var(--color-rojo-fondo);
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}
+
+.tarjeta button[type='submit'] {
+  margin-top: var(--espacio-2);
+}

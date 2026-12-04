@@ -1,0 +1,88 @@
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radio);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+a.boton {
+  text-decoration: none;
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.boton[aria-busy='true'] {
+  cursor: wait;
+}
+
+.primario {
+  background: var(--color-primario);
+  color: var(--color-texto-sobre-primario);
+  box-shadow: 0 1px 2px rgb(6 22 48 / 20%);
+}
+
+.primario:hover:not(:disabled) {
+  background: var(--color-primario-hover);
+}
+
+.secundario {
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  border-color: var(--color-borde-control);
+}
+
+.secundario:hover:not(:disabled) {
+  background: var(--color-superficie-suave);
+  border-color: var(--color-marino);
+}
+
+.secundario[aria-pressed='true'] {
+  background: var(--color-primario);
+  color: var(--color-texto-sobre-primario);
+  border-color: var(--color-primario);
+}
+
+.peligro {
+  background: var(--color-peligro);
+  color: var(--color-texto-sobre-peligro);
+}
+
+.peligro:hover:not(:disabled) {
+  background: var(--color-peligro-hover);
+}
+
+.texto {
+  background: transparent;
+  color: var(--color-marino);
+  padding-inline: var(--espacio-2);
+}
+
+.texto:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.normal {
+  font-size: 0.95rem;
+}
+
+/* Las acciones pequeñas conservan 36 px de alto para el toque en iPad e iPhone. */
+.pequeno {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}

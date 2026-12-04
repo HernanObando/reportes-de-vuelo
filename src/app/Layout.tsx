@@ -1,38 +1,97 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ETIQUETA_ROL, useSesion } from '@/features/sesion'
 import { menuDelRol } from './navegacion'
+import estilos from './Layout.module.css'
 
 export function Layout() {
   const { usuario, perfil, cerrarSesion } = useSesion()
   const menu = perfil?.rol ? menuDelRol(perfil.rol) : []
   const nombre = perfil?.nombre ?? usuario?.correo ?? ''
+  const { pathname } = useLocation()
+  // En pantallas pequeñas el menú es un panel que se abre con el botón "Menú".
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [rutaDelMenu, setRutaDelMenu] = useState(pathname)
+
+  // Al navegar se cierra el panel (ajuste de estado durante el render, sin efecto).
+  if (rutaDelMenu !== pathname) {
+    setRutaDelMenu(pathname)
+    setMenuAbierto(false)
+  }
+
+  useEffect(() => {
+    if (!menuAbierto) return
+    const alTeclado = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') setMenuAbierto(false)
+    }
+    document.addEventListener('keydown', alTeclado)
+    return () => document.removeEventListener('keydown', alTeclado)
+  }, [menuAbierto])
 
   return (
-    <div className="layout">
-      <nav className="menu-lateral" aria-label="Menú principal">
-        <strong className="marca">Reportes de Vuelo</strong>
-        <ul>
+    <div className={estilos.layout}>
+      <a className={estilos.saltar} href="#contenido">
+        Saltar al contenido
+      </a>
+      <nav
+        id="menu-principal"
+        className={`${estilos.menu} ${menuAbierto ? estilos.menuAbierto : ''}`}
+        aria-label="Menú principal"
+      >
+        <div className={estilos.marca}>
+          <span className={estilos.logo} aria-hidden="true">
+            ✈
+          </span>
+          <span>
+            Reportes de Vuelo
+            <small>Operaciones y tripulación</small>
+          </span>
+        </div>
+        <ul className={estilos.lista}>
           {menu.map((item) => (
             <li key={item.ruta}>
-              <NavLink to={item.ruta}>{item.etiqueta}</NavLink>
+              <NavLink
+                to={item.ruta}
+                className={({ isActive }) =>
+                  isActive ? `${estilos.enlace} ${estilos.activo}` : estilos.enlace
+                }
+              >
+                {item.etiqueta}
+              </NavLink>
             </li>
           ))}
         </ul>
       </nav>
-      <div className="principal">
-        <header className="encabezado">
-          <div className="usuario">
-            <span className="usuario-nombre">{nombre}</span>
+      {menuAbierto && (
+        <div className={estilos.velo} aria-hidden="true" onClick={() => setMenuAbierto(false)} />
+      )}
+      <div className={estilos.principal}>
+        <header className={estilos.encabezado}>
+          <button
+            type="button"
+            className={estilos.botonMenu}
+            aria-expanded={menuAbierto}
+            aria-controls="menu-principal"
+            onClick={() => setMenuAbierto((abierto) => !abierto)}
+          >
+            <span aria-hidden="true">☰</span> Menú
+          </button>
+          <div className={estilos.usuario}>
+            <span className={estilos.usuarioNombre}>{nombre}</span>
             {perfil?.nombre && usuario?.correo && (
-              <span className="usuario-correo">{usuario.correo}</span>
+              <span className={estilos.usuarioCorreo}>{usuario.correo}</span>
             )}
-            {perfil?.rol && <span className="usuario-rol">{ETIQUETA_ROL[perfil.rol]}</span>}
+            {perfil?.rol && <span className={estilos.usuarioRol}>{ETIQUETA_ROL[perfil.rol]}</span>}
           </div>
-          <button type="button" onClick={() => void cerrarSesion()}>
+          <button
+            type="button"
+            className={estilos.cerrarSesion}
+            onClick={() => void cerrarSesion()}
+          >
             Cerrar sesión
           </button>
         </header>
-        <main className="contenido">
+        <main id="contenido" className={estilos.contenido} tabIndex={-1}>
           <Outlet />
         </main>
       </div>

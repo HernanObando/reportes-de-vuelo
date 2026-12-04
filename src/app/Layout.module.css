@@ -1,0 +1,256 @@
+.layout {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Enlace "Saltar al contenido": visible solo al recibir el foco con el teclado. */
+.saltar {
+  position: absolute;
+  left: var(--espacio-2);
+  top: -60px;
+  z-index: 100;
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+}
+
+.saltar:focus {
+  top: var(--espacio-2);
+}
+
+/* Menú lateral (PC): fijo a la izquierda, azul marino con borde dorado. */
+.menu {
+  position: sticky;
+  top: 0;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--ancho-menu);
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--espacio-5) var(--espacio-3);
+  padding-top: calc(var(--espacio-5) + env(safe-area-inset-top, 0));
+  background: linear-gradient(180deg, var(--color-marino-oscuro), var(--color-marino-medio));
+  border-right: 3px solid var(--color-dorado);
+  color: var(--color-menu-texto-activo);
+  overflow-y: auto;
+  z-index: 30;
+}
+
+.menu :focus-visible {
+  outline-color: var(--color-foco-sobre-oscuro);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--espacio-1) var(--espacio-6);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.marca small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--color-menu-texto);
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--color-dorado-claro);
+  border-radius: 50%;
+  color: var(--color-dorado-claro);
+  font-size: 1.1rem;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enlace {
+  display: flex;
+  align-items: center;
+  min-height: var(--alto-control);
+  padding: 10px 12px;
+  border-left: 3px solid transparent;
+  border-radius: var(--radio);
+  color: var(--color-menu-texto);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.enlace:hover {
+  background: rgb(255 255 255 / 7%);
+  color: var(--color-menu-texto-activo);
+}
+
+.activo {
+  background: rgb(255 255 255 / 12%);
+  border-left-color: var(--color-dorado-claro);
+  color: var(--color-menu-texto-activo);
+}
+
+.velo {
+  display: none;
+}
+
+.principal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.encabezado {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-5);
+  padding-top: calc(var(--espacio-3) + env(safe-area-inset-top, 0));
+  background: var(--color-superficie);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.botonMenu {
+  display: none;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+  margin-right: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.usuario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px var(--espacio-3);
+  min-width: 0;
+}
+
+.usuarioNombre {
+  font-weight: 600;
+}
+
+.usuarioCorreo {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+
+.usuarioRol {
+  padding: 2px 10px;
+  border: 1px solid var(--color-dorado);
+  border-radius: 999px;
+  background: var(--color-ambar-fondo);
+  color: var(--color-marino);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cerrarSesion {
+  flex: none;
+  min-height: var(--alto-control);
+  padding: 8px 14px;
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cerrarSesion:hover {
+  border-color: var(--color-marino);
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  padding: var(--espacio-5);
+  padding-bottom: calc(var(--espacio-5) + env(safe-area-inset-bottom, 0));
+}
+
+.contenido:focus {
+  outline: none;
+}
+
+/* iPad horizontal y portátiles pequeños: menú más angosto. */
+@media (width <= 1100px) {
+  .menu {
+    width: 200px;
+  }
+}
+
+/* iPad vertical e iPhone: el menú pasa a ser un panel que se abre con "Menú". */
+@media (width <= 900px) {
+  .menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 85vw);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+
+  .menuAbierto {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--sombra-dialogo);
+  }
+
+  .velo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgb(6 22 48 / 45%);
+  }
+
+  .botonMenu {
+    display: inline-flex;
+  }
+
+  .encabezado {
+    padding-inline: var(--espacio-3);
+  }
+
+  .usuarioCorreo {
+    display: none;
+  }
+
+  .contenido {
+    padding: var(--espacio-3);
+  }
+}

@@ -1,0 +1,39 @@
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.simbolo {
+  font-weight: 700;
+}
+
+.verde {
+  color: var(--color-verde-texto);
+  background: var(--color-verde-fondo);
+  border-color: var(--color-verde-borde);
+}
+
+.ambar {
+  color: var(--color-ambar-texto);
+  background: var(--color-ambar-fondo);
+  border-color: var(--color-ambar-borde);
+}
+
+.rojo {
+  color: var(--color-rojo-texto);
+  background: var(--color-rojo-fondo);
+  border-color: var(--color-rojo-borde);
+}
+
+.neutro {
+  color: var(--color-neutro-texto);
+  background: var(--color-neutro-fondo);
+  border-color: var(--color-neutro-borde);
+}

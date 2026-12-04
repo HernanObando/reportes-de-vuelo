@@ -1,0 +1,65 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.etiqueta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.control {
+  width: 100%;
+  min-height: var(--alto-control);
+  padding: 8px 10px;
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  /* 16 px evita el zoom automático de iOS al enfocar. */
+  font-size: 16px;
+}
+
+.control:focus-visible {
+  border-color: var(--color-foco);
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--color-rojo-texto);
+}
+
+.ayuda {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.error {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+
+.casilla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+}
+
+.casilla input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-marino);
+}
+
+.casilla .ayuda {
+  flex-basis: 100%;
+}

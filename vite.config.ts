@@ -15,6 +15,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Vitest no procesa CSS en las pruebas (lo reemplaza por ""). Única excepción: la
+    // lectura "?raw" de src/index.css que usa la prueba de contraste de la paleta.
+    css: { include: [/\/src\/index\.css\?raw$/] },
     // Cobertura de las reglas de negocio (npm run test:cobertura).
     coverage: {
       provider: 'v8',

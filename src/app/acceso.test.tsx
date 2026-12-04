@@ -27,8 +27,10 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/vuelo': 'Vuelo',
   '/horas': 'Horas',
   '/mantenimiento': 'Mantenimiento',
+  '/mi-ficha': 'Mi ficha',
   '/historial': 'Historial',
   '/direccion': 'Dirección',
+  '/direccion/tripulantes/nuevo': 'Dirección',
   '/configuracion': 'Configuración',
 }
 
@@ -62,7 +64,7 @@ describe('Sin sesión', () => {
 
 describe('Menú lateral por rol', () => {
   it.each<[RolPrueba, string[]]>([
-    ['piloto', ['Vuelo', 'Horas', 'Mantenimiento']],
+    ['piloto', ['Vuelo', 'Horas', 'Mantenimiento', 'Mi ficha']],
     ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección']],
     ['admin', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
   ])('%s ve solo sus opciones', async (rol, esperadas) => {
@@ -81,8 +83,10 @@ describe('Rutas por rol', () => {
     ['piloto', '/vuelo', true],
     ['piloto', '/horas', true],
     ['piloto', '/mantenimiento', true],
+    ['piloto', '/mi-ficha', true],
     ['piloto', '/historial', false],
     ['piloto', '/direccion', false],
+    ['piloto', '/direccion/tripulantes/nuevo', false],
     ['piloto', '/configuracion', false],
     ['director', '/vuelo', true],
     ['director', '/horas', true],
@@ -90,10 +94,12 @@ describe('Rutas por rol', () => {
     ['director', '/historial', true],
     ['director', '/direccion', true],
     ['director', '/configuracion', false],
+    ['director', '/mi-ficha', false],
     ['admin', '/vuelo', true],
     ['admin', '/historial', true],
     ['admin', '/direccion', true],
     ['admin', '/configuracion', true],
+    ['admin', '/mi-ficha', false],
   ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {
     controlSimulado.conSesion(rol)
     renderizarApp(ruta)

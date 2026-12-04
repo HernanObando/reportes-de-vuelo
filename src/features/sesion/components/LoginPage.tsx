@@ -2,9 +2,11 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Navigate, useLocation } from 'react-router-dom'
+import { Boton, Cargando, CampoTexto } from '@/shared/ui'
 import { useIniciarSesion } from '../hooks/useIniciarSesion'
 import { useSesion } from '../hooks/useSesion'
 import type { ErrorInicioSesion } from '../types'
+import estilos from './acceso.module.css'
 
 const esquema = z.object({
   correo: z.email('Escribe un correo válido.'),
@@ -35,7 +37,7 @@ export function LoginPage() {
     formState: { errors },
   } = useForm<DatosInicioSesion>({ resolver: zodResolver(esquema) })
 
-  if (estado === 'cargando') return <p className="cargando">Cargando…</p>
+  if (estado === 'cargando') return <Cargando />
   if (estado !== 'sin_sesion') {
     return <Navigate to={destinoTrasIniciarSesion(location.state)} replace />
   }
@@ -49,53 +51,48 @@ export function LoginPage() {
         : null
 
   return (
-    <main className="pantalla-acceso">
+    <main className={estilos.pantalla}>
       <form
-        className="tarjeta-acceso"
+        className={estilos.tarjeta}
         onSubmit={enviar}
         noValidate
         aria-labelledby="titulo-inicio-sesion"
       >
-        <p className="marca-acceso">Reportes de Vuelo</p>
+        <div className={estilos.marca}>
+          <span className={estilos.logo} aria-hidden="true">
+            ✈
+          </span>
+          <p>Reportes de Vuelo</p>
+        </div>
         <h1 id="titulo-inicio-sesion">Iniciar sesión</h1>
 
-        <label htmlFor="correo">Correo</label>
-        <input
+        <CampoTexto
           id="correo"
+          etiqueta="Correo"
           type="email"
           autoComplete="username"
-          aria-invalid={errors.correo ? true : undefined}
+          error={errors.correo?.message}
           {...register('correo')}
         />
-        {errors.correo && (
-          <p className="error-campo" role="alert">
-            {errors.correo.message}
-          </p>
-        )}
 
-        <label htmlFor="contrasena">Contraseña</label>
-        <input
+        <CampoTexto
           id="contrasena"
+          etiqueta="Contraseña"
           type="password"
           autoComplete="current-password"
-          aria-invalid={errors.contrasena ? true : undefined}
+          error={errors.contrasena?.message}
           {...register('contrasena')}
         />
-        {errors.contrasena && (
-          <p className="error-campo" role="alert">
-            {errors.contrasena.message}
-          </p>
-        )}
 
         {mensajeError && (
-          <p className="error-formulario" role="alert">
+          <p className={estilos.errorFormulario} role="alert">
             {mensajeError}
           </p>
         )}
 
-        <button type="submit" disabled={inicio.isPending}>
-          {inicio.isPending ? 'Entrando…' : 'Entrar'}
-        </button>
+        <Boton type="submit" cargando={inicio.isPending} textoCargando="Entrando…">
+          Entrar
+        </Boton>
       </form>
     </main>
   )

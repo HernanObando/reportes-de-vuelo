@@ -1,0 +1,201 @@
+/* Estilos del módulo tripulacion: tablero de operaciones y ficha del tripulante. */
+
+.nota {
+  margin: 0 0 var(--espacio-3);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.nombre {
+  font-weight: 600;
+  color: var(--color-marino);
+}
+
+.sinDato {
+  color: var(--color-texto-suave);
+}
+
+.volver {
+  display: inline-block;
+  margin-bottom: var(--espacio-3);
+  color: var(--color-marino);
+  font-weight: 600;
+}
+
+/* Cabecera de la ficha: nombre, cargo y estado. */
+.cabeceraFicha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.cabeceraFicha h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.cargo {
+  color: var(--color-texto-suave);
+  font-weight: 500;
+}
+
+/* Datos de solo lectura. */
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espacio-3) var(--espacio-4);
+  margin: 0;
+}
+
+.datos dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.datos dd {
+  margin: 2px 0 0;
+}
+
+/* Formularios: campos en rejilla que pasa a una columna en pantallas angostas. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 var(--espacio-4);
+}
+
+.accionesFormulario {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+  margin-top: var(--espacio-2);
+}
+
+.errorFormulario {
+  margin: var(--espacio-2) 0 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-rojo-borde);
+  border-radius: var(--radio);
+  background: var(--color-rojo-fondo);
+  color: var(--color-rojo-texto);
+}
+
+/* Secciones de certificados dentro de la tarjeta. */
+.seccion + .seccion {
+  margin-top: var(--espacio-4);
+  padding-top: var(--espacio-4);
+  border-top: 1px solid var(--color-borde);
+}
+
+.cabeceraSeccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.cabeceraSeccion h4 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-marino);
+}
+
+.lista {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-4);
+  padding: var(--espacio-3) 0;
+  border-top: 1px solid var(--color-borde);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.itemDatos {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.itemTitulo {
+  margin: 0;
+  font-weight: 600;
+}
+
+.itemDetalle {
+  margin: 2px 0 var(--espacio-2);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.itemAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.vacio {
+  margin: var(--espacio-2) 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Adjuntos de un certificado. */
+.adjuntos {
+  margin-top: var(--espacio-2);
+}
+
+.listaAdjuntos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.adjunto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-1) var(--espacio-2);
+  padding: var(--espacio-1) 0;
+}
+
+.nombreArchivo {
+  overflow-wrap: anywhere;
+}
+
+.tamanoArchivo {
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
+}
+
+.subirArchivo {
+  margin-top: var(--espacio-2);
+  max-width: 420px;
+}
+
+/* Zona para eliminar el tripulante. */
+.zonaPeligro {
+  border-color: var(--color-rojo-borde);
+}
