@@ -17,10 +17,18 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 - Base visual y componentes comunes en `src/shared/ui` (Fase 3.1).
 - Tablero de operaciones en Dirección (Fase 3.1):
   - tripulantes con filtros por cargo y alertas de vencimiento;
-  - ficha con licencias, certificados y soportes en PDF o imagen (máximo 10 MB);
+  - ficha con licencias, certificados y soportes en PDF, JPG o PNG (máximo 10 MB);
   - "Mi ficha" en solo lectura para el piloto.
+- Aeronaves, datos de la compañía y aeropuertos (Fase 3.2):
+  - flota en Mantenimiento: horas totales, horas desde el último servicio y estado; el admin agrega y
+    elimina, el director edita y el piloto consulta;
+  - la aeronave del chequeo de vuelo y el equipo del curso de tierra se eligen de la flota activa;
+  - datos de la compañía y de las plantillas (código, revisión y fecha) en Configuración, solo admin;
+  - aeropuertos en Dirección: búsqueda, alta, edición y activar/desactivar; no se eliminan ni cambian de
+    código si hay vuelos que los usan;
+  - archivos limitados a 10 MB y a PDF, JPG o PNG, en la app y en Storage.
 
-Los demás módulos todavía muestran "En construcción".
+Vuelo, Horas e Historial todavía muestran "En construcción".
 
 ## Stack
 
@@ -122,7 +130,8 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0003](docs/decisiones/ADR-0003-reglas-horas.md): reglas de tiempos, horas, límites y fatiga;
   - [ADR-0004](docs/decisiones/ADR-0004-reglas-operativas.md): programación, combustible, mantenimiento y
     vencimientos;
-  - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual.
+  - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual; también
+    aeronaves, datos de la compañía y aeropuertos (Fase 3.2).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e
