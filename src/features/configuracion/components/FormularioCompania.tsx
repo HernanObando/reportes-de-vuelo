@@ -12,8 +12,7 @@ const CODIGO = 'Escribe el código del formato.'
 const REVISION = 'Escribe la revisión.'
 const FECHA = 'Escribe la fecha de revisión.'
 
-// CHECK de compania: nombre y datos de las plantillas no vacíos. La ciudad es obligatoria en este
-// formulario (ADR-0005, decisión 20); la columna de la base admite null.
+// CHECK de compania: nombre, ciudad (ADR-0005, decisión 20) y datos de las plantillas no vacíos.
 const esquema = z.object({
   nombre: requerido('Escribe el nombre de la compañía.'),
   direccion: z.string().trim(),
@@ -63,7 +62,6 @@ function aValores(d: DatosCompania): ValoresCompania {
     ...d,
     direccion: d.direccion ?? '',
     web: d.web ?? '',
-    ciudad: d.ciudad ?? '',
     directorOperaciones: d.directorOperaciones ?? '',
     destinatarioEstadistica: d.destinatarioEstadistica ?? '',
   }

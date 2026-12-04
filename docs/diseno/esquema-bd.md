@@ -106,7 +106,7 @@ registro.
 | `nombre`                        | `text`    | no   |                           | No vacío.                                                          |
 | `direccion`                     | `text`    | sí   |                           |                                                                    |
 | `web`                           | `text`    | sí   |                           |                                                                    |
-| `ciudad`                        | `text`    | sí   |                           |                                                                    |
+| `ciudad`                        | `text`    | no   |                           | No vacío (migración `20261204193147`, ADR-0005 decisión 20).       |
 | `director_operaciones`          | `text`    | sí   |                           |                                                                    |
 | `destinatario_estadistica`      | `text`    | sí   |                           | Destinatario de la carta de estadística.                           |
 | `codigo_control_vuelos`         | `text`    | no   | `'4_XCL_AVI_BOG_COL_018'` | Código del formato de control de vuelos (P1). No vacío.            |

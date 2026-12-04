@@ -93,7 +93,12 @@ describe('useGuardarCompania', () => {
     await act(() =>
       result.current.mutateAsync({
         id: null,
-        datos: datos({ nombre: '  Aerolínea  ', web: '  ', codigoHoras: ' COD-H ' }),
+        datos: datos({
+          nombre: '  Aerolínea  ',
+          web: '  ',
+          ciudad: ' Medellín ',
+          codigoHoras: ' COD-H ',
+        }),
       }),
     )
     expect(controlSimulado.filas('compania')).toEqual([
@@ -101,7 +106,7 @@ describe('useGuardarCompania', () => {
         nombre: 'Aerolínea',
         direccion: null,
         web: null,
-        ciudad: 'Bogotá D.C.',
+        ciudad: 'Medellín',
         destinatario_estadistica: 'Unidad Administrativa Especial de Aeronáutica Civil',
         codigo_horas: 'COD-H',
         codigo_control_vuelos: '4_XCL_AVI_BOG_COL_018',

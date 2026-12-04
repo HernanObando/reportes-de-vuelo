@@ -101,7 +101,7 @@ describe('Datos de la compañía', () => {
         nombre: 'Aerolínea de Prueba S.A.S.',
         direccion: null,
         web: null,
-        ciudad: null,
+        ciudad: 'Medellín',
         director_operaciones: 'Juan Pérez',
         destinatario_estadistica: null,
         codigo_control_vuelos: 'CV-1',
@@ -119,18 +119,18 @@ describe('Datos de la compañía', () => {
     expect(await screen.findByLabelText('Nombre de la compañía')).toHaveValue(
       'Aerolínea de Prueba S.A.S.',
     )
-    expect(screen.getByLabelText('Ciudad')).toHaveValue('')
+    expect(screen.getByLabelText('Ciudad')).toHaveValue('Medellín')
     expect(within(plantilla('Control de vuelos')).getByLabelText('Revisión')).toHaveValue('Rev. 3')
   })
 
-  it('datos guardados sin ciudad: no deja guardar hasta escribirla', async () => {
+  it('con datos guardados, si se borra la ciudad no deja guardar hasta escribirla', async () => {
     controlSimulado.sembrar('compania', [
       {
         id: 'cia',
         nombre: 'Aerolínea de Prueba S.A.S.',
         direccion: null,
         web: null,
-        ciudad: null,
+        ciudad: 'Bogotá D.C.',
         director_operaciones: null,
         destinatario_estadistica: null,
         codigo_control_vuelos: 'CV-1',
@@ -145,10 +145,11 @@ describe('Datos de la compañía', () => {
       },
     ])
     renderizar()
-    expect(await screen.findByLabelText('Ciudad')).toHaveValue('')
+    expect(await screen.findByLabelText('Ciudad')).toHaveValue('Bogotá D.C.')
+    fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))
     expect(await screen.findByText('Escribe la ciudad.')).toBeInTheDocument()
-    expect(controlSimulado.filas('compania')[0]).toMatchObject({ ciudad: null })
+    expect(controlSimulado.filas('compania')[0]).toMatchObject({ ciudad: 'Bogotá D.C.' })
 
     fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: 'Medellín' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))

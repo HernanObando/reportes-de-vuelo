@@ -65,7 +65,7 @@ function aFilaCompania(d: DatosCompania) {
     nombre: d.nombre.trim(),
     direccion: textoONulo(d.direccion),
     web: textoONulo(d.web),
-    ciudad: textoONulo(d.ciudad),
+    ciudad: d.ciudad.trim(),
     director_operaciones: textoONulo(d.directorOperaciones),
     destinatario_estadistica: textoONulo(d.destinatarioEstadistica),
     codigo_control_vuelos: d.codigoControlVuelos.trim(),

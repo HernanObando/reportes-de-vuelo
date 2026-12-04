@@ -8,7 +8,8 @@ export interface DatosCompania {
   nombre: string
   direccion: string | null
   web: string | null
-  ciudad: string | null
+  /** Obligatoria (ADR-0005, decisión 20). */
+  ciudad: string
   directorOperaciones: string | null
   /** Destinatario por defecto de la carta de estadística mensual. */
   destinatarioEstadistica: string | null

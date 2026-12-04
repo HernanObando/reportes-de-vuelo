@@ -226,7 +226,7 @@ export type Database = {
       }
       compania: {
         Row: {
-          ciudad: string | null
+          ciudad: string
           codigo_control_vuelos: string
           codigo_horas: string
           codigo_programacion: string
@@ -250,7 +250,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          ciudad?: string | null
+          ciudad: string
           codigo_control_vuelos?: string
           codigo_horas?: string
           codigo_programacion?: string
@@ -273,7 +273,7 @@ export type Database = {
           web?: string | null
         }
         Update: {
-          ciudad?: string | null
+          ciudad?: string
           codigo_control_vuelos?: string
           codigo_horas?: string
           codigo_programacion?: string
