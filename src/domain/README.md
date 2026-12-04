@@ -16,5 +16,11 @@ Implementado (Fase 2.1, ver `docs/decisiones/ADR-0003-reglas-horas.md`):
 - `__legacy__/prototipo.ts`: copia literal de funciones del prototipo, solo para las pruebas de
   paridad (`paridad.test.ts`). No usar desde la aplicación.
 
-Pendiente: descansos, asignaciones consecutivas, combustible y vigencias (ver
-`docs/legacy/INVENTARIO.md`).
+Implementado (Fase 2.2, ver `docs/decisiones/ADR-0004-reglas-operativas.md`):
+
+- `programacion.ts`: estados, descanso, asignaciones consecutivas, cumplida y propuesta automática.
+- `combustible.ts`: densidades, conversión, consumo, validaciones y tanqueado del mes.
+- `mantenimiento.ts`: horas de la aeronave, próximo servicio y alerta; lectura de "1250:30".
+- `vencimientos.ts`: suma de meses, vencimientos por tipo, alertas de tripulación.
+- `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
+  la aplicación.

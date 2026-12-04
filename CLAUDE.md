@@ -81,4 +81,5 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `/graphify ./src --update` to keep the graph current (the skill's incremental update; code-only changes need no API cost). It updates graphify-out/ at the repo root. Do not use the CLI `graphify update <path>`: it writes a separate graph to `<path>/graphify-out`.
+- **Regla de Darío:** actualiza el grafo con `/graphify ./src --update` solo cuando cambie código (`.ts`/`.tsx`). Si el commit solo toca documentación (README, ADR, `.md`), no actualices el grafo.
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
