@@ -30,9 +30,10 @@ entra siempre como parámetro: ninguna regla lee el reloj.
 
 3. **Orden de pilotos en la propuesta automática:** alfabético por nombre. `proponerProgramacion` recibe la
    lista ya ordenada; la pantalla de programación la ordena así (Fase 6).
-4. **Combustible heredado en galones sin tipo:** no se inventa el tipo. El vuelo se migra con el combustible
-   vacío y una nota en `observaciones` con el valor original (Fase 9). **Pendiente de que Duvan lo
-   confirme.** Así se respeta la restricción `vuelos_combustible_con_tipo` de la base.
+4. **Combustible heredado sin tipo, en galones o en libras:** no se inventa el tipo. El vuelo se migra con el
+   combustible vacío y una nota en `observaciones` con el valor original y su unidad (Fase 9). **Pendiente de
+   que Duvan lo confirme.** Así se respeta la restricción `vuelos_combustible_con_tipo` de la base. El caso de
+   libras se agregó después, con el mismo criterio (decisión de Darío, antes de la Fase 3.1).
 5. **Programación del copiloto al registrar un vuelo:** ya la escribe el trigger `sincronizar_programacion`
    (security definer, probado en la Fase 1.2). Pone VUELO al piloto y al copiloto, salvo en los vuelos
    importados, como `syncProg`. En la Fase 4 solo falta mostrar el aviso de LIBRE o VACACIONES, que
@@ -120,7 +121,8 @@ Validaciones (`validarCombustible`, prototipo `cbRead` l. 441–445), en este or
 - Solo cuentan los vuelos del mes con tanqueado mayor que 0.
 - Tanqueado en **galones sin tipo**: no se puede convertir, así que no se suma y se cuenta aparte. En la
   base no existirá (decisión 4): la regla queda para paridad y por si llegan datos así.
-- Tanqueado en **libras sin tipo**: se suma a las libras pero no a los galones, igual que el prototipo.
+- Tanqueado en **libras sin tipo**: se suma a las libras pero no a los galones, igual que el prototipo. Tampoco
+  existirá en la base (decisión 4): la regla queda para paridad y por si llegan datos así.
 - Salen todas las aeronaves (también las que no tanquearon), ordenadas por matrícula.
 
 ## 3. Mantenimiento (`mantenimiento.ts`)
