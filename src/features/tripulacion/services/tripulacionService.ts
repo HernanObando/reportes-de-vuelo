@@ -6,13 +6,16 @@
  */
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
-import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
+import { aErrorDeDatos, ErrorDeDatos, exigirFila } from '@/lib/errores'
 import { nombreDeArchivoSeguro } from '@/lib/archivos'
+import {
+  MENSAJE_ARCHIVO_GRANDE,
+  MENSAJE_TIPO_NO_PERMITIDO,
+  problemaDeArchivo,
+} from '@/shared/utils/archivos'
 import {
   BUCKET_CERTIFICADOS,
   CAMPOS_POR_TIPO,
-  MENSAJE_ARCHIVO_GRANDE,
-  TAMANO_MAXIMO_ADJUNTO_BYTES,
   TIPOS_CERTIFICADO,
   type Adjunto,
   type CargoTripulante,
@@ -29,9 +32,6 @@ import {
 
 /** Duración de las URL firmadas para ver o descargar un adjunto. */
 const SEGUNDOS_URL_FIRMADA = 60
-
-/** Tipos de archivo aceptados como soporte: PDF o imagen. */
-export const ARCHIVOS_ACEPTADOS = 'application/pdf,image/*'
 
 const CARGOS: readonly CargoTripulante[] = ['piloto', 'copiloto', 'operador', 'despachador']
 
@@ -211,11 +211,6 @@ function aFilaTripulante(datos: DatosTripulante) {
   } satisfies Omit<TablesInsert<'tripulantes'>, 'id'>
 }
 
-/** Comprueba que una edición o un borrado afectó la fila (RLS no da error: afecta 0 filas). */
-function exigirFila(data: readonly unknown[] | null, mensaje: string): void {
-  if (!data || data.length === 0) throw new ErrorDeDatos('no_encontrado', mensaje)
-}
-
 /** Crea el tripulante y devuelve su id. */
 export async function crearTripulante(datos: DatosTripulante): Promise<string> {
   const { data, error } = await supabase
@@ -373,22 +368,19 @@ export async function eliminarCertificado(id: string): Promise<ResultadoEliminac
   return borrarArchivos(rutas)
 }
 
-/** true si el archivo es PDF o imagen. */
-export function esArchivoAceptado(archivo: Pick<File, 'type'>): boolean {
-  return archivo.type === 'application/pdf' || archivo.type.startsWith('image/')
-}
-
 /**
  * Sube el soporte de un certificado: primero el archivo a Storage
  * (<certificado_id>/<uuid>-<nombre seguro>) y luego su fila en adjuntos. Si la fila
  * falla, se intenta borrar el archivo para no dejarlo huérfano. Rechaza antes de subir lo
- * que no sea PDF o imagen y lo que pase de 10 MB (el bucket tiene el mismo límite).
+ * que no sea PDF, JPG o PNG y lo que pase de 10 MB (el bucket tiene las mismas
+ * restricciones: src/shared/utils/archivos.ts).
  */
 export async function subirAdjunto(certificadoId: string, archivo: File): Promise<void> {
-  if (!esArchivoAceptado(archivo)) {
-    throw new ErrorDeDatos('datos_invalidos', 'Solo se aceptan archivos PDF o imágenes.')
+  const problema = problemaDeArchivo(archivo)
+  if (problema === 'tipo') {
+    throw new ErrorDeDatos('tipo_no_permitido', MENSAJE_TIPO_NO_PERMITIDO)
   }
-  if (archivo.size > TAMANO_MAXIMO_ADJUNTO_BYTES) {
+  if (problema === 'tamano') {
     throw new ErrorDeDatos('archivo_grande', MENSAJE_ARCHIVO_GRANDE)
   }
   const ruta = `${certificadoId}/${crypto.randomUUID()}-${nombreDeArchivoSeguro(archivo.name)}`
@@ -398,6 +390,7 @@ export async function subirAdjunto(certificadoId: string, archivo: File): Promis
     throw aErrorDeDatos(errorSubida, {
       sin_permiso: 'No tienes permiso para adjuntar archivos.',
       archivo_grande: MENSAJE_ARCHIVO_GRANDE,
+      tipo_no_permitido: MENSAJE_TIPO_NO_PERMITIDO,
     })
   }
   const { error } = await supabase.from('adjuntos').insert({

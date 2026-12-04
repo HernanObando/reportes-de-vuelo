@@ -2,12 +2,14 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-03
-- **Fase:** 3.1 — Tablero de operaciones (tripulación) y base visual
-- **Código:** `src/index.css`, `src/shared/ui/`, `src/shared/utils/fechas.ts`, `src/lib/errores.ts`,
-  `src/lib/archivos.ts`, `src/features/tripulacion/`
-- **Pruebas:** `src/shared/ui/ui.test.tsx`, `src/shared/ui/contraste.test.ts`, `src/shared/utils/fechas.test.ts`,
-  `src/lib/*.test.ts`, `src/features/tripulacion/hooks/tripulacion.test.tsx`,
-  `src/features/tripulacion/components/tripulacion.test.tsx`
+- **Fase:** 3.1 — Tablero de operaciones (tripulación) y base visual. Ampliada en la Fase 3.2 —
+  Aeronaves, datos de la compañía y aeropuertos (sección 4).
+- **Código:** `src/index.css`, `src/shared/ui/`, `src/shared/utils/fechas.ts`,
+  `src/shared/utils/archivos.ts`, `src/lib/errores.ts`, `src/lib/archivos.ts`, `src/features/tripulacion/`,
+  `src/features/mantenimiento/`, `src/features/configuracion/`, `src/features/direccion/`
+- **Pruebas:** `src/shared/ui/ui.test.tsx`, `src/shared/ui/contraste.test.ts`, `src/shared/utils/*.test.ts`,
+  `src/lib/*.test.ts` y, en cada módulo, `hooks/*.test.tsx` (services y hooks) y `components/*.test.tsx`
+  (pantallas)
 
 ## Contexto
 
@@ -44,6 +46,34 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
 11. **Fechas en pantalla como DD/MM/AAAA** con `fechaParaMostrar` (`src/shared/utils/fechas.ts`). En la base
     siguen como `date` y en `src/domain` como "AAAA-MM-DD". Los campos de fecha (`<input type="date">`)
     muestran el formato que use el navegador.
+
+### Ajustes de la Fase 3.1 (Darío, 2026-12-04)
+
+12. **Respuesta real de Storage a un archivo de más de 10 MB:** aceptado como está. La app lo rechaza antes
+    de subirlo. En la Fase 3.2 se leyó el código de Storage (supabase/storage): responde con `statusCode`
+    "413" en el cuerpo y puede usar el estado HTTP 400. Por eso la app ahora lee primero ese `statusCode`
+    (sección 2).
+13. **Tipos de archivo en los buckets:** sí, restringirlos. Se hizo en la Fase 3.2 (decisión 16).
+14. **Campos de fecha al editar:** aceptado. El formato de `<input type="date">` depende del idioma del
+    navegador o de Windows. Las fechas de solo lectura siempre salen en DD/MM/AAAA.
+
+### Fase 3.2 (Darío, 2026-12-04)
+
+15. **Restricciones de los buckets con una migración SQL.** La documentación de Supabase las muestra solo con
+    el cliente JS (`updateBucket`: `fileSizeLimit`, `allowedMimeTypes`) o con el panel. La migración
+    actualiza las columnas de `storage.buckets` que las guardan (`file_size_limit`, `allowed_mime_types`),
+    comprobadas en la base con `information_schema`.
+16. **Cuatro buckets ya restringidos:** `vuelos-adjuntos`, `mantenimiento-adjuntos`,
+    `tripulacion-certificados` y `reportes` aceptan máximo 10 MB y solo PDF, JPG o PNG (migración
+    `20261204155131`). La app valida lo mismo antes de subir (`src/shared/utils/archivos.ts`). El bucket
+    `respaldos` se decide en su fase.
+17. **Datos fijos de cada plantilla (P1):** código del formato, revisión y fecha de revisión de control de
+    vuelos, horas y programación. Son 9 columnas de `compania`, que reemplazan `revision_plantillas` y
+    `fecha_revision_plantillas` (migración `20261204155129`). Se regeneró `src/lib/database.types.ts`.
+18. **Pantallas:**
+    - flota en Mantenimiento: todos la ven, el director edita y el admin además agrega y elimina;
+    - datos de la compañía en Configuración: solo el admin;
+    - aeropuertos como sección de Dirección: director y admin.
 
 ## 1. Base visual
 
@@ -103,10 +133,11 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
     - 23514, 23502, 22P02, 22003, 22007 y 22008 → datos inválidos;
     - PGRST116 → no encontrado;
     - code vacío o `Failed to fetch` → sin conexión;
-    - Storage: 400, 401, 403, 404, 409 y 413.
+    - Storage: 400, 401, 403, 404, 409, 413 (archivo grande) y 415 (tipo no permitido). Se mira primero el
+      `statusCode` del cuerpo y después el estado HTTP (decisión 12).
 - **RLS no da error al editar o borrar sin permiso: afecta 0 filas.** Toda edición o borrado pide
-  `.select('id')` y comprueba que volvió al menos una fila (`exigirFila`). Así no se muestra un "guardado"
-  falso.
+  `.select('id')` y comprueba que volvió al menos una fila (`exigirFila`, en `src/lib/errores.ts`). Así no se
+  muestra un "guardado" falso.
 - **Datos de varias tablas:** consultas en paralelo y unión en una función pura del service
   (`armarTripulantes`), en vez de selects anidados.
   - Es más fácil de probar.
@@ -130,9 +161,14 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
 - **Ver y descargar:** URL firmada de 60 s.
   - "Ver" abre la ventana antes de pedir la URL, para que el navegador no la bloquee, y le quita `opener`.
   - "Descargar" usa la opción `download` de Storage.
-- **Tipos aceptados:** PDF o imagen. Se validan en el service, y el selector tiene `accept`.
-- **Tamaño máximo:** 10 MB por archivo (decisión 8). El service lo valida antes de subir; el bucket tiene el
-  mismo límite como segunda barrera. Si Storage responde 413, se muestra el mismo mensaje.
+- **Tipos aceptados:** PDF, JPG o PNG (decisión 16). Se validan en el service, y el selector tiene `accept`
+  con los mismos tipos. Hasta la Fase 3.1 se aceptaba cualquier imagen.
+- **Tamaño máximo:** 10 MB por archivo (decisión 8).
+  - El service lo valida antes de subir.
+  - El bucket tiene el mismo límite como segunda barrera.
+  - Si Storage lo rechaza (413), se muestra el mismo mensaje.
+- **Reglas en un solo lugar:** `src/shared/utils/archivos.ts` (tipos, tamaño, `accept`, mensajes y
+  `problemaDeArchivo`). Está en `shared` porque lo usan los services y los componentes.
 
 ### hooks/ (TanStack Query; nunca `src/lib`)
 
@@ -167,8 +203,8 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
 ### Pruebas (nunca contra la base real)
 
 - `src/test/supabaseSimulado.ts` simula:
-  - tablas en memoria: select, insert, update, delete, eq, in, order, single y maybeSingle;
-  - borrado en cascada de las tablas de tripulación;
+  - tablas y vistas en memoria: select, insert, update, delete, eq, in, order, limit, single y maybeSingle;
+  - borrado en cascada de las tablas de tripulación y de los servicios de una aeronave;
   - Storage: upload, remove y createSignedUrl;
   - errores inyectados: `controlSimulado.fallar(...)` y `fallarStorage(...)`.
 - **No aplica RLS:** los permisos se prueban contra la base con el método de la Fase 1.2 (rol `authenticated`
@@ -220,17 +256,88 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
 2. **Edición por ítem en diálogos**, no una ventana con toda la ficha (decisión 2).
 3. **Historial de certificados:** se guardan todos, solo el más reciente alerta y el resto se marca como
    histórico (ADR-0004).
-4. **Aeronave y posición del chequeo:** texto libre. Posición sugiere "Piloto" y "Copiloto", como el
-   prototipo. El prototipo también sugería las matrículas y los modelos de la flota. En la Fase 3.2 la
-   aeronave se elegirá de la flota (decisión 7).
+4. **Aeronave del chequeo y equipo del curso de tierra:** desde la Fase 3.2 se eligen de una lista con la
+   flota activa (sección 4). El prototipo solo los sugería y dejaba escribir cualquier texto. La posición
+   sigue siendo texto libre y sugiere "Piloto" y "Copiloto", como el prototipo.
 5. **Fechas en pantalla como DD/MM/AAAA.** El prototipo las mostraba en ISO (AAAA-MM-DD) (decisión 11).
+
+## 4. Fase 3.2: aeronaves, datos de la compañía y aeropuertos
+
+| Ruta                     | Pantalla                                 | Quién                         |
+| ------------------------ | ---------------------------------------- | ----------------------------- |
+| `/mantenimiento`         | Flota                                    | todos (ver abajo quién edita) |
+| `/configuracion`         | Datos de la compañía y de las plantillas | admin                         |
+| `/direccion/aeropuertos` | Aeropuertos                              | director y admin              |
+
+En la flota, el piloto solo lee, el director edita y el admin además agrega y elimina. Los botones siguen
+la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone la base.
+
+### Flota (módulo mantenimiento)
+
+- **Por qué en mantenimiento:** según ADR-0001, el módulo mantenimiento es el de las aeronaves y su
+  mantenimiento. Otros módulos usan la flota por `@/features/mantenimiento` (`useAeronaves`).
+- **Lista:** matrícula, modelo, servicio cada (50 o 100 h), horas totales, horas desde el último servicio y
+  estado. El estado sale de `situacionDeMantenimiento` (`src/domain/mantenimiento.ts`):
+  - ámbar si falta menos del 10 % del intervalo;
+  - rojo si el servicio está vencido;
+  - "Inactiva", sin alerta, si la aeronave está inactiva.
+- **Horas totales = horas iniciales + tiempo de vuelo de la vista `aeronaves_minutos_vuelo`.** Hoy la vista
+  no trae nada, porque no hay vuelos. Cuando la Fase 4 registre vuelos, la pantalla los sumará sin cambios.
+  La suma está en el dominio (`horasTotalesMin`), que usan la situación y el formulario.
+- **Formulario** (prototipo: `avi` y `guardaAv`):
+  - horas iniciales y horas al último servicio en H:MM, con `leerHorasYMinutos` (vacío = 0); se guardan en
+    minutos;
+  - las horas al último servicio no pueden superar las horas totales, porque "desde el último servicio"
+    quedaría negativo (el prototipo no lo validaba);
+  - la matrícula se guarda en mayúsculas y sin espacios a los lados (CHECK de la tabla);
+  - casilla "Activa": las inactivas no se ofrecen en chequeos ni cursos.
+- **Eliminar** (solo admin, con confirmación):
+  - la base borra en cascada el historial de servicios;
+  - si la aeronave tiene vuelos, la base no deja borrarla (`on delete restrict`) y el mensaje sugiere
+    desmarcar "Activa".
+- **No incluye** el historial de servicios ni sus documentos: son de la Fase 5.
+
+### Aeronave del chequeo y equipo del curso de tierra (tripulación)
+
+- Lista con la flota activa: cada matrícula (con su modelo) y cada modelo, como el `datalist` `cw_ac` del
+  prototipo. El equipo del simulador sigue en texto libre (opcional).
+- Un valor ya guardado que no está en la flota activa (escrito a mano en la Fase 3.1 o de una aeronave
+  inactiva) aparece como "(fuera de la flota activa)" y se conserva al guardar.
+- La lista aparece cuando la flota ya cargó, así react-hook-form deja seleccionado el valor guardado.
+- Si no hay aeronaves activas, la ayuda del campo lo explica.
+
+### Datos de la compañía (módulo configuracion)
+
+- Una sola fila. Si todavía no existe, "Guardar datos" la crea; después la actualiza (`exigirFila`).
+- Mientras no hay datos, el formulario propone la ciudad y el destinatario del prototipo (`getCia`) y los
+  valores por defecto de las plantillas (los mismos de la migración).
+- Diferencia con el prototipo: si la ciudad queda vacía, se guarda vacía. El prototipo ponía "Bogotá D.C.".
+- `useCompania` queda exportado para los módulos que arman cartas y reportes.
+
+### Aeropuertos (módulo direccion)
+
+- Lista con búsqueda por código o descripción, sin importar mayúsculas ni tildes.
+- Código OACI: 4 letras de la A a la Z (CHECK de la tabla). Se acepta en minúsculas y se guarda en
+  mayúsculas.
+- Activar o desactivar desde la lista o el diálogo. Los inactivos no se sugerirán en el formulario de vuelo
+  (Fase 4).
+- **No se elimina si un vuelo lo usa** como origen o destino. Los vuelos guardan el código como texto, sin
+  clave foránea, así que el service busca un vuelo con ese código antes de borrar (`limit(1)`).
+- **Tampoco se cambia el código si un vuelo lo usa**, porque esos vuelos quedarían con un código que no
+  está en la lista. La descripción sí se puede cambiar.
+- Dirección tiene dos secciones con enlaces: "Tablero de operaciones" (incluye la ficha y el alta de
+  tripulantes) y "Aeropuertos". La sección actual lleva `aria-current="page"`.
 
 ## Pendientes y preguntas abiertas
 
-- **Respuesta real de Storage a un archivo de más de 10 MB:** no se probó contra el servidor, porque la app
-  lo rechaza antes de subirlo. La traducción de 413 está probada con el simulador. Si el servidor respondiera
-  con otro estado, se vería un mensaje genérico.
-- **Los demás buckets** (`vuelos-adjuntos`, `mantenimiento-adjuntos`, `reportes`, `respaldos`) siguen sin
-  límite de tamaño. Se ajustan en las fases de sus módulos.
-- **Tipos de archivo en el bucket:** `tripulacion-certificados` no restringe tipos (`allowed_mime_types`); la
-  app sí (PDF o imagen).
+- **Respuesta real de Storage a un archivo grande o de otro tipo:** no se probó contra el servidor, porque la
+  app los rechaza antes de subirlos. Según el código de Storage, el cuerpo trae `statusCode` "413" o "415".
+  Las dos traducciones están probadas con el simulador, también con estado HTTP 400 (decisión 12).
+- **Bucket `respaldos`:** sigue sin límite de tamaño ni de tipos. Se decide en su fase.
+- **Aeropuertos:** la búsqueda de vuelos y el borrado son dos pasos. Si alguien registra un vuelo con ese
+  código justo entre los dos, el vuelo quedaría con un código fuera de la lista. Es poco probable.
+- **Bloquear el cambio de código de un aeropuerto en uso:** lo decidió Claude en la Fase 3.2; falta que Darío
+  lo confirme.
+- **Fase 4:** el formulario de vuelo debe sugerir solo los aeropuertos activos y elegir la aeronave entre las
+  activas.
+- **Fase 5:** al eliminar una aeronave habrá que borrar también los documentos de sus servicios en Storage.

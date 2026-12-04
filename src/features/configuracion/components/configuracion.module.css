@@ -1,0 +1,51 @@
+/* Estilos del módulo configuracion: datos de la compañía y de las plantillas. */
+
+.nota {
+  margin: 0 0 var(--espacio-3);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Campos en rejilla que pasa a una columna en pantallas angostas. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 var(--espacio-4);
+}
+
+/* Un grupo de campos por plantilla. */
+.plantilla {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.plantilla + .plantilla {
+  margin-top: var(--espacio-3);
+  padding-top: var(--espacio-3);
+  border-top: 1px solid var(--color-borde);
+}
+
+.plantilla legend {
+  padding: 0;
+  margin-bottom: var(--espacio-2);
+  font-weight: 600;
+  color: var(--color-marino);
+}
+
+.accionesFormulario {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+}
+
+.errorFormulario {
+  margin: 0 0 var(--espacio-3);
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-rojo-borde);
+  border-radius: var(--radio);
+  background: var(--color-rojo-fondo);
+  color: var(--color-rojo-texto);
+}

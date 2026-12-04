@@ -1,8 +1,16 @@
 import {
+  horasTotalesMin,
   INTERVALOS_SERVICIO_MIN,
   leerHorasYMinutos,
   situacionDeMantenimiento,
 } from './mantenimiento'
+
+describe('horasTotalesMin (acHours)', () => {
+  it('iniciales + tiempo de vuelo; sin vuelos, las iniciales', () => {
+    expect(horasTotalesMin({ horasInicialesMin: 75030 }, 0)).toBe(75030)
+    expect(horasTotalesMin({ horasInicialesMin: 75030 }, 95)).toBe(75125)
+  })
+})
 
 describe('situacionDeMantenimiento (acHours + vista de mantenimiento)', () => {
   const aeronave = { horasInicialesMin: 60000, servicioBaseMin: 60000, intervaloServicioMin: 3000 }

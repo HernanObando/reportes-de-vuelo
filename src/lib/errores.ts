@@ -6,7 +6,12 @@
  * Formas verificadas en @supabase/supabase-js 2.119.2:
  * - PostgREST: { message, details, hint, code }. Sin conexión: code '' y message
  *   "TypeError: Failed to fetch" (postgrest-js, catch de fetch).
- * - Storage: StorageError / StorageApiError con status (número) y statusCode (texto).
+ * - Storage: StorageError / StorageApiError con status (estado HTTP, número) y statusCode
+ *   (texto: el statusCode del cuerpo de la respuesta o, si falta, su code o el estado HTTP).
+ *
+ * El servidor de Storage (supabase/storage, StorageBackendError) pone el código real en el
+ * cuerpo (statusCode "413", "415"…) y puede responder con HTTP 400 para esos errores. Por eso
+ * se mira primero statusCode y después status.
  */
 
 /** Motivos que la interfaz distingue. */
@@ -18,6 +23,7 @@ export type MotivoError =
   | 'datos_invalidos'
   | 'no_encontrado'
   | 'archivo_grande'
+  | 'tipo_no_permitido'
   | 'desconocido'
 
 export const MENSAJE_POR_MOTIVO: Record<MotivoError, string> = {
@@ -28,6 +34,7 @@ export const MENSAJE_POR_MOTIVO: Record<MotivoError, string> = {
   datos_invalidos: 'Los datos no son válidos. Revisa los campos e inténtalo de nuevo.',
   no_encontrado: 'El registro no existe o ya fue eliminado.',
   archivo_grande: 'El archivo es demasiado grande.',
+  tipo_no_permitido: 'Ese tipo de archivo no está permitido.',
   desconocido: 'Ocurrió un error inesperado. Inténtalo de nuevo.',
 }
 
@@ -52,7 +59,8 @@ const MOTIVO_POR_ESTADO_HTTP: Record<number, MotivoError> = {
   403: 'sin_permiso',
   404: 'no_encontrado',
   409: 'duplicado',
-  413: 'archivo_grande',
+  413: 'archivo_grande', // EntityTooLarge: supera el file_size_limit del bucket
+  415: 'tipo_no_permitido', // InvalidMimeType: no está en allowed_mime_types del bucket
 }
 
 /** Error con mensaje en español listo para mostrar. Conserva el error original en cause. */
@@ -75,10 +83,11 @@ export function motivoDeError(error: unknown): MotivoError {
   if (error instanceof ErrorDeDatos) return error.motivo
   if (!esObjeto(error)) return 'desconocido'
 
-  // Storage: StorageError / StorageApiError (status numérico o statusCode en texto).
+  // Storage: StorageError / StorageApiError (statusCode en texto del cuerpo; status HTTP).
   if ('statusCode' in error || error.name === 'StorageApiError' || error.name === 'StorageError') {
-    const estado =
-      typeof error.status === 'number' ? error.status : Number(error.statusCode ?? Number.NaN)
+    const delCuerpo = Number(error.statusCode ?? Number.NaN)
+    if (MOTIVO_POR_ESTADO_HTTP[delCuerpo]) return MOTIVO_POR_ESTADO_HTTP[delCuerpo]
+    const estado = typeof error.status === 'number' ? error.status : delCuerpo
     if (MOTIVO_POR_ESTADO_HTTP[estado]) return MOTIVO_POR_ESTADO_HTTP[estado]
     if (estado === 0 || error.name === 'StorageUnknownError') return 'sin_conexion'
     return 'desconocido'
@@ -107,4 +116,12 @@ export function aErrorDeDatos(
   if (error instanceof ErrorDeDatos && !mensajes[error.motivo]) return error
   const motivo = motivoDeError(error)
   return new ErrorDeDatos(motivo, mensajes[motivo] ?? MENSAJE_POR_MOTIVO[motivo], error)
+}
+
+/**
+ * Comprueba que una edición o un borrado afectó al menos una fila. RLS no da error al
+ * editar o borrar sin permiso: afecta 0 filas (ADR-0005). Se usa con `.select('id')`.
+ */
+export function exigirFila(data: readonly unknown[] | null, mensaje: string): void {
+  if (!data || data.length === 0) throw new ErrorDeDatos('no_encontrado', mensaje)
 }

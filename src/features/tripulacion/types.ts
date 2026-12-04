@@ -102,15 +102,6 @@ export const CAMPOS_POR_TIPO: Record<
 /** Bucket privado de Storage con los soportes de los certificados (ADR-0002). */
 export const BUCKET_CERTIFICADOS = 'tripulacion-certificados'
 
-/**
- * Tamaño máximo de cada soporte: 10 MB = 10 × 1024 × 1024 bytes (decisión de Darío, ajustes
- * de la Fase 3.1). El bucket tiene el mismo file_size_limit (migración 20261204153107).
- */
-export const TAMANO_MAXIMO_ADJUNTO_BYTES = 10 * 1024 * 1024
-
-/** Mensaje cuando un soporte supera TAMANO_MAXIMO_ADJUNTO_BYTES. */
-export const MENSAJE_ARCHIVO_GRANDE = 'El archivo supera el límite de 10 MB.'
-
 /** Archivo adjunto de un certificado (tabla adjuntos, bucket tripulacion-certificados). */
 export interface Adjunto {
   id: string

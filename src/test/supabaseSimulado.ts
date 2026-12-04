@@ -5,7 +5,7 @@
 //   }))
 //
 // Tablas en memoria con las consultas que usa la app: select (columnas), insert, update,
-// delete, eq, in, order, single y maybeSingle. No aplica RLS ni CHECK: la seguridad se
+// delete, eq, in, order, limit, single y maybeSingle. No aplica RLS ni CHECK: la seguridad se
 // prueba contra la base real con el método de la Fase 1.2. Los errores se inyectan con
 // controlSimulado.fallar(...). Storage guarda las rutas de los archivos subidos.
 import { vi } from 'vitest'
@@ -38,9 +38,16 @@ export function errorPostgrest(code: string, message = `Error simulado ${code}`)
   return { code, message, details: null, hint: null }
 }
 
-/** Error con la forma de StorageApiError (status numérico y statusCode en texto). */
-export function errorStorage(status: number, message = `Error simulado ${status}`) {
-  return { name: 'StorageApiError', message, status, statusCode: String(status) }
+/**
+ * Error con la forma de StorageApiError: status (estado HTTP) y statusCode en texto (el del
+ * cuerpo; supabase/storage puede responder HTTP 400 con statusCode "413" o "415").
+ */
+export function errorStorage(
+  status: number,
+  message = `Error simulado ${status}`,
+  statusCode = String(status),
+) {
+  return { name: 'StorageApiError', message, status, statusCode }
 }
 
 /** Borrados en cascada de las tablas que usa la app (on delete cascade del esquema). */
@@ -50,6 +57,7 @@ const CASCADAS: Record<string, { tabla: string; columna: string }[]> = {
     { tabla: 'tripulante_certificados', columna: 'tripulante_id' },
   ],
   tripulante_certificados: [{ tabla: 'adjuntos', columna: 'certificado_id' }],
+  aeronaves: [{ tabla: 'servicios_mantenimiento', columna: 'aeronave_id' }],
 }
 
 export const USUARIOS_PRUEBA = {
@@ -129,6 +137,7 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   private readonly filtros: ((f: FilaSimulada) => boolean)[] = []
   private readonly orden: { columna: string; ascendente: boolean }[] = []
   private modo: 'lista' | 'single' | 'maybeSingle' = 'lista'
+  private maximo: number | null = null
   private readonly tabla: string
 
   constructor(tabla: string) {
@@ -164,6 +173,10 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   }
   order(columna: string, opciones?: { ascending?: boolean }) {
     this.orden.push({ columna, ascendente: opciones?.ascending ?? true })
+    return this
+  }
+  limit(cantidad: number) {
+    this.maximo = cantidad
     return this
   }
   single() {
@@ -224,6 +237,7 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
         return (x < y ? -1 : x > y ? 1 : 0) * (ascendente ? 1 : -1)
       })
     }
+    if (this.maximo !== null) resultado = resultado.slice(0, this.maximo)
     if (this.operacion !== 'select' && !this.devolverFilas) return { data: null, error: null }
     const datos = resultado.map((f) => this.proyectar(f))
     if (this.modo === 'lista') return { data: datos, error: null }

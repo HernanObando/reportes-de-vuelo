@@ -7,12 +7,8 @@ import {
   errorStorage,
   supabaseSimulado,
 } from '@/test/supabaseSimulado'
-import {
-  BUCKET_CERTIFICADOS,
-  TAMANO_MAXIMO_ADJUNTO_BYTES,
-  type DatosCertificado,
-  type Tripulante,
-} from '../types'
+import { TAMANO_MAXIMO_ARCHIVO_BYTES } from '@/shared/utils/archivos'
+import { BUCKET_CERTIFICADOS, type DatosCertificado, type Tripulante } from '../types'
 import {
   useActualizarTripulante,
   useCrearTripulante,
@@ -412,15 +408,38 @@ describe('Adjuntos', () => {
     expect(controlSimulado.archivos(BUCKET_CERTIFICADOS)).toContain(fila.ruta)
   })
 
-  it('subir: rechaza lo que no es PDF ni imagen sin tocar Storage', async () => {
+  it.each([
+    ['notas.txt', 'text/plain'],
+    ['foto.gif', 'image/gif'],
+    ['foto.heic', 'image/heic'],
+  ])('subir: rechaza %s (%s) sin tocar Storage', async (nombre, type) => {
     const { result } = renderizar(() => useSubirAdjunto())
-    const texto = new File(['hola'], 'notas.txt', { type: 'text/plain' })
+    const archivo = new File(['hola'], nombre, { type })
     await act(async () => {
       await expect(
-        result.current.mutateAsync({ certificadoId: 'c-viejo', archivo: texto }),
-      ).rejects.toThrow('Solo se aceptan archivos PDF o imágenes.')
+        result.current.mutateAsync({ certificadoId: 'c-viejo', archivo }),
+      ).rejects.toThrow('Solo se aceptan archivos PDF, JPG o PNG.')
     })
     expect(supabaseSimulado.storage.from).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['foto.jpg', 'image/jpeg'],
+    ['foto.png', 'image/png'],
+  ])('subir: acepta %s (%s)', async (nombre, type) => {
+    sembrarDatos()
+    const { result } = renderizar(() => useSubirAdjunto())
+    await act(async () => {
+      await result.current.mutateAsync({
+        certificadoId: 'c-viejo',
+        archivo: new File(['x'], nombre, { type }),
+      })
+    })
+    expect(controlSimulado.filas('adjuntos')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ nombre_archivo: nombre, tipo_mime: type }),
+      ]),
+    )
   })
 
   it('subir: rechaza más de 10 MB sin tocar Storage; 10 MB exactos se aceptan', async () => {
@@ -435,7 +454,7 @@ describe('Adjuntos', () => {
       await expect(
         result.current.mutateAsync({
           certificadoId: 'c-viejo',
-          archivo: conTamano(TAMANO_MAXIMO_ADJUNTO_BYTES + 1),
+          archivo: conTamano(TAMANO_MAXIMO_ARCHIVO_BYTES + 1),
         }),
       ).rejects.toThrow('El archivo supera el límite de 10 MB.')
     })
@@ -444,7 +463,7 @@ describe('Adjuntos', () => {
     await act(async () => {
       await result.current.mutateAsync({
         certificadoId: 'c-viejo',
-        archivo: conTamano(TAMANO_MAXIMO_ADJUNTO_BYTES),
+        archivo: conTamano(TAMANO_MAXIMO_ARCHIVO_BYTES),
       })
     })
     expect(
@@ -452,14 +471,32 @@ describe('Adjuntos', () => {
     ).toMatchObject({ tamano_bytes: 10 * 1024 * 1024 })
   })
 
-  it('subir: si el bucket rechaza el tamaño (413), muestra el límite', async () => {
+  it.each([
+    ['HTTP 413', errorStorage(413)],
+    ['HTTP 400 con statusCode "413"', errorStorage(400, 'The object exceeded', '413')],
+  ])('subir: si el bucket rechaza el tamaño (%s), muestra el límite', async (_, error) => {
     sembrarDatos()
-    controlSimulado.fallarStorage(BUCKET_CERTIFICADOS, 'upload', errorStorage(413))
+    controlSimulado.fallarStorage(BUCKET_CERTIFICADOS, 'upload', error)
     const { result } = renderizar(() => useSubirAdjunto())
     await act(async () => {
       await expect(
         result.current.mutateAsync({ certificadoId: 'c-viejo', archivo: pdf() }),
       ).rejects.toThrow('El archivo supera el límite de 10 MB.')
+    })
+  })
+
+  it('subir: si el bucket rechaza el tipo (statusCode "415"), muestra los tipos permitidos', async () => {
+    sembrarDatos()
+    controlSimulado.fallarStorage(
+      BUCKET_CERTIFICADOS,
+      'upload',
+      errorStorage(400, 'mime type application/pdf is not supported', '415'),
+    )
+    const { result } = renderizar(() => useSubirAdjunto())
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ certificadoId: 'c-viejo', archivo: pdf() }),
+      ).rejects.toThrow('Solo se aceptan archivos PDF, JPG o PNG.')
     })
   })
 

@@ -227,15 +227,22 @@ export type Database = {
       compania: {
         Row: {
           ciudad: string | null
+          codigo_control_vuelos: string
+          codigo_horas: string
+          codigo_programacion: string
           created_at: string
           created_by: string | null
           destinatario_estadistica: string | null
           direccion: string | null
           director_operaciones: string | null
-          fecha_revision_plantillas: string
+          fecha_revision_control_vuelos: string
+          fecha_revision_horas: string
+          fecha_revision_programacion: string
           id: string
           nombre: string
-          revision_plantillas: string
+          revision_control_vuelos: string
+          revision_horas: string
+          revision_programacion: string
           unica: boolean
           updated_at: string
           updated_by: string | null
@@ -244,15 +251,22 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ciudad?: string | null
+          codigo_control_vuelos?: string
+          codigo_horas?: string
+          codigo_programacion?: string
           created_at?: string
           created_by?: string | null
           destinatario_estadistica?: string | null
           direccion?: string | null
           director_operaciones?: string | null
-          fecha_revision_plantillas?: string
+          fecha_revision_control_vuelos?: string
+          fecha_revision_horas?: string
+          fecha_revision_programacion?: string
           id?: string
           nombre: string
-          revision_plantillas?: string
+          revision_control_vuelos?: string
+          revision_horas?: string
+          revision_programacion?: string
           unica?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -260,15 +274,22 @@ export type Database = {
         }
         Update: {
           ciudad?: string | null
+          codigo_control_vuelos?: string
+          codigo_horas?: string
+          codigo_programacion?: string
           created_at?: string
           created_by?: string | null
           destinatario_estadistica?: string | null
           direccion?: string | null
           director_operaciones?: string | null
-          fecha_revision_plantillas?: string
+          fecha_revision_control_vuelos?: string
+          fecha_revision_horas?: string
+          fecha_revision_programacion?: string
           id?: string
           nombre?: string
-          revision_plantillas?: string
+          revision_control_vuelos?: string
+          revision_horas?: string
+          revision_programacion?: string
           unica?: boolean
           updated_at?: string
           updated_by?: string | null

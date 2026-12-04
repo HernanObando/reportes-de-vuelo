@@ -99,22 +99,31 @@ registro.
 
 ### 3.2 `compania`
 
-| Columna                     | Tipo      | Nulo | Clave / defecto   | Restricción / nota                                |
-| --------------------------- | --------- | ---- | ----------------- | ------------------------------------------------- |
-| `id`                        | `uuid`    | no   | PK                |                                                   |
-| `unica`                     | `boolean` | no   | `true`; único     | `CHECK (unica)`: una sola fila.                   |
-| `nombre`                    | `text`    | no   |                   | No vacío.                                         |
-| `direccion`                 | `text`    | sí   |                   |                                                   |
-| `web`                       | `text`    | sí   |                   |                                                   |
-| `ciudad`                    | `text`    | sí   |                   |                                                   |
-| `director_operaciones`      | `text`    | sí   |                   |                                                   |
-| `destinatario_estadistica`  | `text`    | sí   |                   | Destinatario de la carta de estadística.          |
-| `revision_plantillas`       | `text`    | no   | `'Rev. Original'` | Revisión impresa en las plantillas (P1).          |
-| `fecha_revision_plantillas` | `text`    | no   | `'Abril de 2025'` | Fecha de revisión impresa en las plantillas (P1). |
+| Columna                         | Tipo      | Nulo | Clave / defecto           | Restricción / nota                                                 |
+| ------------------------------- | --------- | ---- | ------------------------- | ------------------------------------------------------------------ |
+| `id`                            | `uuid`    | no   | PK                        |                                                                    |
+| `unica`                         | `boolean` | no   | `true`; único             | `CHECK (unica)`: una sola fila.                                    |
+| `nombre`                        | `text`    | no   |                           | No vacío.                                                          |
+| `direccion`                     | `text`    | sí   |                           |                                                                    |
+| `web`                           | `text`    | sí   |                           |                                                                    |
+| `ciudad`                        | `text`    | sí   |                           |                                                                    |
+| `director_operaciones`          | `text`    | sí   |                           |                                                                    |
+| `destinatario_estadistica`      | `text`    | sí   |                           | Destinatario de la carta de estadística.                           |
+| `codigo_control_vuelos`         | `text`    | no   | `'4_XCL_AVI_BOG_COL_018'` | Código del formato de control de vuelos (P1). No vacío.            |
+| `revision_control_vuelos`       | `text`    | no   | `'Rev. Original'`         | Revisión del formato de control de vuelos (P1). No vacío.          |
+| `fecha_revision_control_vuelos` | `text`    | no   | `'Abril de 2025'`         | Fecha de revisión del formato de control de vuelos (P1). No vacío. |
+| `codigo_horas`                  | `text`    | no   | `'4_XCL_AVI_COL_BOG_012'` | Código del formato de horas (P1). No vacío.                        |
+| `revision_horas`                | `text`    | no   | `'Rev. Original'`         | Revisión del formato de horas (P1). No vacío.                      |
+| `fecha_revision_horas`          | `text`    | no   | `'Abril de 2025'`         | Fecha de revisión del formato de horas (P1). No vacío.             |
+| `codigo_programacion`           | `text`    | no   | `'4_XCL_AVI_COL_BOG_011'` | Código del formato de programación (P1). No vacío.                 |
+| `revision_programacion`         | `text`    | no   | `'Rev. Original'`         | Revisión del formato de programación (P1). No vacío.               |
+| `fecha_revision_programacion`   | `text`    | no   | `'Abril de 2025'`         | Fecha de revisión del formato de programación (P1). No vacío.      |
 
 P1: el nombre de la empresa en las plantillas sale de `nombre` (en el prototipo estaba fijo como "Xcalibur
-Multiphysics S.A.S" en `compHoras`). La revisión y su fecha (`compHead`) tienen columnas propias con los
-valores del prototipo por defecto.
+Multiphysics S.A.S" en `compHoras`). Cada plantilla (control de vuelos, horas y programación) tiene su
+código de formato, revisión y fecha de revisión, con los valores del prototipo por defecto (migración
+`20261204155129_compania_plantillas.sql`, Fase 3.2; reemplazó a `revision_plantillas` y
+`fecha_revision_plantillas`).
 
 ### 3.2b `aeropuertos`
 
@@ -497,21 +506,21 @@ se guarda. "Pn" = decisión confirmada de la sección 9.
 
 ### 4.8 Constantes y lógica (no son colecciones)
 
-| Prototipo                                                              | Nuevo                                                                        |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `LIM` (límites de horas)                                               | domain (decisión provisional 3).                                             |
-| `state.hb` (base de horas)                                             | domain (decisión provisional 1). El esquema guarda ambos tiempos.            |
-| `TIPOS`                                                                | `CHECK` de `vuelos.tipo_vuelo`.                                              |
-| `CARGOS`                                                               | `CHECK` de `tripulantes.cargo`.                                              |
-| `EST`                                                                  | `CHECK` de los estados de `programacion_dias`.                               |
-| `ASG`, `MAXC`, `restCheck`, `autoProg`                                 | domain (Fase 6).                                                             |
-| `DENS` (densidades)                                                    | domain.                                                                      |
-| `RV` (vigencias)                                                       | `CHECK` de `vigencia_meses` + vigencias fijas en domain.                     |
-| `AIRPORTS`                                                             | Tabla `aeropuertos` con semilla de los 20 del prototipo (P2).                |
-| Nombre de empresa fijo en `compHoras`                                  | `compania.nombre` (P1).                                                      |
-| "Rev. Original" / "Abril de 2025" en `compHead`                        | `compania.revision_plantillas` / `fecha_revision_plantillas` (P1).           |
-| KPIs del mes, `fuelMes`, `statsMes`                                    | domain / consultas (`statsMes` se guarda como foto en `reportes_mensuales`). |
-| Funciones no enlazadas (`docGen`, `cwImport`, `setLic`, `docVuelo`, …) | **No se implementan** (P3).                                                  |
+| Prototipo                                                              | Nuevo                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `LIM` (límites de horas)                                               | domain (decisión provisional 3).                                                  |
+| `state.hb` (base de horas)                                             | domain (decisión provisional 1). El esquema guarda ambos tiempos.                 |
+| `TIPOS`                                                                | `CHECK` de `vuelos.tipo_vuelo`.                                                   |
+| `CARGOS`                                                               | `CHECK` de `tripulantes.cargo`.                                                   |
+| `EST`                                                                  | `CHECK` de los estados de `programacion_dias`.                                    |
+| `ASG`, `MAXC`, `restCheck`, `autoProg`                                 | domain (Fase 6).                                                                  |
+| `DENS` (densidades)                                                    | domain.                                                                           |
+| `RV` (vigencias)                                                       | `CHECK` de `vigencia_meses` + vigencias fijas en domain.                          |
+| `AIRPORTS`                                                             | Tabla `aeropuertos` con semilla de los 20 del prototipo (P2).                     |
+| Nombre de empresa fijo en `compHoras`                                  | `compania.nombre` (P1).                                                           |
+| Códigos de formato, "Rev. Original" y "Abril de 2025" en `compHead`    | `compania`: `codigo_*`, `revision_*` y `fecha_revision_*` de cada plantilla (P1). |
+| KPIs del mes, `fuelMes`, `statsMes`                                    | domain / consultas (`statsMes` se guarda como foto en `reportes_mensuales`).      |
+| Funciones no enlazadas (`docGen`, `cwImport`, `setLic`, `docVuelo`, …) | **No se implementan** (P3).                                                       |
 
 ## 5. Usuarios, perfiles y tripulantes
 
@@ -1041,23 +1050,23 @@ create policy respaldos_delete on storage.objects
 
 Confirmadas por Darío; Supabase confirmado por Duvan. Están registradas también en el ADR-0002.
 
-| Pregunta                                   | Decisión                                                                                            | Efecto en el esquema                                                                     |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| P1. Datos fijos de las plantillas          | Configurables en `compania`.                                                                        | `revision_plantillas`, `fecha_revision_plantillas`; el nombre sale de `compania.nombre`. |
-| P2. Lista de aeropuertos                   | Tabla editable con semilla del prototipo.                                                           | Tabla `aeropuertos` + 20 filas.                                                          |
-| P3. Funciones no enlazadas                 | No se implementan.                                                                                  | Ninguno.                                                                                 |
-| P4. Respaldos antiguos                     | No se migran.                                                                                       | Ninguno.                                                                                 |
-| P5. Admin incluye director                 | Sí.                                                                                                 | `es_director()` acepta `director` y `admin`.                                             |
-| P6. Usuarios de operadores y despachadores | No.                                                                                                 | Ninguno.                                                                                 |
-| P7. Pantallas del piloto                   | Ve su programación, sus horas, registra sus vuelos y ve el estado de mantenimiento en solo lectura. | Lectura de `servicios_mantenimiento` y vista `aeronaves_minutos_vuelo`.                  |
-| P8. Corrección de vuelos                   | Solo el director edita y borra vuelos.                                                              | Ninguno (ya era así).                                                                    |
-| P9. Privacidad de tripulantes              | El piloto solo ve nombre y cargo; los datos personales, solo director y admin.                      | `tripulantes` restringida; vista `tripulantes_directorio`.                               |
-| P10. `syncProg`                            | Se mantiene como trigger.                                                                           | Trigger `sincronizar_programacion`.                                                      |
-| P11. Bucket `respaldos`                    | Aprobado.                                                                                           | Bucket `respaldos`.                                                                      |
-| P12. VUELO/ESCUELA                         | Se convierte a `vuelo`.                                                                             | Sin estado `vuelo_escuela`.                                                              |
-| P13. Configuración frente a operación      | Sí.                                                                                                 | Ninguno (ya era así).                                                                    |
-| P14. Respaldos solo admin                  | Sí.                                                                                                 | Ninguno (ya era así).                                                                    |
-| P15. Alta de usuarios                      | Registro público desactivado; el admin crea los usuarios desde el panel de Supabase, por ahora.     | Ninguno (configuración de Auth).                                                         |
+| Pregunta                                   | Decisión                                                                                            | Efecto en el esquema                                                                                    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| P1. Datos fijos de las plantillas          | Configurables en `compania`.                                                                        | Código, revisión y fecha de revisión de cada plantilla (Fase 3.2); el nombre sale de `compania.nombre`. |
+| P2. Lista de aeropuertos                   | Tabla editable con semilla del prototipo.                                                           | Tabla `aeropuertos` + 20 filas.                                                                         |
+| P3. Funciones no enlazadas                 | No se implementan.                                                                                  | Ninguno.                                                                                                |
+| P4. Respaldos antiguos                     | No se migran.                                                                                       | Ninguno.                                                                                                |
+| P5. Admin incluye director                 | Sí.                                                                                                 | `es_director()` acepta `director` y `admin`.                                                            |
+| P6. Usuarios de operadores y despachadores | No.                                                                                                 | Ninguno.                                                                                                |
+| P7. Pantallas del piloto                   | Ve su programación, sus horas, registra sus vuelos y ve el estado de mantenimiento en solo lectura. | Lectura de `servicios_mantenimiento` y vista `aeronaves_minutos_vuelo`.                                 |
+| P8. Corrección de vuelos                   | Solo el director edita y borra vuelos.                                                              | Ninguno (ya era así).                                                                                   |
+| P9. Privacidad de tripulantes              | El piloto solo ve nombre y cargo; los datos personales, solo director y admin.                      | `tripulantes` restringida; vista `tripulantes_directorio`.                                              |
+| P10. `syncProg`                            | Se mantiene como trigger.                                                                           | Trigger `sincronizar_programacion`.                                                                     |
+| P11. Bucket `respaldos`                    | Aprobado.                                                                                           | Bucket `respaldos`.                                                                                     |
+| P12. VUELO/ESCUELA                         | Se convierte a `vuelo`.                                                                             | Sin estado `vuelo_escuela`.                                                                             |
+| P13. Configuración frente a operación      | Sí.                                                                                                 | Ninguno (ya era así).                                                                                   |
+| P14. Respaldos solo admin                  | Sí.                                                                                                 | Ninguno (ya era así).                                                                                   |
+| P15. Alta de usuarios                      | Registro público desactivado; el admin crea los usuarios desde el panel de Supabase, por ahora.     | Ninguno (configuración de Auth).                                                                        |
 
 Pendiente para Darío: en la lista `AIRPORTS` del prototipo, el código `SKGO` tiene la descripción
 "Zipaquirá/Guaymaral SKGY" (el código no coincide con el que aparece en la descripción). Se sembró tal cual

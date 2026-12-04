@@ -1,0 +1,67 @@
+/* Estilos del módulo direccion: secciones y lista de aeropuertos. */
+
+/* Secciones de Dirección (pestañas). */
+.secciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-4);
+  margin-bottom: var(--espacio-4);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.seccion {
+  display: inline-block;
+  padding: var(--espacio-2) 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  color: var(--color-texto-suave);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.seccion:hover {
+  color: var(--color-marino);
+}
+
+.seccion[aria-current='page'] {
+  border-bottom-color: var(--color-marino);
+  color: var(--color-marino);
+}
+
+.nota {
+  margin: 0 0 var(--espacio-3);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.buscar {
+  max-width: 360px;
+  margin-bottom: var(--espacio-3);
+}
+
+.codigo {
+  font-weight: 600;
+  color: var(--color-marino);
+  font-variant-numeric: tabular-nums;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.vacio {
+  margin: var(--espacio-2) 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.errorFormulario {
+  margin: var(--espacio-2) 0 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-rojo-borde);
+  border-radius: var(--radio);
+  background: var(--color-rojo-fondo);
+  color: var(--color-rojo-texto);
+}

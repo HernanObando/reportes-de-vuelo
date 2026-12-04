@@ -1,9 +1,10 @@
-import { useId } from 'react'
-import { useForm } from 'react-hook-form'
+import { useId, useMemo } from 'react'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useAeronaves } from '@/features/mantenimiento'
 import { useAvisos } from '@/shared/hooks/useAvisos'
-import { Boton, CampoSeleccion, CampoTexto, Dialogo } from '@/shared/ui'
+import { Boton, Cargando, CampoSeleccion, CampoTexto, Dialogo } from '@/shared/ui'
 import { useGuardarCertificado } from '../hooks/useMutacionesTripulacion'
 import {
   CAMPOS_POR_TIPO,
@@ -12,7 +13,7 @@ import {
   type Certificado,
   type TipoCertificado,
 } from '../types'
-import { etiquetaFecha, textoMeses } from './formato'
+import { etiquetaFecha, opcionesDeFlota, textoMeses } from './formato'
 import estilos from './tripulacion.module.css'
 
 const ETIQUETA_EQUIPO: Partial<Record<TipoCertificado, string>> = {
@@ -20,6 +21,9 @@ const ETIQUETA_EQUIPO: Partial<Record<TipoCertificado, string>> = {
   curso_tierra: 'Equipo',
   simulador: 'Equipo (opcional)',
 }
+
+/** Tipos cuya aeronave o equipo se elige de la flota (decisión 7). El simulador sigue libre. */
+const EQUIPO_DE_LA_FLOTA: readonly TipoCertificado[] = ['chequeo_vuelo', 'curso_tierra']
 
 const OPCIONES_VIGENCIA = [
   { valor: '', etiqueta: '(Seleccione)' },
@@ -49,8 +53,8 @@ function esquemaPara(tipo: TipoCertificado) {
       if (campos.vigencia === 'libre' && v.vigencia !== '' && !/^[1-9]\d*$/.test(v.vigencia)) {
         error('vigencia', 'La vigencia debe ser un número entero de meses mayor que 0.')
       }
-      if (tipo === 'chequeo_vuelo' && v.equipo === '') error('equipo', 'Escribe la aeronave.')
-      if (tipo === 'curso_tierra' && v.equipo === '') error('equipo', 'Escribe el equipo.')
+      if (tipo === 'chequeo_vuelo' && v.equipo === '') error('equipo', 'Elige la aeronave.')
+      if (tipo === 'curso_tierra' && v.equipo === '') error('equipo', 'Elige el equipo.')
       if (tipo === 'otro_curso' && v.nombreCurso === '') {
         error('nombreCurso', 'Escribe el nombre del curso.')
       }
@@ -58,6 +62,41 @@ function esquemaPara(tipo: TipoCertificado) {
 }
 
 type ValoresCertificado = z.infer<ReturnType<typeof esquemaPara>>
+
+interface EquipoDeLaFlotaProps extends UseFormRegisterReturn<'equipo'> {
+  etiqueta: string
+  /** Aeronave o equipo ya guardado ('' en uno nuevo). */
+  valorGuardado: string
+  error?: string
+}
+
+/**
+ * Aeronave o equipo elegido de la flota activa (módulo mantenimiento). La lista se muestra
+ * cuando la flota ya cargó, así al montarse tiene la opción del valor guardado y
+ * react-hook-form la deja seleccionada.
+ */
+function EquipoDeLaFlota({ etiqueta, valorGuardado, error, ...registro }: EquipoDeLaFlotaProps) {
+  const flota = useAeronaves()
+  const opciones = useMemo(
+    () => opcionesDeFlota(flota.data ?? [], valorGuardado),
+    [flota.data, valorGuardado],
+  )
+  if (flota.isPending) return <Cargando texto="Cargando la flota…" />
+  let ayuda: string | undefined
+  if (flota.isError) ayuda = `No se pudo cargar la flota: ${flota.error.message}`
+  else if (!flota.data.some((a) => a.activa)) {
+    ayuda = 'No hay aeronaves activas en la flota. El administrador las agrega en Mantenimiento.'
+  }
+  return (
+    <CampoSeleccion
+      etiqueta={etiqueta}
+      opciones={opciones}
+      ayuda={ayuda}
+      error={error}
+      {...registro}
+    />
+  )
+}
 
 interface DialogoCertificadoProps {
   tripulanteId: string
@@ -79,6 +118,8 @@ export function DialogoCertificado({
   const campos = CAMPOS_POR_TIPO[tipo]
   const guardar = useGuardarCertificado()
   const { avisar } = useAvisos()
+  const deLaFlota = EQUIPO_DE_LA_FLOTA.includes(tipo)
+  const equipoGuardado = (certificado?.equipo ?? '').trim()
   const {
     register,
     handleSubmit,
@@ -93,7 +134,7 @@ export function DialogoCertificado({
         : tipo === 'medico'
           ? '12'
           : '',
-      equipo: certificado?.equipo ?? '',
+      equipo: equipoGuardado,
       posicion: certificado?.posicion ?? '',
       nombreCurso: certificado?.nombreCurso ?? '',
     },
@@ -153,7 +194,15 @@ export function DialogoCertificado({
             {...register('nombreCurso')}
           />
         )}
-        {campos.equipo && (
+        {campos.equipo && deLaFlota && (
+          <EquipoDeLaFlota
+            etiqueta={ETIQUETA_EQUIPO[tipo] ?? 'Equipo'}
+            valorGuardado={equipoGuardado}
+            error={errors.equipo?.message}
+            {...register('equipo')}
+          />
+        )}
+        {campos.equipo && !deLaFlota && (
           <CampoTexto
             etiqueta={ETIQUETA_EQUIPO[tipo] ?? 'Equipo'}
             autoComplete="off"

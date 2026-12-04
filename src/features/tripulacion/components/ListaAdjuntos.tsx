@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { useAvisos } from '@/shared/hooks/useAvisos'
+import { ACEPTA_ARCHIVOS, AYUDA_ARCHIVOS } from '@/shared/utils/archivos'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { Boton, CampoTexto, DialogoConfirmacion } from '@/shared/ui'
 import {
@@ -11,9 +12,6 @@ import type { Adjunto, Certificado } from '../types'
 import { avisoArchivosSinBorrar, tamanoLegible } from './formato'
 import estilos from './tripulacion.module.css'
 
-/** Tipos de archivo del selector (la validación real está en el service). */
-const ACEPTA = 'application/pdf,image/*'
-
 interface ListaAdjuntosProps {
   certificado: Pick<Certificado, 'id' | 'adjuntos'>
   /** Nombre del ítem para las etiquetas accesibles (varios ítems en la misma página). */
@@ -21,7 +19,7 @@ interface ListaAdjuntosProps {
   editable: boolean
 }
 
-/** Soportes (PDF o imagen) de un certificado: ver, descargar, quitar y adjuntar. */
+/** Soportes (PDF, JPG o PNG) de un certificado: ver, descargar, quitar y adjuntar. */
 export function ListaAdjuntos({ certificado, nombreItem, editable }: ListaAdjuntosProps) {
   const { avisar } = useAvisos()
   const url = useUrlDeAdjunto()
@@ -128,13 +126,13 @@ export function ListaAdjuntos({ certificado, nombreItem, editable }: ListaAdjunt
       {editable && (
         <CampoTexto
           className={estilos.subirArchivo}
-          etiqueta="Adjuntar soporte (PDF o imagen)"
-          aria-label={`Adjuntar soporte (PDF o imagen): ${nombreItem}`}
+          etiqueta="Adjuntar soporte"
+          aria-label={`Adjuntar soporte: ${nombreItem}`}
           type="file"
-          accept={ACEPTA}
+          accept={ACEPTA_ARCHIVOS}
           multiple
           disabled={subir.isPending}
-          ayuda={subir.isPending ? 'Subiendo archivo…' : 'Máximo 10 MB por archivo.'}
+          ayuda={subir.isPending ? 'Subiendo archivo…' : AYUDA_ARCHIVOS}
           onChange={(evento) => void adjuntar(evento)}
         />
       )}

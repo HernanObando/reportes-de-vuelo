@@ -33,6 +33,17 @@ export interface SituacionMantenimiento {
 }
 
 /**
+ * Horas totales de una aeronave = horas iniciales + tiempo de vuelo de sus vuelos (`acHours`,
+ * l. 115). `minutosDeVuelo` es la suma del tiempo de vuelo (despegue → aterrizaje).
+ */
+export function horasTotalesMin(
+  aeronave: Pick<AeronaveParaMantenimiento, 'horasInicialesMin'>,
+  minutosDeVuelo: number,
+): number {
+  return aeronave.horasInicialesMin + minutosDeVuelo
+}
+
+/**
  * Situación de mantenimiento de una aeronave. `minutosDeVuelo` es la suma del tiempo de
  * vuelo (despegue → aterrizaje) de sus vuelos: el prototipo usa el tiempo de vuelo en
  * `acHours` (l. 115), no el total (decisión confirmada en la Fase 2.2).
@@ -43,7 +54,7 @@ export function situacionDeMantenimiento(
   aeronave: AeronaveParaMantenimiento,
   minutosDeVuelo: number,
 ): SituacionMantenimiento {
-  const totalMin = aeronave.horasInicialesMin + minutosDeVuelo
+  const totalMin = horasTotalesMin(aeronave, minutosDeVuelo)
   const desdeServicioMin = totalMin - aeronave.servicioBaseMin
   const limite = aeronave.intervaloServicioMin
   const restanteMin = limite - desdeServicioMin

@@ -7,7 +7,8 @@ import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
-import { BUCKET_CERTIFICADOS, TAMANO_MAXIMO_ADJUNTO_BYTES } from '../types'
+import { TAMANO_MAXIMO_ARCHIVO_BYTES } from '@/shared/utils/archivos'
+import { BUCKET_CERTIFICADOS } from '../types'
 import { FichaTripulantePage } from './FichaTripulantePage'
 import { MiFichaPage } from './MiFichaPage'
 import { NuevoTripulantePage } from './NuevoTripulantePage'
@@ -124,6 +125,24 @@ function sembrarTripulacion() {
     },
   ])
   controlSimulado.sembrarArchivos(BUCKET_CERTIFICADOS, ['c-ana-med/uuid-medico.pdf'])
+}
+
+/** Flota: HK5094 (B200) y HK777 (sin modelo) activas; HK4000 (C208) inactiva. */
+function sembrarFlota() {
+  const aeronave = (id: string, matricula: string, modelo: string | null, activa: boolean) => ({
+    id,
+    matricula,
+    modelo,
+    intervalo_servicio_min: 6000,
+    horas_iniciales_min: 0,
+    servicio_base_min: 0,
+    activa,
+  })
+  controlSimulado.sembrar('aeronaves', [
+    aeronave('av-5094', 'HK5094', 'B200', true),
+    aeronave('av-777', 'HK777', null, true),
+    aeronave('av-4000', 'HK4000', 'C208', false),
+  ])
 }
 
 const filasDeTabla = (nombre: string) =>
@@ -284,19 +303,28 @@ describe('Crear y editar', () => {
     expect(await within(licencias).findByText('PCA · 4455')).toBeInTheDocument()
   })
 
-  it('certificado: chequeo exige aeronave y vigencia; al guardar muestra su vencimiento', async () => {
+  it('certificado: chequeo exige aeronave (de la flota) y vigencia; al guardar muestra su vencimiento', async () => {
     sembrarTripulacion()
+    sembrarFlota()
     renderizar('/direccion/tripulantes/t-beto')
     fireEvent.click(await screen.findByRole('button', { name: 'Agregar: Chequeo de vuelo' }))
     const dialogo = screen.getByRole('dialog', { name: 'Agregar: Chequeo de vuelo' })
 
+    // La aeronave se elige de la flota activa: matrículas (con su modelo) y modelos.
+    const aeronave = await within(dialogo).findByLabelText('Aeronave')
+    expect(
+      within(aeronave)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['(Seleccione)', 'HK5094 · B200', 'HK777', 'Modelo B200'])
+
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
-    expect(await within(dialogo).findByText('Escribe la aeronave.')).toBeInTheDocument()
+    expect(await within(dialogo).findByText('Elige la aeronave.')).toBeInTheDocument()
     expect(within(dialogo).getByText('Escribe la fecha.')).toBeInTheDocument()
     expect(within(dialogo).getByText('Elige la vigencia.')).toBeInTheDocument()
 
     const fecha = sumarMeses(hoy, -1)
-    fireEvent.change(within(dialogo).getByLabelText('Aeronave'), { target: { value: 'B200' } })
+    fireEvent.change(aeronave, { target: { value: 'B200' } })
     fireEvent.change(within(dialogo).getByLabelText('Posición'), { target: { value: 'Copiloto' } })
     fireEvent.change(within(dialogo).getByLabelText('Fecha del chequeo'), {
       target: { value: fecha },
@@ -323,6 +351,54 @@ describe('Crear y editar', () => {
     })
   })
 
+  it('curso de tierra: el equipo se elige de la flota; un valor escrito a mano antes se conserva', async () => {
+    sembrarTripulacion()
+    sembrarFlota()
+    controlSimulado.sembrar('tripulante_certificados', [
+      {
+        id: 'c-ana-tierra',
+        tripulante_id: 't-ana',
+        tipo: 'curso_tierra',
+        fecha: sumarMeses(hoy, -3),
+        equipo: 'King Air 200',
+      },
+    ])
+    renderizar('/direccion/tripulantes/t-ana')
+    const tierra = await screen.findByRole('region', { name: 'Cursos de tierra' })
+    fireEvent.click(within(tierra).getByRole('button', { name: /^Editar/ }))
+    const dialogo = screen.getByRole('dialog', { name: 'Editar: Curso de tierra' })
+
+    const equipo = await within(dialogo).findByLabelText('Equipo')
+    expect(equipo).toHaveValue('King Air 200')
+    expect(
+      within(equipo)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      '(Seleccione)',
+      'HK5094 · B200',
+      'HK777',
+      'Modelo B200',
+      'King Air 200 (fuera de la flota activa)',
+    ])
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(
+      controlSimulado.filas('tripulante_certificados').find((c) => c.id === 'c-ana-tierra'),
+    ).toMatchObject({ equipo: 'King Air 200' })
+  })
+
+  it('sin aeronaves activas, la lista lo explica', async () => {
+    sembrarTripulacion()
+    renderizar('/direccion/tripulantes/t-beto')
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar: Chequeo de vuelo' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Agregar: Chequeo de vuelo' })
+    expect(await within(dialogo).findByLabelText('Aeronave')).toHaveAccessibleDescription(
+      'No hay aeronaves activas en la flota. El administrador las agrega en Mantenimiento.',
+    )
+  })
+
   it('el certificado más antiguo del mismo grupo se marca como histórico', async () => {
     sembrarTripulacion()
     controlSimulado.sembrar('tripulante_certificados', [
@@ -344,7 +420,8 @@ describe('Adjuntos en la ficha', () => {
     renderizar('/direccion/tripulantes/t-beto')
 
     const crm = await screen.findByRole('region', { name: 'Curso CRM' })
-    const entrada = within(crm).getByLabelText(/Adjuntar soporte \(PDF o imagen\)/)
+    const entrada = within(crm).getByLabelText(/^Adjuntar soporte: Curso CRM/)
+    expect(entrada).toHaveAttribute('accept', 'application/pdf,image/jpeg,image/png')
     const archivo = new File(['%PDF-1.4'], 'CRM Beto.pdf', { type: 'application/pdf' })
     fireEvent.change(entrada, { target: { files: [archivo] } })
 
@@ -367,7 +444,7 @@ describe('Adjuntos en la ficha', () => {
     abrir.mockRestore()
   })
 
-  it('rechaza un archivo que no es PDF ni imagen', async () => {
+  it('rechaza un archivo que no es PDF, JPG ni PNG', async () => {
     sembrarTripulacion()
     renderizar('/direccion/tripulantes/t-beto')
     const crm = await screen.findByRole('region', { name: 'Curso CRM' })
@@ -375,7 +452,7 @@ describe('Adjuntos en la ficha', () => {
       target: { files: [new File(['x'], 'notas.txt', { type: 'text/plain' })] },
     })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '«notas.txt»: Solo se aceptan archivos PDF o imágenes.',
+      '«notas.txt»: Solo se aceptan archivos PDF, JPG o PNG.',
     )
   })
 
@@ -384,10 +461,10 @@ describe('Adjuntos en la ficha', () => {
     renderizar('/direccion/tripulantes/t-beto')
     const crm = await screen.findByRole('region', { name: 'Curso CRM' })
     const entrada = within(crm).getByLabelText(/Adjuntar soporte/)
-    expect(entrada).toHaveAccessibleDescription('Máximo 10 MB por archivo.')
+    expect(entrada).toHaveAccessibleDescription('PDF, JPG o PNG. Máximo 10 MB por archivo.')
 
     const grande = new File(['%PDF-1.4'], 'grande.pdf', { type: 'application/pdf' })
-    Object.defineProperty(grande, 'size', { value: TAMANO_MAXIMO_ADJUNTO_BYTES + 1 })
+    Object.defineProperty(grande, 'size', { value: TAMANO_MAXIMO_ARCHIVO_BYTES + 1 })
     fireEvent.change(entrada, { target: { files: [grande] } })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '«grande.pdf»: El archivo supera el límite de 10 MB.',

@@ -1,4 +1,10 @@
-import { aErrorDeDatos, ErrorDeDatos, MENSAJE_POR_MOTIVO, motivoDeError } from './errores'
+import {
+  aErrorDeDatos,
+  ErrorDeDatos,
+  exigirFila,
+  MENSAJE_POR_MOTIVO,
+  motivoDeError,
+} from './errores'
 
 const postgrest = (code: string) => ({ code, message: 'x', details: null, hint: null })
 const storage = (status: number) => ({
@@ -35,6 +41,7 @@ describe('motivoDeError', () => {
     [404, 'no_encontrado'],
     [409, 'duplicado'],
     [413, 'archivo_grande'],
+    [415, 'tipo_no_permitido'],
     [500, 'desconocido'],
   ])('Storage %d → %s', (status, motivo) => {
     expect(motivoDeError(storage(status))).toBe(motivo)
@@ -44,6 +51,28 @@ describe('motivoDeError', () => {
     expect(motivoDeError({ name: 'StorageApiError', message: 'x', statusCode: '403' })).toBe(
       'sin_permiso',
     )
+  })
+
+  // supabase/storage responde con HTTP 400 y el código real en el statusCode del cuerpo.
+  it.each([
+    ['413', 'archivo_grande'],
+    ['415', 'tipo_no_permitido'],
+    ['404', 'no_encontrado'],
+  ])('Storage HTTP 400 con statusCode %s en el cuerpo → %s', (statusCode, motivo) => {
+    expect(motivoDeError({ name: 'StorageApiError', message: 'x', status: 400, statusCode })).toBe(
+      motivo,
+    )
+  })
+
+  it('Storage con un code en texto en vez de statusCode: usa el estado HTTP', () => {
+    expect(
+      motivoDeError({
+        name: 'StorageApiError',
+        message: 'x',
+        status: 400,
+        statusCode: 'InvalidKey',
+      }),
+    ).toBe('datos_invalidos')
   })
 
   it('Storage sin respuesta del servidor → sin_conexion', () => {
@@ -82,5 +111,17 @@ describe('aErrorDeDatos', () => {
     const propio = new ErrorDeDatos('no_encontrado', 'No está.')
     expect(aErrorDeDatos(propio)).toBe(propio)
     expect(aErrorDeDatos(propio, { no_encontrado: 'Otro texto.' }).message).toBe('Otro texto.')
+  })
+})
+
+describe('exigirFila', () => {
+  it('no hace nada si la operación afectó alguna fila', () => {
+    expect(() => exigirFila([{ id: '1' }], 'No se guardó.')).not.toThrow()
+  })
+
+  it.each([[[]], [null]])('con %j lanza ErrorDeDatos no_encontrado con el mensaje', (data) => {
+    expect(() => exigirFila(data, 'No se guardó.')).toThrow(
+      expect.objectContaining({ motivo: 'no_encontrado', message: 'No se guardó.' }),
+    )
   })
 })

@@ -1,6 +1,8 @@
 // Textos de presentación de la ficha (sin reglas de negocio: las vigencias vienen de
 // src/domain/vencimientos.ts).
 import { VIGENCIA_FIJA_MESES } from '@/domain/vencimientos'
+import type { Aeronave } from '@/features/mantenimiento'
+import type { OpcionSeleccion } from '@/shared/ui'
 import {
   CAMPOS_POR_TIPO,
   type Certificado,
@@ -57,4 +59,29 @@ export function avisoArchivosSinBorrar(resultado: ResultadoEliminacion): string 
   return resultado.archivosSinBorrar > 0
     ? 'El registro se eliminó, pero no se pudo borrar el archivo del almacenamiento (queda oculto).'
     : null
+}
+
+/**
+ * Opciones de aeronave (chequeo de vuelo) o equipo (curso de tierra) con la flota activa:
+ * cada matrícula (con su modelo) y cada modelo, como el datalist cw_ac del prototipo. El valor
+ * guardado que no está en la flota activa (escrito a mano antes de la Fase 3.2 o de una
+ * aeronave ya inactiva) se conserva como opción para no perderlo al editar.
+ */
+export function opcionesDeFlota(
+  aeronaves: readonly Pick<Aeronave, 'matricula' | 'modelo' | 'activa'>[],
+  valorGuardado: string,
+): OpcionSeleccion[] {
+  const opciones: OpcionSeleccion[] = [{ valor: '', etiqueta: '(Seleccione)' }]
+  const agregar = (valor: string, etiqueta: string) => {
+    if (!opciones.some((o) => o.valor === valor)) opciones.push({ valor, etiqueta })
+  }
+  const activas = aeronaves.filter((a) => a.activa)
+  for (const a of activas)
+    agregar(a.matricula, a.modelo ? `${a.matricula} · ${a.modelo}` : a.matricula)
+  const modelos = activas.map((a) => a.modelo?.trim() ?? '').filter((m) => m !== '')
+  for (const modelo of [...new Set(modelos)].sort((x, y) => x.localeCompare(y, 'es'))) {
+    agregar(modelo, `Modelo ${modelo}`)
+  }
+  if (valorGuardado !== '') agregar(valorGuardado, `${valorGuardado} (fuera de la flota activa)`)
+  return opciones
 }
