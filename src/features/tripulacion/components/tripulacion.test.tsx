@@ -5,8 +5,9 @@ import { fechaEnBogota } from '@/domain/tiempos'
 import { sumarMeses } from '@/domain/vencimientos'
 import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
+import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
-import { BUCKET_CERTIFICADOS } from '../types'
+import { BUCKET_CERTIFICADOS, TAMANO_MAXIMO_ADJUNTO_BYTES } from '../types'
 import { FichaTripulantePage } from './FichaTripulantePage'
 import { MiFichaPage } from './MiFichaPage'
 import { NuevoTripulantePage } from './NuevoTripulantePage'
@@ -139,7 +140,8 @@ describe('Tablero de operaciones', () => {
     const alertas = await screen.findByRole('region', { name: 'Alertas de vencimiento (2)' })
     const filas = within(alertas).getAllByRole('row').slice(1)
     expect(filas[0]).toHaveTextContent('Beto Díaz')
-    expect(filas[0]).toHaveTextContent(`Venc. ${sumarMeses(hoy, -1)} · vencido`)
+    expect(filas[0]).toHaveTextContent(`Venc. ${fechaParaMostrar(sumarMeses(hoy, -1))} · vencido`)
+    expect(filas[0]).toHaveTextContent(/Venc\. \d{2}\/\d{2}\/\d{4} · vencido/)
     expect(filas[1]).toHaveTextContent('Ana Rojas')
     expect(filas[1]).toHaveTextContent('Certificado médico')
     expect(filas[1]).toHaveTextContent('vence en 2 meses o menos')
@@ -187,6 +189,7 @@ describe('Tablero de operaciones', () => {
     await screen.findByRole('table', { name: 'Tripulantes' })
     const [ana, beto, carla] = filasDeTabla('Tripulantes')
     expect(ana).toHaveTextContent('1 en ámbar')
+    expect(ana).toHaveTextContent('15/01/2020') // fecha de vinculación en DD/MM/AAAA
     expect(beto).toHaveTextContent('1 en rojo')
     expect(carla).toHaveTextContent('Inactivo')
     expect(within(ana).getByRole('link', { name: 'Ana Rojas' })).toHaveAttribute(
@@ -304,7 +307,12 @@ describe('Crear y editar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const chequeos = screen.getByRole('region', { name: 'Chequeos de vuelo' })
     expect(await within(chequeos).findByText('B200 · Copiloto')).toBeInTheDocument()
-    expect(within(chequeos).getByText(`Venc. ${sumarMeses(fecha, 6)}`)).toBeInTheDocument()
+    expect(
+      within(chequeos).getByText(`Venc. ${fechaParaMostrar(sumarMeses(fecha, 6))}`),
+    ).toBeInTheDocument()
+    expect(
+      within(chequeos).getByText(`Fecha: ${fechaParaMostrar(fecha)} · Vigencia: 6 meses`),
+    ).toBeInTheDocument()
     expect(
       controlSimulado.filas('tripulante_certificados').find((c) => c.tipo === 'chequeo_vuelo'),
     ).toMatchObject({
@@ -369,6 +377,22 @@ describe('Adjuntos en la ficha', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '«notas.txt»: Solo se aceptan archivos PDF o imágenes.',
     )
+  })
+
+  it('rechaza un archivo de más de 10 MB sin subirlo; el límite se ve junto al selector', async () => {
+    sembrarTripulacion()
+    renderizar('/direccion/tripulantes/t-beto')
+    const crm = await screen.findByRole('region', { name: 'Curso CRM' })
+    const entrada = within(crm).getByLabelText(/Adjuntar soporte/)
+    expect(entrada).toHaveAccessibleDescription('Máximo 10 MB por archivo.')
+
+    const grande = new File(['%PDF-1.4'], 'grande.pdf', { type: 'application/pdf' })
+    Object.defineProperty(grande, 'size', { value: TAMANO_MAXIMO_ADJUNTO_BYTES + 1 })
+    fireEvent.change(entrada, { target: { files: [grande] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '«grande.pdf»: El archivo supera el límite de 10 MB.',
+    )
+    expect(controlSimulado.archivos(BUCKET_CERTIFICADOS)).toEqual(['c-ana-med/uuid-medico.pdf'])
   })
 })
 

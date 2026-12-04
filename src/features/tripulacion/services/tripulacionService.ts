@@ -11,6 +11,8 @@ import { nombreDeArchivoSeguro } from '@/lib/archivos'
 import {
   BUCKET_CERTIFICADOS,
   CAMPOS_POR_TIPO,
+  MENSAJE_ARCHIVO_GRANDE,
+  TAMANO_MAXIMO_ADJUNTO_BYTES,
   TIPOS_CERTIFICADO,
   type Adjunto,
   type CargoTripulante,
@@ -379,17 +381,24 @@ export function esArchivoAceptado(archivo: Pick<File, 'type'>): boolean {
 /**
  * Sube el soporte de un certificado: primero el archivo a Storage
  * (<certificado_id>/<uuid>-<nombre seguro>) y luego su fila en adjuntos. Si la fila
- * falla, se intenta borrar el archivo para no dejarlo huérfano.
+ * falla, se intenta borrar el archivo para no dejarlo huérfano. Rechaza antes de subir lo
+ * que no sea PDF o imagen y lo que pase de 10 MB (el bucket tiene el mismo límite).
  */
 export async function subirAdjunto(certificadoId: string, archivo: File): Promise<void> {
   if (!esArchivoAceptado(archivo)) {
     throw new ErrorDeDatos('datos_invalidos', 'Solo se aceptan archivos PDF o imágenes.')
   }
+  if (archivo.size > TAMANO_MAXIMO_ADJUNTO_BYTES) {
+    throw new ErrorDeDatos('archivo_grande', MENSAJE_ARCHIVO_GRANDE)
+  }
   const ruta = `${certificadoId}/${crypto.randomUUID()}-${nombreDeArchivoSeguro(archivo.name)}`
   const almacen = supabase.storage.from(BUCKET_CERTIFICADOS)
   const { error: errorSubida } = await almacen.upload(ruta, archivo, { upsert: false })
   if (errorSubida) {
-    throw aErrorDeDatos(errorSubida, { sin_permiso: 'No tienes permiso para adjuntar archivos.' })
+    throw aErrorDeDatos(errorSubida, {
+      sin_permiso: 'No tienes permiso para adjuntar archivos.',
+      archivo_grande: MENSAJE_ARCHIVO_GRANDE,
+    })
   }
   const { error } = await supabase.from('adjuntos').insert({
     bucket: BUCKET_CERTIFICADOS,

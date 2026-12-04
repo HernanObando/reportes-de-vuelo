@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ORDEN_CARGOS, type AlertaVencimiento } from '@/domain/vencimientos'
 import { useHoy } from '@/shared/hooks/useHoy'
+import { fechaParaMostrar } from '@/shared/utils/fechas'
 import {
   Boton,
   Cargando,
@@ -158,7 +159,13 @@ export function TableroOperacionesPage() {
                       </td>
                       <td>{ETIQUETA_CARGO[t.cargo]}</td>
                       <td>{t.documentoIdentidad ?? <span className={estilos.sinDato}>—</span>}</td>
-                      <td>{t.fechaVinculacion ?? <span className={estilos.sinDato}>—</span>}</td>
+                      <td>
+                        {t.fechaVinculacion ? (
+                          fechaParaMostrar(t.fechaVinculacion)
+                        ) : (
+                          <span className={estilos.sinDato}>—</span>
+                        )}
+                      </td>
                       <td>
                         {t.activo ? (
                           'Activo'

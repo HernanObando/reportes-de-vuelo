@@ -1,5 +1,6 @@
 import { estadoDeVencimiento, type TipoCertificado } from '@/domain/vencimientos'
 import { InsigniaAlerta } from '@/shared/ui'
+import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { TEXTO_MOTIVO_VENCIMIENTO } from '../types'
 
 interface InsigniaVencimientoProps {
@@ -10,14 +11,14 @@ interface InsigniaVencimientoProps {
 }
 
 /**
- * Vencimiento con su color y texto, como `cwBadge` del prototipo: "Venc. 2027-03-01" en
- * verde, o "Venc. 2027-03-01 · vence en 1 mes o menos" / "· vencido" en ámbar o rojo.
+ * Vencimiento con su color y texto, como `cwBadge` del prototipo: "Venc. 01/03/2027" en
+ * verde, o "Venc. 01/03/2027 · vence en 1 mes o menos" / "· vencido" en ámbar o rojo.
  */
 export function InsigniaVencimiento({ vence, hoy, tipo }: InsigniaVencimientoProps) {
   const { estado, motivo } = estadoDeVencimiento(vence, hoy, tipo)
   return (
     <InsigniaAlerta nivel={estado}>
-      {`Venc. ${vence}${motivo ? ` · ${TEXTO_MOTIVO_VENCIMIENTO[motivo]}` : ''}`}
+      {`Venc. ${fechaParaMostrar(vence)}${motivo ? ` · ${TEXTO_MOTIVO_VENCIMIENTO[motivo]}` : ''}`}
     </InsigniaAlerta>
   )
 }

@@ -134,7 +134,7 @@ export function ListaAdjuntos({ certificado, nombreItem, editable }: ListaAdjunt
           accept={ACEPTA}
           multiple
           disabled={subir.isPending}
-          ayuda={subir.isPending ? 'Subiendo archivo…' : undefined}
+          ayuda={subir.isPending ? 'Subiendo archivo…' : 'Máximo 10 MB por archivo.'}
           onChange={(evento) => void adjuntar(evento)}
         />
       )}

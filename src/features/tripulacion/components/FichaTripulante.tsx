@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { ETIQUETA_ROL } from '@/features/sesion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { useHoy } from '@/shared/hooks/useHoy'
+import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { Boton, DialogoConfirmacion, InsigniaAlerta, Tarjeta } from '@/shared/ui'
 import { useActualizarTripulante, useEliminarTripulante } from '../hooks/useMutacionesTripulacion'
@@ -76,7 +77,10 @@ function DatosGenerales({
           <Dato etiqueta="Nombre completo" valor={t.nombre} />
           <Dato etiqueta="Cargo" valor={ETIQUETA_CARGO[t.cargo]} />
           <Dato etiqueta="Documento de identidad" valor={t.documentoIdentidad} />
-          <Dato etiqueta="Fecha de vinculación" valor={t.fechaVinculacion} />
+          <Dato
+            etiqueta="Fecha de vinculación"
+            valor={t.fechaVinculacion && fechaParaMostrar(t.fechaVinculacion)}
+          />
           <Dato etiqueta="Estado" valor={t.activo ? 'Activo' : 'Inactivo'} />
         </dl>
       )}

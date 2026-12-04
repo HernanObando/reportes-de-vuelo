@@ -7,7 +7,12 @@ import {
   errorStorage,
   supabaseSimulado,
 } from '@/test/supabaseSimulado'
-import { BUCKET_CERTIFICADOS, type DatosCertificado, type Tripulante } from '../types'
+import {
+  BUCKET_CERTIFICADOS,
+  TAMANO_MAXIMO_ADJUNTO_BYTES,
+  type DatosCertificado,
+  type Tripulante,
+} from '../types'
 import {
   useActualizarTripulante,
   useCrearTripulante,
@@ -416,6 +421,46 @@ describe('Adjuntos', () => {
       ).rejects.toThrow('Solo se aceptan archivos PDF o imágenes.')
     })
     expect(supabaseSimulado.storage.from).not.toHaveBeenCalled()
+  })
+
+  it('subir: rechaza más de 10 MB sin tocar Storage; 10 MB exactos se aceptan', async () => {
+    sembrarDatos()
+    const conTamano = (bytes: number) => {
+      const archivo = pdf()
+      Object.defineProperty(archivo, 'size', { value: bytes })
+      return archivo
+    }
+    const { result } = renderizar(() => useSubirAdjunto())
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          certificadoId: 'c-viejo',
+          archivo: conTamano(TAMANO_MAXIMO_ADJUNTO_BYTES + 1),
+        }),
+      ).rejects.toThrow('El archivo supera el límite de 10 MB.')
+    })
+    expect(supabaseSimulado.storage.from).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        certificadoId: 'c-viejo',
+        archivo: conTamano(TAMANO_MAXIMO_ADJUNTO_BYTES),
+      })
+    })
+    expect(
+      controlSimulado.filas('adjuntos').find((a) => a.certificado_id === 'c-viejo'),
+    ).toMatchObject({ tamano_bytes: 10 * 1024 * 1024 })
+  })
+
+  it('subir: si el bucket rechaza el tamaño (413), muestra el límite', async () => {
+    sembrarDatos()
+    controlSimulado.fallarStorage(BUCKET_CERTIFICADOS, 'upload', errorStorage(413))
+    const { result } = renderizar(() => useSubirAdjunto())
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ certificadoId: 'c-viejo', archivo: pdf() }),
+      ).rejects.toThrow('El archivo supera el límite de 10 MB.')
+    })
   })
 
   it('subir: si la fila falla, borra el archivo recién subido', async () => {

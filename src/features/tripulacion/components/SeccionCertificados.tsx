@@ -6,6 +6,7 @@ import {
   type CertificadoTripulante,
 } from '@/domain/vencimientos'
 import { useAvisos } from '@/shared/hooks/useAvisos'
+import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { Boton, DialogoConfirmacion, InsigniaAlerta, Tarjeta } from '@/shared/ui'
 import { useEliminarCertificado } from '../hooks/useMutacionesTripulacion'
@@ -26,7 +27,7 @@ import estilos from './tripulacion.module.css'
 type Edicion = { tipo: TipoCertificado; certificado?: Certificado } | null
 
 function nombreCompleto(c: Certificado): string {
-  return `${etiquetaDeCertificado(c).trim()}${c.fecha ? ` del ${c.fecha}` : ''}`
+  return `${etiquetaDeCertificado(c).trim()}${c.fecha ? ` del ${fechaParaMostrar(c.fecha)}` : ''}`
 }
 
 interface ItemCertificadoProps {
@@ -53,7 +54,7 @@ function ItemCertificado({
       <div className={estilos.itemDatos}>
         {detalle && <p className={estilos.itemTitulo}>{detalle}</p>}
         <p className={estilos.itemDetalle}>
-          {`Fecha: ${c.fecha ?? 'sin fecha'} · Vigencia: ${textoVigencia(c)}`}
+          {`Fecha: ${c.fecha ? fechaParaMostrar(c.fecha) : 'sin fecha'} · Vigencia: ${textoVigencia(c)}`}
         </p>
         {!vigente ? (
           <InsigniaAlerta nivel="neutro">Histórico: hay uno más reciente</InsigniaAlerta>

@@ -3,10 +3,11 @@
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-03
 - **Fase:** 3.1 — Tablero de operaciones (tripulación) y base visual
-- **Código:** `src/index.css`, `src/shared/ui/`, `src/lib/errores.ts`, `src/lib/archivos.ts`,
-  `src/features/tripulacion/`
-- **Pruebas:** `src/shared/ui/ui.test.tsx`, `src/shared/ui/contraste.test.ts`, `src/lib/*.test.ts`,
-  `src/features/tripulacion/hooks/tripulacion.test.tsx`, `src/features/tripulacion/components/tripulacion.test.tsx`
+- **Código:** `src/index.css`, `src/shared/ui/`, `src/shared/utils/fechas.ts`, `src/lib/errores.ts`,
+  `src/lib/archivos.ts`, `src/features/tripulacion/`
+- **Pruebas:** `src/shared/ui/ui.test.tsx`, `src/shared/ui/contraste.test.ts`, `src/shared/utils/fechas.test.ts`,
+  `src/lib/*.test.ts`, `src/features/tripulacion/hooks/tripulacion.test.tsx`,
+  `src/features/tripulacion/components/tripulacion.test.tsx`
 
 ## Contexto
 
@@ -20,10 +21,29 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
    (ADR-0002, P9).
 2. **Edición por ítem.** Los datos generales tienen su propio botón Guardar. Cada licencia, certificado o
    curso se crea y se edita en su propio diálogo. El prototipo editaba toda la ficha en una sola ventana.
-3. **Inter desde Google Fonts** con `<link>` en `index.html`, como el prototipo. Si no carga (sin conexión),
-   se usa la fuente del sistema.
+3. **Tipografía Inter.** Al principio se cargaba desde Google Fonts, como el prototipo. Tras la prueba
+   manual se sirve desde el propio sitio (decisión 9).
 4. **Activo/Inactivo.** Los inactivos aparecen con la insignia "Inactivo" y no generan alertas. Si el borrado
    falla porque el tripulante tiene vuelos o un usuario vinculado, el mensaje sugiere desactivarlo.
+
+### Después de la prueba manual (Darío, 2026-12-04)
+
+5. **Validaciones de los diálogos:** aprobadas como están (sección 3).
+6. **Alertas:** sin los inactivos y según el filtro de cargo. Aprobado.
+7. **Lista resumida del tablero:** aprobada. La aeronave del chequeo pasará a elegirse de la flota en la
+   Fase 3.2.
+8. **Adjuntos de máximo 10 MB** (10 × 1024 × 1024 bytes):
+   - en la app: `TAMANO_MAXIMO_ADJUNTO_BYTES` (`types.ts`); el service lo valida antes de subir y el selector
+     muestra "Máximo 10 MB por archivo.";
+   - en el bucket `tripulacion-certificados`: `file_size_limit = 10485760` (migración `20261204153107`).
+9. **Inter servida desde el propio sitio**, sin Google Fonts: paquete `@fontsource-variable/inter` (5.3.0,
+   licencia OFL-1.1), importado en `src/main.tsx`. Es una fuente variable: un archivo por alfabeto cubre los
+   pesos 100 a 900 y el navegador descarga solo el alfabeto que usa la página. En CSS se llama
+   `'Inter Variable'` (`--fuente`). Si no carga, se usa la fuente del sistema.
+10. **Sin modo oscuro** por ahora.
+11. **Fechas en pantalla como DD/MM/AAAA** con `fechaParaMostrar` (`src/shared/utils/fechas.ts`). En la base
+    siguen como `date` y en `src/domain` como "AAAA-MM-DD". Los campos de fecha (`<input type="date">`)
+    muestran el formato que use el navegador.
 
 ## 1. Base visual
 
@@ -111,6 +131,8 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
   - "Ver" abre la ventana antes de pedir la URL, para que el navegador no la bloquee, y le quita `opener`.
   - "Descargar" usa la opción `download` de Storage.
 - **Tipos aceptados:** PDF o imagen. Se validan en el service, y el selector tiene `accept`.
+- **Tamaño máximo:** 10 MB por archivo (decisión 8). El service lo valida antes de subir; el bucket tiene el
+  mismo límite como segunda barrera. Si Storage responde 413, se muestra el mismo mensaje.
 
 ### hooks/ (TanStack Query; nunca `src/lib`)
 
@@ -139,6 +161,8 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
   del ítem. Toda acción destructiva pide confirmación con `DialogoConfirmacion`.
 - **Textos de presentación** (vigencia "1 año", tamaño "1,4 MB"): en un `.ts` del módulo (`formato.ts`), no en
   `src/domain`.
+- **Fechas:** toda fecha que se muestra pasa por `fechaParaMostrar` (DD/MM/AAAA, decisión 11). Los componentes
+  no pueden importar `src/lib` (regla de capas), por eso está en `src/shared/utils`.
 
 ### Pruebas (nunca contra la base real)
 
@@ -176,8 +200,8 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
     - los anteriores se marcan "Histórico: hay uno más reciente" (ADR-0004, decisión 2);
   - adjuntos por ítem;
   - "Eliminar tripulante".
-- **Vencimientos:** solo con `src/domain/vencimientos.ts`. Se muestran como "Venc. AAAA-MM-DD" o
-  "Venc. AAAA-MM-DD · vence en 1 mes o menos / vence en 2 meses o menos / vencido", como `cwBadge` y `cwSt`.
+- **Vencimientos:** solo con `src/domain/vencimientos.ts`. Se muestran como "Venc. DD/MM/AAAA" o
+  "Venc. DD/MM/AAAA · vence en 1 mes o menos / vence en 2 meses o menos / vencido", como `cwBadge` y `cwSt`.
 - **Validaciones de los diálogos:**
   - Licencia: tipo o número (CHECK de la tabla).
   - Certificado o curso:
@@ -197,14 +221,16 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
 3. **Historial de certificados:** se guardan todos, solo el más reciente alerta y el resto se marca como
    histórico (ADR-0004).
 4. **Aeronave y posición del chequeo:** texto libre. Posición sugiere "Piloto" y "Copiloto", como el
-   prototipo. El prototipo también sugería las matrículas y los modelos de la flota. Eso queda para cuando
-   exista la pantalla de aeronaves, para no leer otro módulo en esta fase.
-5. **Fechas en formato ISO (AAAA-MM-DD)**, igual que el prototipo.
+   prototipo. El prototipo también sugería las matrículas y los modelos de la flota. En la Fase 3.2 la
+   aeronave se elegirá de la flota (decisión 7).
+5. **Fechas en pantalla como DD/MM/AAAA.** El prototipo las mostraba en ISO (AAAA-MM-DD) (decisión 11).
 
 ## Pendientes y preguntas abiertas
 
-- **Límite de tamaño de los adjuntos:** el bucket no tiene límite propio (ADR-0002). Si Storage rechaza un
-  archivo (413), se muestra "El archivo es demasiado grande."
-- **Modo oscuro:** no se implementó.
-- **Google Fonts:** el navegador pide la fuente a Google en cada visita. Si se prefiere no depender de
-  Google, se puede servir Inter desde el propio sitio.
+- **Respuesta real de Storage a un archivo de más de 10 MB:** no se probó contra el servidor, porque la app
+  lo rechaza antes de subirlo. La traducción de 413 está probada con el simulador. Si el servidor respondiera
+  con otro estado, se vería un mensaje genérico.
+- **Los demás buckets** (`vuelos-adjuntos`, `mantenimiento-adjuntos`, `reportes`, `respaldos`) siguen sin
+  límite de tamaño. Se ajustan en las fases de sus módulos.
+- **Tipos de archivo en el bucket:** `tripulacion-certificados` no restringe tipos (`allowed_mime_types`); la
+  app sí (PDF o imagen).

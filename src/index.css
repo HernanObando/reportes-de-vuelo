@@ -50,7 +50,8 @@
   --color-neutro-borde: #c3ccd9;
 
   /* Forma y espacio */
-  --fuente: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* 'Inter Variable' es el nombre que declara @fontsource-variable/inter (importado en main.tsx). */
+  --fuente: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radio: 8px;
   --radio-grande: 12px;
   --alto-control: 44px;
