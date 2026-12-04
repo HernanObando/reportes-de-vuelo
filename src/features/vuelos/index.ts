@@ -4,3 +4,7 @@ export { HistorialPage } from './components/HistorialPage'
 export { MisVuelosPage } from './components/MisVuelosPage'
 export { DetalleVueloPage } from './components/DetalleVueloPage'
 export { EditarVueloPage } from './components/EditarVueloPage'
+// Otros módulos la usan: el panel de horas (lista de pilotos) y su caché de consultas.
+export { useDirectorioTripulacion } from './hooks/useDirectorioTripulacion'
+export { CLAVE_VUELOS } from './hooks/claves'
+export type { CargoTripulacion, TripulanteDelDirectorio } from './types'

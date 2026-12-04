@@ -39,7 +39,12 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - editar y eliminar vuelos (director y admin) con los mismos avisos del registro;
   - nota ámbar informativa desde el 50 % de un límite, dentro del formulario.
 
-Horas todavía muestra "En construcción".
+- Panel de horas y control de horas (Fase 5.1, [ADR-0007](docs/decisiones/ADR-0007-panel-y-control-de-horas.md)):
+  - Horas: el piloto ve las suyas; el director y el admin eligen un piloto o copiloto; día, quincena, mes,
+    trimestre y año con barra, límite y estado en texto, nivel de fatiga, historial del año, días sobre 9 h y
+    tiempo por aeronave;
+  - Control de horas en Dirección: todos los pilotos y copilotos, ordenable, con ámbar y rojo resaltados; cada
+    nombre abre su panel.
 
 ## Stack
 
@@ -143,7 +148,8 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     vencimientos;
   - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual; también
     aeronaves, datos de la compañía y aeropuertos (Fase 3.2);
-  - [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md): registro de vuelo (Fase 4.1).
+  - [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md): registro de vuelo (Fase 4.1) e historial (4.2);
+  - [ADR-0007](docs/decisiones/ADR-0007-panel-y-control-de-horas.md): panel y control de horas (Fase 5.1).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

@@ -49,13 +49,13 @@ export function diasDelMes(anioMes: string): number {
   return new Date(Date.UTC(anio, mes, 0)).getUTCDate()
 }
 
-interface PartesFecha {
+export interface PartesFecha {
   anio: number
   mes: number
   dia: number
 }
 
-function partesDeFecha(fecha: string): PartesFecha {
+export function partesDeFecha(fecha: string): PartesFecha {
   const p = PATRON_FECHA.exec(fecha)
   if (!p) throw new RangeError(`Fecha inválida: "${fecha}" (se espera "YYYY-MM-DD").`)
   const anio = Number(p[1])
@@ -156,4 +156,14 @@ export function semanasDelMes(minutosDelMes: readonly number[]): [number, number
     sumar(minutosDelMes, 14, 21),
     sumar(minutosDelMes, 21, n),
   ]
+}
+
+/** ¿Es una fecha real "AAAA-MM-DD"? (para validar la fecha de referencia que escribe el usuario). */
+export function esFechaValida(fecha: string): boolean {
+  try {
+    partesDeFecha(fecha)
+    return true
+  } catch {
+    return false
+  }
 }

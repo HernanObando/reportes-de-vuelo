@@ -36,6 +36,7 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/direccion': 'Dirección',
   '/direccion/tripulantes/nuevo': 'Dirección',
   '/direccion/aeropuertos': 'Dirección',
+  '/direccion/horas': 'Dirección',
   '/configuracion': 'Configuración',
 }
 
@@ -96,6 +97,7 @@ describe('Rutas por rol', () => {
     ['piloto', '/direccion', false],
     ['piloto', '/direccion/tripulantes/nuevo', false],
     ['piloto', '/direccion/aeropuertos', false],
+    ['piloto', '/direccion/horas', false],
     ['piloto', '/configuracion', false],
     ['director', '/vuelo', true],
     ['director', '/horas', true],
@@ -105,6 +107,7 @@ describe('Rutas por rol', () => {
     ['director', '/mis-vuelos/abc', false],
     ['director', '/direccion', true],
     ['director', '/direccion/aeropuertos', true],
+    ['director', '/direccion/horas', true],
     ['director', '/configuracion', false],
     ['director', '/mi-ficha', false],
     ['admin', '/vuelo', true],
@@ -113,6 +116,7 @@ describe('Rutas por rol', () => {
     ['admin', '/mantenimiento', true],
     ['admin', '/direccion', true],
     ['admin', '/direccion/aeropuertos', true],
+    ['admin', '/direccion/horas', true],
     ['admin', '/configuracion', true],
     ['admin', '/mi-ficha', false],
   ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {

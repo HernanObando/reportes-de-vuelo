@@ -1,6 +1,7 @@
 import {
   acumularHoras,
   diasDelMes,
+  esFechaValida,
   minutosPorDia,
   quincenasDelMes,
   registrosDeHoras,
@@ -188,5 +189,14 @@ describe('minutosPorDia, quincenas y semanas', () => {
     dias[21] = 10
     dias[30] = 5
     expect(semanasDelMes(dias)).toEqual([60, 30, 15, 15])
+  })
+})
+
+describe('esFechaValida', () => {
+  it('acepta fechas reales y rechaza las demás', () => {
+    expect(esFechaValida('2028-02-29')).toBe(true)
+    expect(esFechaValida('2026-02-29')).toBe(false)
+    expect(esFechaValida('2026-5-1')).toBe(false)
+    expect(esFechaValida('')).toBe(false)
   })
 })

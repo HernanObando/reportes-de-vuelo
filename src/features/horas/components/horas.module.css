@@ -1,0 +1,126 @@
+/* Estilos del módulo horas: panel de horas y control de horas (Fase 5.1). */
+
+.controles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: end;
+  gap: var(--espacio-3) var(--espacio-4);
+}
+
+.nota {
+  margin: var(--espacio-3) 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.nivel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+  margin: 0 0 var(--espacio-4);
+}
+
+.metros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.metroAmbar {
+  border-color: var(--color-ambar-borde);
+  background: var(--color-ambar-fondo);
+}
+
+.metroRojo {
+  border-color: var(--color-rojo-borde);
+  background: var(--color-rojo-fondo);
+}
+
+.metroCabeza {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-1) var(--espacio-3);
+}
+
+.periodo {
+  font-weight: 600;
+  color: var(--color-marino);
+}
+
+.cifras {
+  font-variant-numeric: tabular-nums;
+}
+
+.pequeno {
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+}
+
+.celdaBarra {
+  min-width: 140px;
+}
+
+.filaAmbar td {
+  background: var(--color-ambar-fondo);
+}
+
+.filaRoja td {
+  background: var(--color-rojo-fondo);
+}
+
+.celdaAmbar {
+  color: var(--color-ambar-texto);
+  font-weight: 600;
+}
+
+.celdaRoja {
+  color: var(--color-rojo-texto);
+  font-weight: 700;
+}
+
+.numero {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ordenar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.ordenar:hover {
+  color: var(--color-marino);
+}
+
+.dias {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-5);
+}
+
+.total td {
+  border-top: 2px solid var(--color-borde-fuerte);
+  font-weight: 700;
+}

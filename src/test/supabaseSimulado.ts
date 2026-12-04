@@ -5,7 +5,7 @@
 //   }))
 //
 // Tablas en memoria con las consultas que usa la app: select (columnas), insert, update,
-// delete, eq, in, order, limit, single y maybeSingle, y rpc (funciones de la base). No aplica RLS ni CHECK: la seguridad se
+// delete, eq, in, gte, lte, order, limit, range, single y maybeSingle, y rpc (funciones de la base). No aplica RLS ni CHECK: la seguridad se
 // prueba contra la base real con el método de la Fase 1.2. Los errores se inyectan con
 // controlSimulado.fallar(...). Storage guarda las rutas de los archivos subidos.
 import { vi } from 'vitest'
@@ -140,6 +140,7 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   private readonly orden: { columna: string; ascendente: boolean }[] = []
   private modo: 'lista' | 'single' | 'maybeSingle' = 'lista'
   private maximo: number | null = null
+  private rango: [number, number] | null = null
   private readonly tabla: string
 
   constructor(tabla: string) {
@@ -187,6 +188,11 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   }
   limit(cantidad: number) {
     this.maximo = cantidad
+    return this
+  }
+  /** Filas desde..hasta, ambas incluidas (como `.range()` de postgrest-js). */
+  range(desde: number, hasta: number) {
+    this.rango = [desde, hasta]
     return this
   }
   single() {
@@ -247,6 +253,7 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
         return (x < y ? -1 : x > y ? 1 : 0) * (ascendente ? 1 : -1)
       })
     }
+    if (this.rango !== null) resultado = resultado.slice(this.rango[0], this.rango[1] + 1)
     if (this.maximo !== null) resultado = resultado.slice(0, this.maximo)
     if (this.operacion !== 'select' && !this.devolverFilas) return { data: null, error: null }
     const datos = resultado.map((f) => this.proyectar(f))

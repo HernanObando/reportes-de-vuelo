@@ -2,36 +2,44 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { EncabezadoPagina } from '@/shared/ui'
 import estilos from './direccion.module.css'
 
+const RUTA_TABLERO = '/direccion'
+const RUTA_HORAS = '/direccion/horas'
 const RUTA_AEROPUERTOS = '/direccion/aeropuertos'
+
+const SECCIONES = [
+  { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones' },
+  { ruta: RUTA_HORAS, etiqueta: 'Control de horas' },
+  { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos' },
+] as const
 
 /**
  * Dirección (director y admin). Contenedor de sus secciones: tablero de operaciones de la
- * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes) y aeropuertos (Fase 3.2).
+ * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes), aeropuertos (Fase 3.2)
+ * y control de horas (Fase 5.1, pantalla del módulo horas).
  */
 export function DireccionPage() {
   const { pathname } = useLocation()
-  const enAeropuertos = pathname.startsWith(RUTA_AEROPUERTOS)
+  // El tablero es la sección por defecto: también cubre las fichas de tripulantes.
+  const actual =
+    SECCIONES.find((s) => s.ruta !== RUTA_TABLERO && pathname.startsWith(s.ruta))?.ruta ??
+    RUTA_TABLERO
   return (
     <section>
       <EncabezadoPagina
         titulo="Dirección"
-        subtitulo="Tripulantes, certificados y vencimientos; lista de aeropuertos."
+        subtitulo="Tripulantes, certificados y vencimientos; control de horas; lista de aeropuertos."
       />
       <nav aria-label="Secciones de Dirección" className={estilos.secciones}>
-        <Link
-          to="/direccion"
-          className={estilos.seccion}
-          aria-current={enAeropuertos ? undefined : 'page'}
-        >
-          Tablero de operaciones
-        </Link>
-        <Link
-          to={RUTA_AEROPUERTOS}
-          className={estilos.seccion}
-          aria-current={enAeropuertos ? 'page' : undefined}
-        >
-          Aeropuertos
-        </Link>
+        {SECCIONES.map((s) => (
+          <Link
+            key={s.ruta}
+            to={s.ruta}
+            className={estilos.seccion}
+            aria-current={actual === s.ruta ? 'page' : undefined}
+          >
+            {s.etiqueta}
+          </Link>
+        ))}
       </nav>
       <Outlet />
     </section>

@@ -1,0 +1,28 @@
+.pista {
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-neutro-borde);
+  border-radius: 999px;
+  background: var(--color-neutro-fondo);
+}
+
+.relleno {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.verde {
+  background: var(--color-verde-texto);
+}
+
+.ambar {
+  background: var(--color-ambar-texto);
+}
+
+.rojo {
+  background: var(--color-rojo-texto);
+}
+
+.neutro {
+  background: var(--color-neutro-texto);
+}

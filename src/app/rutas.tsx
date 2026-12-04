@@ -9,7 +9,7 @@ import {
   MisVuelosPage,
   VueloPage,
 } from '@/features/vuelos'
-import { HorasPage } from '@/features/horas'
+import { ControlHorasPage, HorasPage } from '@/features/horas'
 import { MantenimientoPage } from '@/features/mantenimiento'
 import { AeropuertosPage, DireccionPage } from '@/features/direccion'
 import { ConfiguracionPage } from '@/features/configuracion'
@@ -113,6 +113,7 @@ export const rutas: RouteObject[] = [
               { index: true, element: <TableroOperacionesPage /> },
               { path: 'tripulantes/nuevo', element: <NuevoTripulantePage /> },
               { path: 'tripulantes/:id', element: <FichaTripulantePage /> },
+              { path: 'horas', element: <ControlHorasPage /> },
               { path: 'aeropuertos', element: <AeropuertosPage /> },
             ],
           },

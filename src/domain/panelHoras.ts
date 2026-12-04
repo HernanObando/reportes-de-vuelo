@@ -1,0 +1,222 @@
+/**
+ * Panel de horas de un tripulante (Fase 5.1, ADR-0007): periodos con sus rangos de fechas,
+ * resumen frente a los límites, historial del año, días sobre el límite diario y tiempo por
+ * aeronave. Referencia del prototipo: `hCalc()` y `horasPanel()` de docs/legacy/reportes_vuelo.html.
+ *
+ * Todo se calcula con las mismas funciones de horas.ts y limites.ts; las horas son el tiempo
+ * total (encendido → apagado), minutos enteros. Las horas importadas de Excel siguen la regla
+ * de `fh()`: no cuentan en un mes en el que el tripulante tiene vuelos registrados.
+ */
+import {
+  acumularHoras,
+  diasDelMes,
+  minutosPorDia,
+  partesDeFecha,
+  registrosDeHoras,
+  type AcumuladosHoras,
+  type HorasImportadasDia,
+  type RegistroHoras,
+  type VueloParaHoras,
+} from './horas'
+import {
+  evaluarLimite,
+  evaluarLimites,
+  LIMITES_MIN,
+  nivelDeFatiga,
+  type EvaluacionLimite,
+  type NivelFatiga,
+  type PeriodoLimite,
+} from './limites'
+
+/** Vuelo con lo necesario para el panel: horas y aeronave. */
+export interface VueloParaPanel extends VueloParaHoras {
+  aeronaveId: string
+  tiempoVueloMin: number
+}
+
+export interface RangoFechas {
+  /** "AAAA-MM-DD", incluida. */
+  desde: string
+  /** "AAAA-MM-DD", incluida. */
+  hasta: string
+}
+
+const dos = (n: number): string => String(n).padStart(2, '0')
+const fecha = (anio: number, mes: number, dia: number): string => `${anio}-${dos(mes)}-${dos(dia)}`
+
+/**
+ * Rango de fechas de cada periodo para una fecha de referencia (mismas reglas que
+ * `acumularHoras`): día; quincena 1–15 o 16–fin de mes; mes; trimestre (el mes y los 2
+ * anteriores, cruza años); año calendario.
+ */
+export function rangosDePeriodos(referencia: string): Record<PeriodoLimite, RangoFechas> {
+  const { anio, mes, dia } = partesDeFecha(referencia)
+  const ultimo = diasDelMes(`${anio}-${dos(mes)}`)
+  const indiceInicio = anio * 12 + (mes - 1) - 2
+  const inicioTrimestre = fecha(Math.floor(indiceInicio / 12), (indiceInicio % 12) + 1, 1)
+  return {
+    dia: { desde: referencia, hasta: referencia },
+    quincena:
+      dia <= 15
+        ? { desde: fecha(anio, mes, 1), hasta: fecha(anio, mes, 15) }
+        : { desde: fecha(anio, mes, 16), hasta: fecha(anio, mes, ultimo) },
+    mes: { desde: fecha(anio, mes, 1), hasta: fecha(anio, mes, ultimo) },
+    trimestre: { desde: inicioTrimestre, hasta: fecha(anio, mes, ultimo) },
+    anio: { desde: fecha(anio, 1, 1), hasta: fecha(anio, 12, 31) },
+  }
+}
+
+/** ¿La fecha cae dentro del periodo de la fecha de referencia? */
+export function perteneceAlPeriodo(
+  fechaVuelo: string,
+  periodo: PeriodoLimite,
+  referencia: string,
+): boolean {
+  const { desde, hasta } = rangosDePeriodos(referencia)[periodo]
+  return fechaVuelo >= desde && fechaVuelo <= hasta
+}
+
+/**
+ * Fechas que hay que consultar para calcular todo a una referencia: desde el inicio del
+ * periodo más largo (año o trimestre, el que empiece antes) hasta el fin del año. Siempre
+ * son meses completos, que es lo que pide la regla de las horas importadas.
+ */
+export function ventanaDeHoras(referencia: string): RangoFechas {
+  const { anio, trimestre } = rangosDePeriodos(referencia)
+  return {
+    desde: anio.desde < trimestre.desde ? anio.desde : trimestre.desde,
+    hasta: anio.hasta,
+  }
+}
+
+export interface ResumenHoras {
+  registros: RegistroHoras[]
+  acumulados: AcumuladosHoras
+  /** Los 5 límites en el orden de PERIODOS. */
+  evaluaciones: EvaluacionLimite[]
+  /** El límite más exigido. */
+  nivel: NivelFatiga
+}
+
+/**
+ * Horas de un tripulante frente a sus 5 límites a una fecha. Es la misma cuenta que usan el
+ * panel y el control de horas de Dirección, para que sus cifras coincidan siempre.
+ */
+export function resumenDeHoras(
+  tripulanteId: string,
+  vuelos: readonly VueloParaHoras[],
+  importadas: readonly HorasImportadasDia[],
+  referencia: string,
+): ResumenHoras {
+  const registros = registrosDeHoras(tripulanteId, vuelos, importadas)
+  const acumulados = acumularHoras(registros, referencia)
+  const evaluaciones = evaluarLimites(acumulados)
+  return { registros, acumulados, evaluaciones, nivel: nivelDeFatiga(evaluaciones) }
+}
+
+export interface MesDelHistorial {
+  /** "AAAA-MM". */
+  mes: string
+  minutos: number
+  /** Frente al límite del mes (90 h). */
+  evaluacion: EvaluacionLimite
+}
+
+export interface DiaSobreLimite {
+  fecha: string
+  minutos: number
+}
+
+export interface PanelHoras extends ResumenHoras {
+  referencia: string
+  /** Los 12 meses del año de la referencia. */
+  meses: MesDelHistorial[]
+  /** Días del mes de la referencia que pasaron de 9 h (límite diario). */
+  diasSobreLimite: DiaSobreLimite[]
+}
+
+export function calcularPanelHoras(
+  tripulanteId: string,
+  vuelos: readonly VueloParaHoras[],
+  importadas: readonly HorasImportadasDia[],
+  referencia: string,
+): PanelHoras {
+  const resumen = resumenDeHoras(tripulanteId, vuelos, importadas, referencia)
+  const { anio, mes } = partesDeFecha(referencia)
+
+  const porMes = Array<number>(12).fill(0)
+  for (const r of resumen.registros) {
+    if (r.fecha.startsWith(`${anio}-`)) porMes[partesDeFecha(r.fecha).mes - 1] += r.minutos
+  }
+  const meses = porMes.map((minutos, i) => ({
+    mes: `${anio}-${dos(i + 1)}`,
+    minutos,
+    evaluacion: evaluarLimite('mes', minutos),
+  }))
+
+  const anioMes = `${anio}-${dos(mes)}`
+  const diasSobreLimite: DiaSobreLimite[] = []
+  minutosPorDia(resumen.registros, anioMes).forEach((minutos, i) => {
+    if (minutos > LIMITES_MIN.dia)
+      diasSobreLimite.push({ fecha: `${anioMes}-${dos(i + 1)}`, minutos })
+  })
+
+  return { ...resumen, referencia, meses, diasSobreLimite }
+}
+
+export interface TiempoDeAeronave {
+  /** null: horas importadas de Excel, que no traen aeronave. */
+  aeronaveId: string | null
+  totalMin: number
+  /** Tiempo de vuelo (despegue → aterrizaje); null en las horas importadas. */
+  vueloMin: number | null
+}
+
+export interface TiempoPorAeronave {
+  filas: TiempoDeAeronave[]
+  totalMin: number
+  vueloMin: number
+}
+
+/**
+ * Tiempo volado por el tripulante en cada aeronave dentro de un periodo de la referencia:
+ * tiempo total y tiempo de vuelo. Las horas importadas (con la regla de `fh()`) van en una
+ * fila aparte, sin aeronave y sin tiempo de vuelo. Orden: más tiempo total primero.
+ */
+export function tiempoPorAeronave(
+  tripulanteId: string,
+  vuelos: readonly VueloParaPanel[],
+  importadas: readonly HorasImportadasDia[],
+  periodo: PeriodoLimite,
+  referencia: string,
+): TiempoPorAeronave {
+  const porAeronave = new Map<string, { aeronaveId: string; totalMin: number; vueloMin: number }>()
+  for (const v of vuelos) {
+    if (v.pilotoId !== tripulanteId && v.copilotoId !== tripulanteId) continue
+    if (!perteneceAlPeriodo(v.fecha, periodo, referencia)) continue
+    const fila = porAeronave.get(v.aeronaveId) ?? {
+      aeronaveId: v.aeronaveId,
+      totalMin: 0,
+      vueloMin: 0,
+    }
+    fila.totalMin += v.tiempoTotalMin
+    fila.vueloMin += v.tiempoVueloMin
+    porAeronave.set(v.aeronaveId, fila)
+  }
+  const filas: TiempoDeAeronave[] = [...porAeronave.values()].sort(
+    (a, b) => b.totalMin - a.totalMin || a.aeronaveId.localeCompare(b.aeronaveId),
+  )
+
+  const minutosImportados = registrosDeHoras(tripulanteId, vuelos, importadas)
+    .filter((r) => r.origen === 'importada' && perteneceAlPeriodo(r.fecha, periodo, referencia))
+    .reduce((suma, r) => suma + r.minutos, 0)
+  if (minutosImportados > 0) {
+    filas.push({ aeronaveId: null, totalMin: minutosImportados, vueloMin: null })
+  }
+
+  return {
+    filas,
+    totalMin: filas.reduce((suma, f) => suma + f.totalMin, 0),
+    vueloMin: filas.reduce((suma, f) => suma + (f.vueloMin ?? 0), 0),
+  }
+}
