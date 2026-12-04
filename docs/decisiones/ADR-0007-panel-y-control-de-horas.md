@@ -32,9 +32,9 @@ límites de 9 / 50 / 90 / 270 / 1000 h y estado verde (< 50 %), ámbar (≥ 50 %
 
 ## Rendimiento: cómo se consultan los datos
 
-- Una sola consulta por **ventana de fechas**: desde el inicio del año (o del trimestre, si empieza antes,
-  como en enero y febrero) hasta el fin del año. Son meses completos, que es lo que pide la regla de las
-  horas importadas.
+- Una sola consulta por **ventana de fechas**: desde el 1 de noviembre del año anterior (el trimestre móvil
+  de enero lo necesita) hasta el fin del año. Son meses completos, que es lo que pide la regla de las horas
+  importadas.
 - Solo seis columnas de `vuelos` (fecha, piloto, copiloto, aeronave, tiempo total y tiempo de vuelo) y tres
   de `horas_importadas`, filtradas por rango de fechas (`vuelos` tiene el índice `vuelos_fecha_idx`;
   `horas_importadas` solo tiene el único por tripulante y fecha, pero es una tabla pequeña).
@@ -57,8 +57,11 @@ límites de 9 / 50 / 90 / 270 / 1000 h y estado verde (< 50 %), ámbar (≥ 50 %
    fatiga. El prototipo usaba ámbar desde el 80 % en el panel (ver `limites.ts`).
 3. **Porcentajes sin redondear hacia arriba:** se muestra el entero hacia abajo (80,99 % → 80 %), como en
    los avisos del registro de vuelo.
-4. **Historial del año por mes calendario.** El prototipo permitía alternar con el "trimestre móvil" por
-   mes; no se pidió y queda fuera. El trimestre de la fecha de referencia sí se muestra en el resumen.
+4. **Trimestre móvil mes a mes en el historial del año** (decisión de Darío tras la prueba manual): junto
+   a las horas de cada mes hay una columna con el trimestre que termina en ese mes (el mes y los dos
+   anteriores, también de noviembre y diciembre del año anterior), con barra y estado frente a 270 h. Como
+   el prototipo (`tris`), pero como columnas y no como alternancia. En el mes de la fecha de referencia
+   coincide con el trimestre del resumen.
 5. **Estado en texto** en cada periodo, mes y tripulante (insignia con símbolo y palabra), y barras con
    `role="progressbar"` y su lectura en texto (`BarraProgreso`, en `src/shared/ui`).
 6. **Permisos:** la seguridad real es RLS (el piloto solo lee sus vuelos y sus horas importadas). La
@@ -75,3 +78,12 @@ importadas (una de cada uno) y se hizo la misma consulta de la app (ventana del 
 | Piloto   | 3 (2 existentes + el suyo); 0 de otros pilotos | 1 (la suya); 0 ajenas   |
 | Director | 4 (todos)                                      | 2 (todas)               |
 | Admin    | 4 (todos)                                      | 2 (todas)               |
+
+## Decisiones de Darío tras la prueba manual de la Fase 5.1
+
+1. Claves foráneas de `vuelos`: pendientes de la confirmación de Duvan.
+2. **Solo pilotos y copilotos activos** en el selector y el control (confirmado).
+3. **Trimestre móvil mes a mes** en el historial del año (decisión 4 de arriba).
+4. **Porcentaje mostrado hacia abajo** (confirmado). El **estado se calcula con el valor exacto**, no con el
+   porcentaje mostrado: 5399 de 5400 min es 99,98 %, se ve "99 %" y es ámbar (no rojo); 2699 de 5400 es 49,98 %,
+   se ve "49 %" y es verde. Pruebas: `limites.test.ts` (valores límite) y `horas.test.tsx` (pantalla).

@@ -77,16 +77,13 @@ export function perteneceAlPeriodo(
 }
 
 /**
- * Fechas que hay que consultar para calcular todo a una referencia: desde el inicio del
- * periodo más largo (año o trimestre, el que empiece antes) hasta el fin del año. Siempre
- * son meses completos, que es lo que pide la regla de las horas importadas.
+ * Fechas que hay que consultar para calcular todo a una referencia: desde el 1 de noviembre
+ * del año anterior (el trimestre móvil de enero necesita noviembre y diciembre) hasta el fin
+ * del año. Siempre son meses completos, que es lo que pide la regla de las horas importadas.
  */
 export function ventanaDeHoras(referencia: string): RangoFechas {
-  const { anio, trimestre } = rangosDePeriodos(referencia)
-  return {
-    desde: anio.desde < trimestre.desde ? anio.desde : trimestre.desde,
-    hasta: anio.hasta,
-  }
+  const { anio } = partesDeFecha(referencia)
+  return { desde: fecha(anio - 1, 11, 1), hasta: fecha(anio, 12, 31) }
 }
 
 export interface ResumenHoras {
@@ -120,6 +117,10 @@ export interface MesDelHistorial {
   minutos: number
   /** Frente al límite del mes (90 h). */
   evaluacion: EvaluacionLimite
+  /** Trimestre móvil: este mes y los dos anteriores (puede incluir meses del año anterior). */
+  trimestreMin: number
+  /** Frente al límite del trimestre (270 h). */
+  evaluacionTrimestre: EvaluacionLimite
 }
 
 export interface DiaSobreLimite {
@@ -144,15 +145,24 @@ export function calcularPanelHoras(
   const resumen = resumenDeHoras(tripulanteId, vuelos, importadas, referencia)
   const { anio, mes } = partesDeFecha(referencia)
 
-  const porMes = Array<number>(12).fill(0)
+  // Índice 0 = noviembre del año anterior, 2 = enero, 13 = diciembre (para el trimestre móvil).
+  const porMes = Array<number>(14).fill(0)
   for (const r of resumen.registros) {
-    if (r.fecha.startsWith(`${anio}-`)) porMes[partesDeFecha(r.fecha).mes - 1] += r.minutos
+    const f = partesDeFecha(r.fecha)
+    const i = (f.anio - anio) * 12 + f.mes + 1
+    if (i >= 0 && i < 14) porMes[i] += r.minutos
   }
-  const meses = porMes.map((minutos, i) => ({
-    mes: `${anio}-${dos(i + 1)}`,
-    minutos,
-    evaluacion: evaluarLimite('mes', minutos),
-  }))
+  const meses = Array.from({ length: 12 }, (_, m): MesDelHistorial => {
+    const minutos = porMes[m + 2]
+    const trimestreMin = porMes[m] + porMes[m + 1] + minutos
+    return {
+      mes: `${anio}-${dos(m + 1)}`,
+      minutos,
+      evaluacion: evaluarLimite('mes', minutos),
+      trimestreMin,
+      evaluacionTrimestre: evaluarLimite('trimestre', trimestreMin),
+    }
+  })
 
   const anioMes = `${anio}-${dos(mes)}`
   const diasSobreLimite: DiaSobreLimite[] = []

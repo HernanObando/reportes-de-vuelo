@@ -99,10 +99,10 @@ describe('perteneceAlPeriodo y ventanaDeHoras', () => {
     }
   })
 
-  it('la ventana empieza en el trimestre si cruza el año y en enero si no', () => {
-    expect(ventanaDeHoras('2026-02-10')).toEqual({ desde: '2025-12-01', hasta: '2026-12-31' })
-    expect(ventanaDeHoras('2026-05-10')).toEqual({ desde: '2026-01-01', hasta: '2026-12-31' })
-    expect(ventanaDeHoras('2026-03-10').desde).toBe('2026-01-01')
+  it('la ventana va del 1 de noviembre del año anterior al fin del año', () => {
+    expect(ventanaDeHoras('2026-02-10')).toEqual({ desde: '2025-11-01', hasta: '2026-12-31' })
+    expect(ventanaDeHoras('2026-05-10')).toEqual({ desde: '2025-11-01', hasta: '2026-12-31' })
+    expect(ventanaDeHoras('2027-12-31').desde).toBe('2026-11-01')
   })
 })
 
@@ -205,5 +205,29 @@ describe('tiempoPorAeronave', () => {
       totalMin: 0,
       vueloMin: 0,
     })
+  })
+})
+
+describe('trimestre móvil mes a mes', () => {
+  it('suma cada mes con los dos anteriores, también los del año anterior', () => {
+    const vuelos = [
+      vuelo('2025-10-31', 'ana', 1000), // fuera de todos los trimestres de 2026
+      vuelo('2025-11-15', 'ana', 100),
+      vuelo('2025-12-15', 'ana', 200),
+      vuelo('2026-01-10', 'ana', 300),
+      vuelo('2026-04-10', 'ana', 400),
+      vuelo('2027-01-01', 'ana', 5000),
+    ]
+    const m = calcularPanelHoras('ana', vuelos, [], '2026-05-20').meses
+    expect(m.map((x) => x.trimestreMin)).toEqual([600, 500, 300, 400, 400, 400, 0, 0, 0, 0, 0, 0])
+  })
+
+  it('coincide con el trimestre del resumen en el mes de la referencia', () => {
+    const vuelos = [vuelo('2026-03-10', 'ana', 700), vuelo('2026-05-02', 'ana', 300)]
+    const importadas = [importada('ana', '2026-04-05', 90)]
+    const p = calcularPanelHoras('ana', vuelos, importadas, '2026-05-20')
+    expect(p.meses[4].trimestreMin).toBe(p.acumulados.trimestre)
+    expect(p.meses[4].trimestreMin).toBe(1090)
+    expect(p.meses[4].evaluacionTrimestre.limiteMin).toBe(16200)
   })
 })

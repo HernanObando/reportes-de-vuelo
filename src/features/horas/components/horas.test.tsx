@@ -204,9 +204,20 @@ describe('Horas: panel de un tripulante', () => {
     const tabla = await screen.findByRole('region', { name: 'Horas por mes de 2026' })
     const filas = within(tabla).getAllByRole('row').slice(1)
     expect(filas).toHaveLength(13)
+    // Trimestre móvil (el mes y los dos anteriores): marzo a mayo de Ana = 60:00; enero y febrero, 0:00.
+    expect(within(filas[4]).getAllByRole('progressbar')).toHaveLength(2)
+    expect(
+      within(filas[4]).getByRole('progressbar', { name: 'Trimestre que termina en Mayo 2026' }),
+    ).toHaveAttribute('aria-valuetext', '60:00 de 270:00 h (22 %)')
+    expect(
+      within(filas[5]).getByRole('progressbar', { name: 'Trimestre que termina en Junio 2026' }),
+    ).toHaveAttribute('aria-valuetext', '60:00 de 270:00 h (22 %)')
+    expect(
+      within(filas[7]).getByRole('progressbar', { name: 'Trimestre que termina en Agosto 2026' }),
+    ).toHaveAttribute('aria-valuetext', '0:00 de 270:00 h (0 %)')
     expect(filas[4]).toHaveTextContent('Mayo')
     expect(filas[4]).toHaveTextContent('60:00')
-    expect(within(filas[4]).getByRole('progressbar')).toBeInTheDocument()
+    expect(within(filas[4]).getByRole('progressbar', { name: 'Mayo 2026' })).toBeInTheDocument()
     expect(filas[0]).toHaveTextContent('0:00')
     expect(filas[12]).toHaveTextContent('Total del año')
     expect(filas[12]).toHaveTextContent('60:00')
@@ -453,5 +464,33 @@ describe('Control de horas', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('No hay pilotos ni copilotos activos')).toBeInTheDocument()
+  })
+})
+
+describe('Horas: porcentaje hacia abajo y estado exacto', () => {
+  it('80,99 % se ve como 80 % y 99,98 % como 99 % pero sigue ámbar, no rojo', async () => {
+    // Mes de 5399 min (89:59 de 90:00): 99,98 %. Un solo vuelo largo basta para la prueba.
+    sembrar([fila('v-x', '2026-05-02', 't-ana', 5399)])
+    controlSimulado.conSesion('director')
+    const router = createMemoryRouter([{ path: '/horas', element: <HorasPage /> }], {
+      initialEntries: [`/horas?fecha=${REF}`],
+    })
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={cliente}>
+        <ProveedorSesion>
+          <RouterProvider router={router} />
+        </ProveedorSesion>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('region', { name: 'Horas de Ana Rojas' })
+    const mes = metros()[2]
+    expect(mes).toHaveTextContent('89:59 · Límite: 90 h')
+    expect(mes).toHaveTextContent('Atención: 99 % del límite')
+    expect(within(mes).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringContaining('(99 %)'),
+    )
+    expect(within(mes).queryByText(/Límite (alcanzado|excedido)/)).not.toBeInTheDocument()
   })
 })

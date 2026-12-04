@@ -95,3 +95,20 @@ describe('nivelDeFatiga', () => {
     expect(() => nivelDeFatiga([])).toThrow(RangeError)
   })
 })
+
+describe('el estado se calcula con el valor exacto, no con el porcentaje mostrado', () => {
+  // La pantalla muestra el porcentaje hacia abajo (Math.floor); el estado no depende de eso.
+  it.each([
+    [2699, 5400, 49.98, 'verde'], // se muestra 49 %: verde
+    [2700, 5400, 50, 'ambar'], // exactamente 50 %
+    [5399, 5400, 99.98, 'ambar'], // se muestra 99 %: sigue ámbar, no rojo
+    [5400, 5400, 100, 'rojo'],
+    [16199, 16200, 99.99, 'ambar'], // se muestra 99 %
+    [59999, 60000, 99.998, 'ambar'], // se muestra 99 %
+  ])('%i de %i (%s %%) → %s', (usado, limite, porcentaje, estado) => {
+    const e = evaluarLimite('mes', usado, limite)
+    expect(e.estado).toBe(estado)
+    expect(e.porcentaje).toBeCloseTo(porcentaje, 2)
+    expect(Math.floor(e.porcentaje)).toBeLessThan(estado === 'rojo' ? 101 : 100)
+  })
+})

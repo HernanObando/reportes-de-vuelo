@@ -89,6 +89,11 @@ export function PanelDeHoras({ tripulante, referencia, datos, matriculas }: Pane
               </th>
               <th scope="col">Frente al límite del mes (90 h)</th>
               <th scope="col">Estado</th>
+              <th scope="col" className={estilos.numero}>
+                Trimestre móvil (3 meses)
+              </th>
+              <th scope="col">Frente al límite del trimestre (270 h)</th>
+              <th scope="col">Estado del trimestre</th>
             </tr>
           </thead>
           <tbody>
@@ -110,6 +115,21 @@ export function PanelDeHoras({ tripulante, referencia, datos, matriculas }: Pane
                     {textoEstado(m.evaluacion)}
                   </InsigniaAlerta>
                 </td>
+                <td className={estilos.numero}>{formatearDuracion(m.trimestreMin)}</td>
+                <td className={estilos.celdaBarra}>
+                  <BarraProgreso
+                    etiqueta={`Trimestre que termina en ${nombreDelMes(m.mes)} ${anio}`}
+                    valor={m.trimestreMin}
+                    maximo={m.evaluacionTrimestre.limiteMin}
+                    nivel={m.evaluacionTrimestre.estado}
+                    textoValor={textoUso(m.evaluacionTrimestre)}
+                  />
+                </td>
+                <td>
+                  <InsigniaAlerta nivel={m.evaluacionTrimestre.estado}>
+                    {textoEstado(m.evaluacionTrimestre)}
+                  </InsigniaAlerta>
+                </td>
               </tr>
             ))}
             <tr className={estilos.total}>
@@ -129,6 +149,7 @@ export function PanelDeHoras({ tripulante, referencia, datos, matriculas }: Pane
                   {textoEstado(evaluacionAnio)}
                 </InsigniaAlerta>
               </td>
+              <td colSpan={3}>El trimestre móvil se mide mes a mes.</td>
             </tr>
           </tbody>
         </Tabla>
