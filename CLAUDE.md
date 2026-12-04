@@ -61,6 +61,14 @@ sesion (inicio de sesión, estado de la sesión y pantallas de acceso; Fase 1.3)
 
 El proyecto se trabaja en **Windows desde la consola de VS Code**.
 
+## Datos durante el desarrollo (criterio de Darío)
+
+- Mientras se desarrolla, la base tiene **datos de prueba**: compañía, aeronaves y tripulantes ficticios.
+  En la **Fase 9** se borran y se cargan los datos reales.
+- Los datos de prueba se conservan después de una prueba manual; solo se borran si Darío lo pide.
+- Ejemplos: los datos de la compañía en Configuración, el aeropuerto SKAR (El Edén, Armenia) y las
+  aeronaves de prueba como HK900 y HK901. Los aeropuertos que cargan las migraciones vienen del prototipo.
+
 ## REGLAS OBLIGATORIAS (no negociables)
 
 1. No improvises. Si un comando falla, una dependencia no instala, un test no pasa o algo es ambiguo: DETENTE, muestra el error exacto y propone opciones. No apliques soluciones alternativas, atajos ni "workarounds" sin aprobación.
@@ -82,4 +90,5 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `/graphify ./src --update` to keep the graph current (the skill's incremental update; code-only changes need no API cost). It updates graphify-out/ at the repo root. Do not use the CLI `graphify update <path>`: it writes a separate graph to `<path>/graphify-out`.
 - **Regla de Darío:** actualiza el grafo con `/graphify ./src --update` solo cuando cambie código (`.ts`/`.tsx`). Si el commit solo toca documentación (README, ADR, `.md`), no actualices el grafo.
+- **Regla de Darío:** si la actualización parcial pierde relaciones (por ejemplo, nodos sueltos `shared_ui_index_*` o relaciones con otros archivos que desaparecen), re-analiza todo `src` (solo AST, sin costo de tokens) sin preguntar, conservando los nodos de los documentos, e indícalo en el reporte.
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
