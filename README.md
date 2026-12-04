@@ -46,6 +46,11 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - Control de horas en Dirección: todos los pilotos y copilotos, ordenable, con ámbar y rojo resaltados; cada
     nombre abre su panel.
 
+- Servicios de mantenimiento y combustible (Fase 5.2, [ADR-0008](docs/decisiones/ADR-0008-servicios-y-combustible.md)):
+  - historial de servicios por aeronave con documentos; registrar, editar y eliminar (director y admin), el
+    piloto lo ve en solo lectura; la base de servicio sigue al último servicio;
+  - combustible tanqueado del mes por aeronave en Dirección.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -149,7 +154,9 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0005](docs/decisiones/ADR-0005-patron-pantallas.md): patrón de pantallas y base visual; también
     aeronaves, datos de la compañía y aeropuertos (Fase 3.2);
   - [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md): registro de vuelo (Fase 4.1) e historial (4.2);
-  - [ADR-0007](docs/decisiones/ADR-0007-panel-y-control-de-horas.md): panel y control de horas (Fase 5.1).
+  - [ADR-0007](docs/decisiones/ADR-0007-panel-y-control-de-horas.md): panel y control de horas (Fase 5.1);
+  - [ADR-0008](docs/decisiones/ADR-0008-servicios-y-combustible.md): servicios de mantenimiento y combustible
+    (Fase 5.2).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

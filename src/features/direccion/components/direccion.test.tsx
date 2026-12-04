@@ -22,6 +22,7 @@ function renderizar(ruta = '/direccion/aeropuertos') {
           { index: true, element: <p>Tablero</p> },
           { path: 'tripulantes/:id', element: <p>Ficha</p> },
           { path: 'horas', element: <p>Control de horas</p> },
+          { path: 'combustible', element: <p>Combustible del mes</p> },
           { path: 'aeropuertos', element: <AeropuertosPage /> },
         ],
       },
@@ -72,6 +73,7 @@ describe('Secciones de Dirección', () => {
     ['/direccion', 'Tablero de operaciones'],
     ['/direccion/tripulantes/t-1', 'Tablero de operaciones'],
     ['/direccion/horas', 'Control de horas'],
+    ['/direccion/combustible', 'Combustible'],
     ['/direccion/aeropuertos', 'Aeropuertos'],
   ])('en %s la sección actual es «%s»', async (ruta, actual) => {
     renderizar(ruta)
@@ -84,7 +86,12 @@ describe('Secciones de Dirección', () => {
       within(secciones)
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
-    ).toEqual(['/direccion', '/direccion/horas', '/direccion/aeropuertos'])
+    ).toEqual([
+      '/direccion',
+      '/direccion/horas',
+      '/direccion/combustible',
+      '/direccion/aeropuertos',
+    ])
   })
 
   it('el enlace Aeropuertos lleva a la lista', async () => {

@@ -1,13 +1,4 @@
-import { useId, useRef } from 'react'
-import { Boton } from '@/shared/ui'
-import {
-  ACEPTA_ARCHIVOS,
-  AYUDA_ARCHIVOS,
-  MENSAJE_ARCHIVO_GRANDE,
-  MENSAJE_TIPO_NO_PERMITIDO,
-  problemaDeArchivo,
-} from '@/shared/utils/archivos'
-import estilos from './vuelos.module.css'
+import { SelectorArchivos as SelectorArchivosCompartido } from '@/shared/ui'
 
 interface SelectorArchivosProps {
   archivos: readonly File[]
@@ -17,71 +8,7 @@ interface SelectorArchivosProps {
   alRechazar: (mensajes: string[]) => void
 }
 
-/** Documentos del vuelo: varios PDF, JPG o PNG de máximo 10 MB. Valida al elegirlos. */
-export function SelectorArchivos({
-  archivos,
-  alCambiar,
-  rechazados,
-  alRechazar,
-}: SelectorArchivosProps) {
-  const id = useId()
-  const entrada = useRef<HTMLInputElement>(null)
-
-  const alElegir = (lista: FileList | null) => {
-    const nuevos: File[] = []
-    const mensajes: string[] = []
-    for (const archivo of Array.from(lista ?? [])) {
-      const problema = problemaDeArchivo(archivo)
-      if (problema === 'tipo') mensajes.push(`${archivo.name}: ${MENSAJE_TIPO_NO_PERMITIDO}`)
-      else if (problema === 'tamano') mensajes.push(`${archivo.name}: ${MENSAJE_ARCHIVO_GRANDE}`)
-      else nuevos.push(archivo)
-    }
-    alRechazar(mensajes)
-    if (nuevos.length > 0) alCambiar([...archivos, ...nuevos])
-    if (entrada.current) entrada.current.value = ''
-  }
-
-  return (
-    <div className={estilos.archivos}>
-      <label htmlFor={id} className={estilos.etiquetaSuelta}>
-        Documentos del vuelo
-      </label>
-      <input
-        id={id}
-        ref={entrada}
-        type="file"
-        multiple
-        accept={ACEPTA_ARCHIVOS}
-        onChange={(e) => alElegir(e.target.files)}
-        aria-describedby={`${id}-ayuda`}
-      />
-      <p id={`${id}-ayuda`} className={estilos.ayuda}>
-        {AYUDA_ARCHIVOS} Opcional.
-      </p>
-      {rechazados.length > 0 && (
-        <ul className={estilos.errorLista} role="alert">
-          {rechazados.map((m) => (
-            <li key={m}>{m}</li>
-          ))}
-        </ul>
-      )}
-      {archivos.length > 0 && (
-        <ul className={estilos.listaArchivos} aria-label="Archivos para adjuntar">
-          {archivos.map((a, i) => (
-            <li key={`${a.name}-${i}`}>
-              <span>{a.name}</span>
-              <Boton
-                variante="texto"
-                tamano="pequeno"
-                aria-label={`Quitar ${a.name}`}
-                onClick={() => alCambiar(archivos.filter((_, j) => j !== i))}
-              >
-                Quitar
-              </Boton>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
+/** Documentos del vuelo: el selector compartido (src/shared/ui) con su etiqueta. */
+export function SelectorArchivos(props: SelectorArchivosProps) {
+  return <SelectorArchivosCompartido etiqueta="Documentos del vuelo" {...props} />
 }

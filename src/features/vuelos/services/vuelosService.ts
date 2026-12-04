@@ -202,7 +202,10 @@ function cantidad(valor: number | null, unidad: string | null) {
 /** Fila de la base → vuelo de la app (los vuelos importados pueden traer horas vacías). */
 function deFilaVuelo(f: FilaVuelo): VueloGuardado {
   const hayCombustible =
-    f.combustible_tipo !== null || f.combustible_total !== null || f.combustible_remanente !== null
+    f.combustible_tipo !== null ||
+    f.combustible_tanqueado !== null ||
+    f.combustible_total !== null ||
+    f.combustible_remanente !== null
   return {
     id: f.id,
     fecha: f.fecha,

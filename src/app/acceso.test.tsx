@@ -37,10 +37,25 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/direccion/tripulantes/nuevo': 'Dirección',
   '/direccion/aeropuertos': 'Dirección',
   '/direccion/horas': 'Dirección',
+  '/direccion/combustible': 'Dirección',
+  '/mantenimiento/av-1': 'Servicios · HK1',
   '/configuracion': 'Configuración',
 }
 
-beforeEach(() => controlSimulado.reiniciar())
+beforeEach(() => {
+  controlSimulado.reiniciar()
+  controlSimulado.sembrar('aeronaves', [
+    {
+      id: 'av-1',
+      matricula: 'HK1',
+      modelo: null,
+      intervalo_servicio_min: 3000,
+      horas_iniciales_min: 0,
+      servicio_base_min: 0,
+      activa: true,
+    },
+  ])
+})
 
 describe('Sin sesión', () => {
   it.each(['/', '/vuelo', '/direccion', '/configuracion'])(
@@ -89,6 +104,7 @@ describe('Rutas por rol', () => {
     ['piloto', '/vuelo', true],
     ['piloto', '/horas', true],
     ['piloto', '/mantenimiento', true],
+    ['piloto', '/mantenimiento/av-1', true],
     ['piloto', '/mi-ficha', true],
     ['piloto', '/mis-vuelos', true],
     ['piloto', '/historial', false],
@@ -98,6 +114,7 @@ describe('Rutas por rol', () => {
     ['piloto', '/direccion/tripulantes/nuevo', false],
     ['piloto', '/direccion/aeropuertos', false],
     ['piloto', '/direccion/horas', false],
+    ['piloto', '/direccion/combustible', false],
     ['piloto', '/configuracion', false],
     ['director', '/vuelo', true],
     ['director', '/horas', true],
@@ -108,15 +125,19 @@ describe('Rutas por rol', () => {
     ['director', '/direccion', true],
     ['director', '/direccion/aeropuertos', true],
     ['director', '/direccion/horas', true],
+    ['director', '/direccion/combustible', true],
+    ['director', '/mantenimiento/av-1', true],
     ['director', '/configuracion', false],
     ['director', '/mi-ficha', false],
     ['admin', '/vuelo', true],
     ['admin', '/historial', true],
     ['admin', '/mis-vuelos', false],
     ['admin', '/mantenimiento', true],
+    ['admin', '/mantenimiento/av-1', true],
     ['admin', '/direccion', true],
     ['admin', '/direccion/aeropuertos', true],
     ['admin', '/direccion/horas', true],
+    ['admin', '/direccion/combustible', true],
     ['admin', '/configuracion', true],
     ['admin', '/mi-ficha', false],
   ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {

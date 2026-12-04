@@ -34,5 +34,11 @@ Implementado (Fase 5.1, ver `docs/decisiones/ADR-0007-panel-y-control-de-horas.m
 - `panelHoras.ts`: rangos de los periodos, ventana de consulta, panel de horas de un tripulante (historial del
   año, días sobre 9 h) y tiempo por aeronave.
 - `controlHoras.ts`: horas de todos los tripulantes frente a los límites y orden de la tabla.
+
+Fase 5.2 (ver `docs/decisiones/ADR-0008-servicios-y-combustible.md`):
+
+- `mantenimiento.ts`: orden del historial de servicios, base de servicio tras editar o eliminar y validación
+  del servicio (fecha, horas H:MM, notas).
+- `combustible.ts`: `tanqueadoDelMes` (ya existía) alimenta la pantalla de combustible del mes.
 - `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
   la aplicación.

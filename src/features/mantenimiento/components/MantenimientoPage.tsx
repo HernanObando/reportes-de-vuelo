@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSesion } from '@/features/sesion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
@@ -95,6 +96,7 @@ export function MantenimientoPage() {
                   <th scope="col">Horas totales</th>
                   <th scope="col">Desde el último servicio</th>
                   <th scope="col">Estado</th>
+                  <th scope="col">Servicios</th>
                   {puedeEditar && <th scope="col">Acciones</th>}
                 </tr>
               </thead>
@@ -116,6 +118,14 @@ export function MantenimientoPage() {
                         ) : (
                           s && <InsigniaAlerta nivel={s.estado}>{textoEstado(s)}</InsigniaAlerta>
                         )}
+                      </td>
+                      <td>
+                        <Link
+                          to={`/mantenimiento/${a.id}`}
+                          aria-label={`Servicios de ${a.matricula}`}
+                        >
+                          Servicios
+                        </Link>
                       </td>
                       {puedeEditar && (
                         <td>

@@ -3,6 +3,7 @@ import { Layout } from './Layout'
 import { RequiereRol, RequiereSesion } from './RutasProtegidas'
 import { LoginPage } from '@/features/sesion'
 import {
+  CombustiblePage,
   DetalleVueloPage,
   EditarVueloPage,
   HistorialPage,
@@ -10,7 +11,7 @@ import {
   VueloPage,
 } from '@/features/vuelos'
 import { ControlHorasPage, HorasPage } from '@/features/horas'
-import { MantenimientoPage } from '@/features/mantenimiento'
+import { MantenimientoPage, ServiciosAeronavePage } from '@/features/mantenimiento'
 import { AeropuertosPage, DireccionPage } from '@/features/direccion'
 import { ConfiguracionPage } from '@/features/configuracion'
 import {
@@ -51,6 +52,14 @@ export const rutas: RouteObject[] = [
             element: (
               <RequiereRol ruta="/mantenimiento">
                 <MantenimientoPage />
+              </RequiereRol>
+            ),
+          },
+          {
+            path: 'mantenimiento/:aeronaveId',
+            element: (
+              <RequiereRol ruta="/mantenimiento">
+                <ServiciosAeronavePage />
               </RequiereRol>
             ),
           },
@@ -114,6 +123,7 @@ export const rutas: RouteObject[] = [
               { path: 'tripulantes/nuevo', element: <NuevoTripulantePage /> },
               { path: 'tripulantes/:id', element: <FichaTripulantePage /> },
               { path: 'horas', element: <ControlHorasPage /> },
+              { path: 'combustible', element: <CombustiblePage /> },
               { path: 'aeropuertos', element: <AeropuertosPage /> },
             ],
           },

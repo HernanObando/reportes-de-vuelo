@@ -224,6 +224,10 @@ vuelos: estos apuntan a `aeronave_id`.
 Trigger `actualizar_servicio_base`: al insertar un servicio, `aeronaves.servicio_base_min` toma el valor
 de `horas_aeronave_min`, como hacía `servicio` en el prototipo.
 
+Trigger `recalcular_servicio_base` (Fase 5.2, ADR-0008): tras cambiar `fecha` u `horas_aeronave_min`, o tras
+eliminar un servicio, `aeronaves.servicio_base_min` pasa a las horas del servicio más reciente de esa aeronave
+(por `fecha` y luego `created_at`). Si no queda ningún servicio, no cambia nada.
+
 ### 3.8 `vuelos`
 
 | Columna                        | Tipo      | Nulo | Clave / defecto                                   | Restricción / nota                                         |

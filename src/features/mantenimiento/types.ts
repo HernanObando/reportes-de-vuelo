@@ -27,3 +27,54 @@ export interface DatosAeronave {
   servicioBaseMin: number
   activa: boolean
 }
+
+/** Bucket privado de Storage con los documentos de los servicios (ADR-0002). */
+export const BUCKET_MANTENIMIENTO = 'mantenimiento-adjuntos'
+
+/** Servicio de mantenimiento realizado (tabla servicios_mantenimiento). Horas en minutos. */
+export interface ServicioMantenimiento {
+  id: string
+  aeronaveId: string
+  /** "AAAA-MM-DD". */
+  fecha: string
+  /** Horas totales de la aeronave cuando se hizo el servicio. */
+  horasAeronaveMin: number
+  notas: string | null
+  /** Momento de creación (ISO): desempata servicios de la misma fecha. */
+  creadoEn: string
+}
+
+/** Datos que se escriben al registrar o editar un servicio (ya validados). */
+export interface DatosServicio {
+  fecha: string
+  horasAeronaveMin: number
+  notas: string | null
+}
+
+/** Documento de un servicio (tabla adjuntos). */
+export interface AdjuntoDeServicio {
+  id: string
+  servicioId: string
+  ruta: string
+  nombreArchivo: string
+  tipoMime: string | null
+  tamanoBytes: number | null
+}
+
+/** Servicios de una aeronave, del más reciente al más antiguo, con sus documentos. */
+export interface HistorialDeServicios {
+  servicios: ServicioMantenimiento[]
+  /** Documentos por id de servicio. Vacío para quien no puede verlos (el piloto). */
+  adjuntos: Map<string, AdjuntoDeServicio[]>
+}
+
+/** Resultado de subir los documentos de un servicio ya guardado. */
+export interface ResultadoAdjuntosServicio {
+  subidos: number
+  fallidos: { nombre: string; motivo: string }[]
+}
+
+export interface ResultadoGuardadoServicio {
+  servicioId: string
+  adjuntos: ResultadoAdjuntosServicio
+}

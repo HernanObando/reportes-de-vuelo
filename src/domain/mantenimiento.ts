@@ -4,6 +4,8 @@
  * y hmIn de docs/legacy/reportes_vuelo.html) y ADR-0004. Todo en minutos enteros
  * (ADR-0002, decisión 4).
  */
+import { esFechaValida } from './horas'
+import { formatearDuracion } from './tiempos'
 
 /** Intervalos de servicio permitidos: 50 h y 100 h, en minutos. */
 export const INTERVALOS_SERVICIO_MIN = [50 * 60, 100 * 60] as const
@@ -83,4 +85,87 @@ export function leerHorasYMinutos(texto: string | null | undefined): number | nu
   const partes = /^(\d+):([0-5]?\d)$/.exec(limpio)
   if (partes) return Number(partes[1]) * 60 + Number(partes[2])
   return /^\d+$/.test(limpio) ? Number(limpio) * 60 : null
+}
+
+// --- Servicios realizados (Fase 5.2, ADR-0008) ---
+
+/** Máximo de caracteres de las notas de un servicio (como `maxlength` del prototipo). */
+export const MAX_NOTAS_SERVICIO = 1000
+
+/** Lo que hace falta de un servicio para saber cuál es el más reciente. */
+export interface ServicioOrdenable {
+  /** "AAAA-MM-DD". */
+  fecha: string
+  /** Momento de creación (ISO): desempata servicios de la misma fecha. */
+  creadoEn: string
+}
+
+/** Del más reciente al más antiguo: por fecha y, si empatan, por creación. No cambia la lista. */
+export function ordenarServicios<T extends ServicioOrdenable>(servicios: readonly T[]): T[] {
+  return [...servicios].sort(
+    (a, b) => b.fecha.localeCompare(a.fecha) || b.creadoEn.localeCompare(a.creadoEn),
+  )
+}
+
+/** El servicio más reciente (el que fija la base de servicio de la aeronave) o null. */
+export function servicioMasReciente<T extends ServicioOrdenable>(
+  servicios: readonly T[],
+): T | null {
+  return ordenarServicios(servicios)[0] ?? null
+}
+
+/**
+ * Base de servicio de la aeronave tras editar o eliminar un servicio: las horas del servicio
+ * más reciente; si no queda ninguno, la base actual no cambia. Es la misma regla del trigger
+ * `recalcular_servicio_base` de la base (migración 20261204214201).
+ */
+export function baseDeServicioTrasCambio(
+  servicios: readonly (ServicioOrdenable & { horasAeronaveMin: number })[],
+  baseActualMin: number,
+): number {
+  return servicioMasReciente(servicios)?.horasAeronaveMin ?? baseActualMin
+}
+
+export interface EntradaServicio {
+  /** "AAAA-MM-DD" tal como se escribió. */
+  fecha: string
+  /** "H:MM" (o horas enteras) tal como se escribió. */
+  horasTexto: string
+  notas: string
+  /** Horas totales actuales de la aeronave: el servicio no puede declarar más. */
+  totalMin: number
+  /** Hoy en Bogotá "AAAA-MM-DD": no se registran servicios del futuro. */
+  hoy: string
+}
+
+export type CampoServicio = 'fecha' | 'horas' | 'notas'
+export type ErroresServicio = Partial<Record<CampoServicio, string>>
+
+export type ResultadoServicio =
+  | { ok: true; datos: { fecha: string; horasAeronaveMin: number; notas: string | null } }
+  | { ok: false; errores: ErroresServicio }
+
+/** Valida el formulario de servicio y lo convierte a minutos. */
+export function validarServicio(entrada: EntradaServicio): ResultadoServicio {
+  const errores: ErroresServicio = {}
+  if (!esFechaValida(entrada.fecha)) errores.fecha = 'Elige la fecha del servicio.'
+  else if (entrada.fecha > entrada.hoy) errores.fecha = 'La fecha del servicio no puede ser futura.'
+
+  const horas = entrada.horasTexto.trim() === '' ? null : leerHorasYMinutos(entrada.horasTexto)
+  if (horas === null) {
+    errores.horas = 'Escribe las horas de la aeronave en formato H:MM (ej. 1250:30).'
+  } else if (horas > entrada.totalMin) {
+    errores.horas = `No pueden ser más que las horas totales de la aeronave (${formatearDuracion(entrada.totalMin)}).`
+  }
+
+  const notas = entrada.notas.trim()
+  if (notas.length > MAX_NOTAS_SERVICIO) {
+    errores.notas = `Las notas no pueden pasar de ${MAX_NOTAS_SERVICIO} caracteres.`
+  }
+
+  if (Object.keys(errores).length > 0 || horas === null) return { ok: false, errores }
+  return {
+    ok: true,
+    datos: { fecha: entrada.fecha, horasAeronaveMin: horas, notas: notas === '' ? null : notas },
+  }
 }

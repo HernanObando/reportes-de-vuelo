@@ -1,0 +1,38 @@
+.etiqueta {
+  display: block;
+  margin-bottom: var(--espacio-1);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.ayuda {
+  margin: var(--espacio-1) 0 0;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.errores {
+  margin: var(--espacio-1) 0 0;
+  padding-left: var(--espacio-4);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-rojo-texto);
+}
+
+.lista {
+  list-style: none;
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  padding: var(--espacio-1) 0;
+  border-bottom: 1px solid var(--color-borde);
+}

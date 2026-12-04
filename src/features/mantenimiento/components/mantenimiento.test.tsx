@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { ProveedorSesion, useSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
@@ -23,15 +24,17 @@ function renderizar(rol: RolPrueba) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   render(
-    <QueryClientProvider client={cliente}>
-      <ProveedorAvisos>
-        <ProveedorSesion>
-          <ConSesionActiva>
-            <MantenimientoPage />
-          </ConSesionActiva>
-        </ProveedorSesion>
-      </ProveedorAvisos>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={cliente}>
+        <ProveedorAvisos>
+          <ProveedorSesion>
+            <ConSesionActiva>
+              <MantenimientoPage />
+            </ConSesionActiva>
+          </ProveedorSesion>
+        </ProveedorAvisos>
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -100,6 +103,7 @@ describe('Flota: lo que ve cada rol', () => {
       'Horas totales',
       'Desde el último servicio',
       'Estado',
+      'Servicios',
     ])
     // HK5094: 1250:30 iniciales + 91:40 de vuelo = 1342:10; 91:40 desde el servicio de 100 h.
     expect(celdas('HK5094')).toEqual([

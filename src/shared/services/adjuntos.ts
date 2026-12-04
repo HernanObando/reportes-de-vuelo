@@ -1,6 +1,6 @@
 /**
  * Documentos adjuntos en Storage + tabla adjuntos, compartidos por tripulación (soportes de
- * certificados) y vuelos (documentos del vuelo). Decisión de Darío (Fase 4.1, ADR-0006): la
+ * certificados), vuelos (documentos del vuelo) y servicios de mantenimiento. Decisión de Darío (Fase 4.1, ADR-0006): la
  * lógica de subida vive aquí y no se copia en cada módulo. Funciones de datos: las usan los
  * services de los módulos, nunca los componentes. Lanzan ErrorDeDatos con mensaje en español.
  */
@@ -15,7 +15,7 @@ import {
 
 /** Dueño del adjunto: la columna de adjuntos que lo enlaza y el id de su fila. */
 export interface DuenoDeAdjunto {
-  columna: 'certificado_id' | 'vuelo_id'
+  columna: 'certificado_id' | 'vuelo_id' | 'servicio_id'
   id: string
 }
 
@@ -69,7 +69,9 @@ export async function subirAdjunto(
   }
   const { error } = await supabase.from('adjuntos').insert({
     bucket,
-    ...(dueno.columna === 'vuelo_id' ? { vuelo_id: dueno.id } : { certificado_id: dueno.id }),
+    vuelo_id: dueno.columna === 'vuelo_id' ? dueno.id : null,
+    servicio_id: dueno.columna === 'servicio_id' ? dueno.id : null,
+    certificado_id: dueno.columna === 'certificado_id' ? dueno.id : null,
     ruta,
     nombre_archivo: archivo.name,
     tipo_mime: archivo.type || null,

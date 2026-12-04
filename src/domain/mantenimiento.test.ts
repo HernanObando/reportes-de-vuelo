@@ -1,8 +1,12 @@
 import {
+  baseDeServicioTrasCambio,
   horasTotalesMin,
   INTERVALOS_SERVICIO_MIN,
   leerHorasYMinutos,
+  ordenarServicios,
+  servicioMasReciente,
   situacionDeMantenimiento,
+  validarServicio,
 } from './mantenimiento'
 
 describe('horasTotalesMin (acHours)', () => {
@@ -61,5 +65,88 @@ describe('leerHorasYMinutos (hmIn, en minutos)', () => {
   it('null o undefined = 0, como hmIn', () => {
     expect(leerHorasYMinutos(null)).toBe(0)
     expect(leerHorasYMinutos(undefined)).toBe(0)
+  })
+})
+
+describe('servicios: orden y base de servicio', () => {
+  const s = (fecha: string, creadoEn: string, horasAeronaveMin: number) => ({
+    fecha,
+    creadoEn,
+    horasAeronaveMin,
+  })
+  const a = s('2026-03-01', '2026-03-01T10:00:00Z', 100)
+  const b = s('2026-06-01', '2026-06-01T10:00:00Z', 200)
+  const c = s('2026-06-01', '2026-06-02T09:00:00Z', 250) // misma fecha que b, creado después
+
+  it('ordena del más reciente al más antiguo, desempatando por creación', () => {
+    expect(ordenarServicios([a, b, c])).toEqual([c, b, a])
+    const original = [a, b, c]
+    ordenarServicios(original)
+    expect(original).toEqual([a, b, c])
+  })
+
+  it('el más reciente fija la base; sin servicios se deja la base actual', () => {
+    expect(servicioMasReciente([a, b, c])).toBe(c)
+    expect(servicioMasReciente([])).toBeNull()
+    expect(baseDeServicioTrasCambio([a, b, c], 999)).toBe(250)
+    expect(baseDeServicioTrasCambio([a, b], 999)).toBe(200)
+    expect(baseDeServicioTrasCambio([], 999)).toBe(999)
+  })
+})
+
+describe('validarServicio', () => {
+  const base = {
+    fecha: '2026-12-04',
+    horasTexto: '1250:30',
+    notas: '  Servicio 100 h  ',
+    totalMin: 75030,
+    hoy: '2026-12-04',
+  }
+
+  it('convierte a minutos y limpia las notas', () => {
+    expect(validarServicio(base)).toEqual({
+      ok: true,
+      datos: { fecha: '2026-12-04', horasAeronaveMin: 75030, notas: 'Servicio 100 h' },
+    })
+  })
+
+  it('acepta horas enteras, notas vacías y el mismo total', () => {
+    expect(validarServicio({ ...base, horasTexto: '10', notas: '' })).toEqual({
+      ok: true,
+      datos: { fecha: '2026-12-04', horasAeronaveMin: 600, notas: null },
+    })
+  })
+
+  it('rechaza fecha vacía, inexistente o futura', () => {
+    expect(validarServicio({ ...base, fecha: '' })).toMatchObject({
+      ok: false,
+      errores: { fecha: 'Elige la fecha del servicio.' },
+    })
+    expect(validarServicio({ ...base, fecha: '2026-02-30' })).toMatchObject({ ok: false })
+    expect(validarServicio({ ...base, fecha: '2026-12-05' })).toMatchObject({
+      ok: false,
+      errores: { fecha: 'La fecha del servicio no puede ser futura.' },
+    })
+  })
+
+  it('rechaza horas vacías, mal escritas o mayores que las totales', () => {
+    for (const horasTexto of ['', '  ', 'abc', '10:75']) {
+      expect(validarServicio({ ...base, horasTexto })).toMatchObject({
+        ok: false,
+        errores: { horas: expect.stringContaining('H:MM') },
+      })
+    }
+    expect(validarServicio({ ...base, horasTexto: '1250:31' })).toMatchObject({
+      ok: false,
+      errores: { horas: 'No pueden ser más que las horas totales de la aeronave (1250:30).' },
+    })
+  })
+
+  it('rechaza notas de más de 1000 caracteres', () => {
+    expect(validarServicio({ ...base, notas: 'x'.repeat(1001) })).toMatchObject({
+      ok: false,
+      errores: { notas: expect.stringContaining('1000') },
+    })
+    expect(validarServicio({ ...base, notas: 'x'.repeat(1000) }).ok).toBe(true)
   })
 })
