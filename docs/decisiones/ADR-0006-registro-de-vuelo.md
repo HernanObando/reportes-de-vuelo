@@ -104,6 +104,10 @@ terceros devolvió 0. Después: 0 vuelos y 0 filas de programación ese día.
   vuelo registrado > programado). Al eliminar o mover un vuelo, la cumplida se corrige sola.
 - Lo que queda es la programada del día viejo, que conserva `vuelo`. Es el plan del director y no se toca
   sola. La pantalla lo avisa al editar y al eliminar. Sin cambios en la base.
+- **Pendiente (decisión de Darío, Fase 6):** la pantalla de Programación debe **señalar los días con `VUELO`
+  en la programada que no tienen vuelo real**, para que el director los corrija.
+- **Pendiente (Duvan):** confirmar las claves foráneas `vuelos.origen/destino → aeropuertos.codigo_oaci`.
+- Limpieza hecha tras la 4.2 (commit aparte): se eliminó el `HistorialPage` sin uso del módulo `reportes`.
 
 ### Verificación contra la base real (Fase 4.2)
 
