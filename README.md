@@ -61,7 +61,7 @@ src/
 ```
 
 Módulos: vuelos, horas, mantenimiento, tripulacion, programacion, aerocivil, reportes, configuracion,
-direccion.
+direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acceso).
 
 ### Reglas de capas
 
