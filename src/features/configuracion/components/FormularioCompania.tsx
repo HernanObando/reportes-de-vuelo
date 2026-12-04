@@ -12,12 +12,13 @@ const CODIGO = 'Escribe el código del formato.'
 const REVISION = 'Escribe la revisión.'
 const FECHA = 'Escribe la fecha de revisión.'
 
-// CHECK de compania: nombre y datos de las plantillas no vacíos.
+// CHECK de compania: nombre y datos de las plantillas no vacíos. La ciudad es obligatoria en este
+// formulario (ADR-0005, decisión 20); la columna de la base admite null.
 const esquema = z.object({
   nombre: requerido('Escribe el nombre de la compañía.'),
   direccion: z.string().trim(),
   web: z.string().trim(),
-  ciudad: z.string().trim(),
+  ciudad: requerido('Escribe la ciudad.'),
   directorOperaciones: z.string().trim(),
   destinatarioEstadistica: z.string().trim(),
   codigoControlVuelos: requerido(CODIGO),
@@ -94,7 +95,6 @@ export function FormularioCompania({ compania }: FormularioCompaniaProps) {
           ...v,
           direccion: v.direccion || null,
           web: v.web || null,
-          ciudad: v.ciudad || null,
           directorOperaciones: v.directorOperaciones || null,
           destinatarioEstadistica: v.destinatarioEstadistica || null,
         },
@@ -121,7 +121,7 @@ export function FormularioCompania({ compania }: FormularioCompaniaProps) {
           />
           <CampoTexto etiqueta="Dirección (pie de página)" {...register('direccion')} />
           <CampoTexto etiqueta="Página web (pie de página)" {...register('web')} />
-          <CampoTexto etiqueta="Ciudad" {...register('ciudad')} />
+          <CampoTexto etiqueta="Ciudad" error={errors.ciudad?.message} {...register('ciudad')} />
           <CampoTexto
             etiqueta="Nombre del Director de Operaciones"
             placeholder="Ej. Juan Pérez"

@@ -75,6 +75,28 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
     - datos de la compañía en Configuración: solo el admin;
     - aeropuertos como sección de Dirección: director y admin.
 
+### Cierre de la Fase 3.2 (Darío, 2026-12-04)
+
+19. **No se cambia el código OACI de un aeropuerto que usan vuelos:** confirmado. La descripción sí se puede
+    cambiar (sección 4).
+20. **Ciudad obligatoria en Configuración:** el formulario no guarda sin ciudad ("Escribe la ciudad."). Si los
+    datos guardados no tienen ciudad, hay que escribirla antes de volver a guardar. En la base,
+    `compania.ciudad` sigue admitiendo null: no se hizo migración.
+21. **Aeronaves inactivas:** no se pueden elegir en chequeos de vuelo ni en cursos de tierra. Los registros
+    que ya las tienen se siguen viendo, como "(fuera de la flota activa)". Confirmado.
+22. **Aeropuertos en uso: el cierre se hace en la base, en la Fase 4.** Propuesta de Claude, que se aprueba
+    al empezar esa fase: dos claves foráneas, `vuelos.origen` y `vuelos.destino` → `aeropuertos.codigo_oaci`,
+    con `on update restrict on delete restrict`.
+    - Por qué clave foránea y no trigger: `codigo_oaci` ya es `unique`, que es lo que exige una clave
+      foránea, y es el mismo mecanismo que ya protege `vuelos.aeronave_id` (`on delete restrict`). La base
+      rechaza el borrado o el cambio de código en la misma operación, aunque dos personas actúen a la vez,
+      con el error 23503 que `src/lib/errores.ts` ya traduce. Un trigger necesitaría código propio y
+      bloqueos para no repetir el hueco de los dos pasos (pendientes).
+    - Consecuencia: un vuelo solo se podrá guardar con un código que esté en la lista (activo o inactivo).
+      Si se vuela a un aeródromo que no está, Dirección o el admin lo agregan primero. Los vuelos que se
+      importen del sistema anterior necesitarán antes sus aeropuertos en la lista.
+23. **README:** se pone al día en un commit aparte, solo de documentación y sin actualizar el grafo.
+
 ## 1. Base visual
 
 - **CSS Modules + variables CSS**, sin frameworks de estilos. Las variables (colores, espacios, radios,
@@ -311,7 +333,8 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
 - Una sola fila. Si todavía no existe, "Guardar datos" la crea; después la actualiza (`exigirFila`).
 - Mientras no hay datos, el formulario propone la ciudad y el destinatario del prototipo (`getCia`) y los
   valores por defecto de las plantillas (los mismos de la migración).
-- Diferencia con el prototipo: si la ciudad queda vacía, se guarda vacía. El prototipo ponía "Bogotá D.C.".
+- La ciudad es obligatoria (decisión 20). Diferencia con el prototipo: si quedaba vacía, el prototipo ponía
+  "Bogotá D.C." sin avisar.
 - `useCompania` queda exportado para los módulos que arman cartas y reportes.
 
 ### Aeropuertos (módulo direccion)
@@ -322,9 +345,10 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
 - Activar o desactivar desde la lista o el diálogo. Los inactivos no se sugerirán en el formulario de vuelo
   (Fase 4).
 - **No se elimina si un vuelo lo usa** como origen o destino. Los vuelos guardan el código como texto, sin
-  clave foránea, así que el service busca un vuelo con ese código antes de borrar (`limit(1)`).
+  clave foránea, así que el service busca un vuelo con ese código antes de borrar (`limit(1)`). En la
+  Fase 4 lo cerrará la base con claves foráneas (decisión 22).
 - **Tampoco se cambia el código si un vuelo lo usa**, porque esos vuelos quedarían con un código que no
-  está en la lista. La descripción sí se puede cambiar.
+  está en la lista. La descripción sí se puede cambiar (decisión 19).
 - Dirección tiene dos secciones con enlaces: "Tablero de operaciones" (incluye la ficha y el alta de
   tripulantes) y "Aeropuertos". La sección actual lleva `aria-current="page"`.
 
@@ -335,9 +359,11 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
   Las dos traducciones están probadas con el simulador, también con estado HTTP 400 (decisión 12).
 - **Bucket `respaldos`:** sigue sin límite de tamaño ni de tipos. Se decide en su fase.
 - **Aeropuertos:** la búsqueda de vuelos y el borrado son dos pasos. Si alguien registra un vuelo con ese
-  código justo entre los dos, el vuelo quedaría con un código fuera de la lista. Es poco probable.
-- **Bloquear el cambio de código de un aeropuerto en uso:** lo decidió Claude en la Fase 3.2; falta que Darío
-  lo confirme.
-- **Fase 4:** el formulario de vuelo debe sugerir solo los aeropuertos activos y elegir la aeronave entre las
-  activas.
+  código justo entre los dos, el vuelo quedaría con un código fuera de la lista. Es poco probable y se
+  cierra en la Fase 4 (decisión 22).
+- **Ciudad en la base:** es obligatoria solo en el formulario (decisión 20). Exigirla también en la base
+  (`not null`) requiere una migración; falta que Darío lo decida.
+- **Fase 4:**
+  - el formulario de vuelo debe sugerir solo los aeropuertos activos y elegir la aeronave entre las activas;
+  - claves foráneas de `vuelos.origen` y `vuelos.destino` a `aeropuertos.codigo_oaci` (decisión 22).
 - **Fase 5:** al eliminar una aeronave habrá que borrar también los documentos de sus servicios en Storage.

@@ -51,17 +51,21 @@ describe('Datos de la compañía', () => {
     )
   })
 
-  it('valida el nombre y los datos de las plantillas; al guardar crea la fila y luego la actualiza', async () => {
+  it('valida el nombre, la ciudad y los datos de las plantillas; al guardar crea la fila y luego la actualiza', async () => {
     renderizar()
     const horas = await screen.findByRole('group', { name: 'Horas de vuelo' })
     fireEvent.change(within(horas).getByLabelText('Revisión'), { target: { value: '  ' } })
+    fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: '  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))
     expect(await screen.findByText('Escribe el nombre de la compañía.')).toBeInTheDocument()
+    expect(screen.getByText('Escribe la ciudad.')).toBeInTheDocument()
     expect(within(horas).getByText('Escribe la revisión.')).toBeInTheDocument()
+    expect(controlSimulado.filas('compania')).toEqual([])
 
     fireEvent.change(screen.getByLabelText('Nombre de la compañía'), {
       target: { value: 'Aerolínea de Prueba S.A.S.' },
     })
+    fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: ' Bogotá D.C. ' } })
     fireEvent.change(screen.getByLabelText('Nombre del Director de Operaciones'), {
       target: { value: 'Juan Pérez' },
     })
@@ -71,6 +75,7 @@ describe('Datos de la compañía', () => {
     expect(controlSimulado.filas('compania')).toEqual([
       expect.objectContaining({
         nombre: 'Aerolínea de Prueba S.A.S.',
+        ciudad: 'Bogotá D.C.',
         director_operaciones: 'Juan Pérez',
         direccion: null,
         revision_horas: 'Rev. 1',
@@ -116,6 +121,41 @@ describe('Datos de la compañía', () => {
     )
     expect(screen.getByLabelText('Ciudad')).toHaveValue('')
     expect(within(plantilla('Control de vuelos')).getByLabelText('Revisión')).toHaveValue('Rev. 3')
+  })
+
+  it('datos guardados sin ciudad: no deja guardar hasta escribirla', async () => {
+    controlSimulado.sembrar('compania', [
+      {
+        id: 'cia',
+        nombre: 'Aerolínea de Prueba S.A.S.',
+        direccion: null,
+        web: null,
+        ciudad: null,
+        director_operaciones: null,
+        destinatario_estadistica: null,
+        codigo_control_vuelos: 'CV-1',
+        revision_control_vuelos: 'Rev. 3',
+        fecha_revision_control_vuelos: 'Junio de 2026',
+        codigo_horas: 'H-1',
+        revision_horas: 'Rev. 1',
+        fecha_revision_horas: 'Junio de 2026',
+        codigo_programacion: 'P-1',
+        revision_programacion: 'Rev. 1',
+        fecha_revision_programacion: 'Junio de 2026',
+      },
+    ])
+    renderizar()
+    expect(await screen.findByLabelText('Ciudad')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))
+    expect(await screen.findByText('Escribe la ciudad.')).toBeInTheDocument()
+    expect(controlSimulado.filas('compania')[0]).toMatchObject({ ciudad: null })
+
+    fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: 'Medellín' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))
+    expect(await screen.findByText('Datos de la compañía guardados.')).toBeInTheDocument()
+    expect(controlSimulado.filas('compania')).toEqual([
+      expect.objectContaining({ id: 'cia', ciudad: 'Medellín' }),
+    ])
   })
 
   it('el error del servidor se muestra en el formulario', async () => {
