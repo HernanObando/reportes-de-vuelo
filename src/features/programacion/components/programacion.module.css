@@ -1,0 +1,138 @@
+/* Estilos del módulo programacion (Fase 6). */
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-3);
+}
+
+.pestanas {
+  display: flex;
+  gap: var(--espacio-2);
+}
+
+.pestana {
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pestana[aria-selected='true'] {
+  background: var(--color-marino);
+  border-color: var(--color-marino);
+  color: var(--color-texto-sobre-primario);
+}
+
+.pinceles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  margin: var(--espacio-2) 0 var(--espacio-3);
+}
+
+.pincel {
+  padding: var(--espacio-1) var(--espacio-3);
+  border: 2px solid transparent;
+  border-radius: var(--radio);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pincel[aria-pressed='true'] {
+  border-color: var(--color-texto);
+  box-shadow: 0 0 0 2px var(--color-superficie) inset;
+}
+
+.ayuda {
+  margin: var(--espacio-2) 0;
+  color: var(--color-texto-suave);
+}
+
+.guardado {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.error {
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}
+
+.contenedor {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.rejilla {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.8rem;
+}
+
+.rejilla th {
+  padding: 2px 4px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.nombre {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 10rem;
+  background: var(--color-superficie);
+  text-align: left !important;
+}
+
+.casilla {
+  width: 1.9rem;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+button.casilla {
+  cursor: pointer;
+}
+
+/* Día ajustado a mano en la cumplida (borde dorado del prototipo). */
+.casilla[data-ajustado='true'] {
+  outline: 2px solid var(--color-dorado-claro);
+  outline-offset: -2px;
+}
+
+/* VUELO programado sin vuelo registrado (días ya pasados). */
+.casilla[data-sin-vuelo='true'] {
+  outline: 2px dashed var(--color-rojo-texto);
+  outline-offset: -2px;
+}
+
+.resumen {
+  min-width: 18rem;
+  padding-left: var(--espacio-2);
+  text-align: left;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.cumple {
+  color: var(--color-verde-texto);
+}
+
+.noCumple {
+  color: var(--color-rojo-texto);
+  font-weight: 600;
+}

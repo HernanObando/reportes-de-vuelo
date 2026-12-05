@@ -38,6 +38,8 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/direccion/aeropuertos': 'Dirección',
   '/direccion/horas': 'Dirección',
   '/direccion/combustible': 'Dirección',
+  '/direccion/programacion': 'Dirección',
+  '/mi-programacion': 'Mi programación',
   '/mantenimiento/av-1': 'Servicios · HK1',
   '/configuracion': 'Configuración',
 }
@@ -85,7 +87,7 @@ describe('Sin sesión', () => {
 
 describe('Menú lateral por rol', () => {
   it.each<[RolPrueba, string[]]>([
-    ['piloto', ['Vuelo', 'Mis vuelos', 'Horas', 'Mantenimiento', 'Mi ficha']],
+    ['piloto', ['Vuelo', 'Mis vuelos', 'Mi programación', 'Horas', 'Mantenimiento', 'Mi ficha']],
     ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección']],
     ['admin', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
   ])('%s ve solo sus opciones', async (rol, esperadas) => {
@@ -115,6 +117,8 @@ describe('Rutas por rol', () => {
     ['piloto', '/direccion/aeropuertos', false],
     ['piloto', '/direccion/horas', false],
     ['piloto', '/direccion/combustible', false],
+    ['piloto', '/direccion/programacion', false],
+    ['piloto', '/mi-programacion', true],
     ['piloto', '/configuracion', false],
     ['director', '/vuelo', true],
     ['director', '/horas', true],
@@ -126,6 +130,8 @@ describe('Rutas por rol', () => {
     ['director', '/direccion/aeropuertos', true],
     ['director', '/direccion/horas', true],
     ['director', '/direccion/combustible', true],
+    ['director', '/direccion/programacion', true],
+    ['director', '/mi-programacion', false],
     ['director', '/mantenimiento/av-1', true],
     ['director', '/configuracion', false],
     ['director', '/mi-ficha', false],
@@ -138,6 +144,8 @@ describe('Rutas por rol', () => {
     ['admin', '/direccion/aeropuertos', true],
     ['admin', '/direccion/horas', true],
     ['admin', '/direccion/combustible', true],
+    ['admin', '/direccion/programacion', true],
+    ['admin', '/mi-programacion', false],
     ['admin', '/configuracion', true],
     ['admin', '/mi-ficha', false],
   ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {

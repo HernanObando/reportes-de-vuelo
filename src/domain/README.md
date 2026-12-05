@@ -40,5 +40,9 @@ Fase 5.2 (ver `docs/decisiones/ADR-0008-servicios-y-combustible.md`):
 - `mantenimiento.ts`: orden del historial de servicios, base de servicio tras editar o eliminar y validación
   del servicio (fecha, horas H:MM, notas).
 - `combustible.ts`: `tanqueadoDelMes` (ya existía) alimenta la pantalla de combustible del mes.
+
+Fase 6 (ver `docs/decisiones/ADR-0009-programacion-de-tripulaciones.md`):
+
+- `programacion.ts`: además, `alternarEstado` (pintar y deshacer), `letraDelDia` y `diasVueloSinVueloReal`.
 - `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
   la aplicación.

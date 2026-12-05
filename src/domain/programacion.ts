@@ -302,3 +302,47 @@ export function efectoDeVueloEnProgramada(estadoPrevio: DiaProgramacion): Efecto
   const aviso = estadoPrevio === 'libre' || estadoPrevio === 'vacaciones' ? estadoPrevio : null
   return { estado: 'vuelo', cambio: true, aviso }
 }
+
+/**
+ * Pintar un día (Fase 6): tocar con el pincel pone ese estado; tocar de nuevo con el mismo
+ * estado lo deja vacío. En la programada así lo pidió Darío (el `paint` del prototipo nunca
+ * vaciaba); en la cumplida es `paintC` (l. 341): vacío = sin ajuste, vuelve a lo calculado.
+ */
+export function alternarEstado(
+  actual: DiaProgramacion,
+  pincel: EstadoProgramacion,
+): DiaProgramacion {
+  return actual === pincel ? null : pincel
+}
+
+const LETRAS_SEMANA = 'DLMXJVS'
+
+/**
+ * Letra del día de la semana (D, L, M, X, J, V, S), como `wdl` (l. 333). `anioMes` es
+ * "AAAA-MM" y `dia` va de 1 a fin de mes. Se calcula en UTC: no depende de la zona horaria.
+ */
+export function letraDelDia(anioMes: string, dia: number): string {
+  const anio = Number(anioMes.slice(0, 4))
+  const mes = Number(anioMes.slice(5, 7))
+  return LETRAS_SEMANA[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()]
+}
+
+/**
+ * Días (1 a n) con VUELO en la programada y sin vuelo reportado, solo los anteriores a hoy
+ * (decisión de Darío, Fase 6: hoy el vuelo puede no estar registrado aún). Pendiente de
+ * ADR-0006: el trigger marca VUELO y nunca lo desmarca, así que el director los corrige.
+ */
+export function diasVueloSinVueloReal(
+  programada: readonly DiaProgramacion[],
+  diasConVuelo: readonly number[],
+  anioMes: string,
+  hoy: string,
+): number[] {
+  const conVuelo = new Set(diasConVuelo)
+  const dias: number[] = []
+  programada.forEach((estado, i) => {
+    const fecha = `${anioMes}-${String(i + 1).padStart(2, '0')}`
+    if (estado === 'vuelo' && !conVuelo.has(i + 1) && fecha < hoy) dias.push(i + 1)
+  })
+  return dias
+}

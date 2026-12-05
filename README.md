@@ -51,6 +51,11 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
     piloto lo ve en solo lectura; la base de servicio sigue al último servicio;
   - combustible tanqueado del mes por aeronave en Dirección.
 
+- Programación de tripulaciones (Fase 6, [ADR-0009](docs/decisiones/ADR-0009-programacion-de-tripulaciones.md)):
+  - Dirección → Programación: programada y cumplida del mes, pintar días, reglas de descanso y de 5
+    asignaciones seguidas en texto, propuesta automática y restablecer cumplida; guardado por lote;
+  - Mi programación para el piloto, en solo lectura.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -156,7 +161,9 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0006](docs/decisiones/ADR-0006-registro-de-vuelo.md): registro de vuelo (Fase 4.1) e historial (4.2);
   - [ADR-0007](docs/decisiones/ADR-0007-panel-y-control-de-horas.md): panel y control de horas (Fase 5.1);
   - [ADR-0008](docs/decisiones/ADR-0008-servicios-y-combustible.md): servicios de mantenimiento y combustible
-    (Fase 5.2).
+    (Fase 5.2);
+  - [ADR-0009](docs/decisiones/ADR-0009-programacion-de-tripulaciones.md): programación de tripulaciones
+    (Fase 6).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

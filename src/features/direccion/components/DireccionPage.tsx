@@ -4,20 +4,23 @@ import estilos from './direccion.module.css'
 
 const RUTA_TABLERO = '/direccion'
 const RUTA_HORAS = '/direccion/horas'
+const RUTA_PROGRAMACION = '/direccion/programacion'
 const RUTA_COMBUSTIBLE = '/direccion/combustible'
 const RUTA_AEROPUERTOS = '/direccion/aeropuertos'
 
 const SECCIONES = [
   { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones' },
   { ruta: RUTA_HORAS, etiqueta: 'Control de horas' },
+  { ruta: RUTA_PROGRAMACION, etiqueta: 'Programación' },
   { ruta: RUTA_COMBUSTIBLE, etiqueta: 'Combustible' },
   { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos' },
 ] as const
 
 /**
  * Dirección (director y admin). Contenedor de sus secciones: tablero de operaciones de la
- * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes), aeropuertos (Fase 3.2)
- * y control de horas (Fase 5.1, pantalla del módulo horas).
+ * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes), aeropuertos (Fase 3.2),
+ * control de horas (Fase 5.1, módulo horas), combustible del mes (Fase 5.2, módulo vuelos)
+ * y programación de tripulaciones (Fase 6, módulo programacion).
  */
 export function DireccionPage() {
   const { pathname } = useLocation()
@@ -29,7 +32,7 @@ export function DireccionPage() {
     <section>
       <EncabezadoPagina
         titulo="Dirección"
-        subtitulo="Tripulantes, certificados y vencimientos; control de horas; combustible del mes; lista de aeropuertos."
+        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos."
       />
       <nav aria-label="Secciones de Dirección" className={estilos.secciones}>
         {SECCIONES.map((s) => (

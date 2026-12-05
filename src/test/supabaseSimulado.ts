@@ -4,7 +4,8 @@
 //     supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
 //   }))
 //
-// Tablas en memoria con las consultas que usa la app: select (columnas), insert, update,
+// Tablas en memoria con las consultas que usa la app: select (columnas), insert, upsert
+// (con onConflict), update,
 // delete, eq, in, gte, lte, order, limit, range, single y maybeSingle, y rpc (funciones de la base). No aplica RLS ni CHECK: la seguridad se
 // prueba contra la base real con el método de la Fase 1.2. Los errores se inyectan con
 // controlSimulado.fallar(...). Storage guarda las rutas de los archivos subidos.
@@ -26,7 +27,7 @@ interface PerfilSimulado {
 type Escuchador = (evento: string, sesion: SesionSimulada | null) => void
 
 export type FilaSimulada = Record<string, unknown>
-type Operacion = 'select' | 'insert' | 'update' | 'delete'
+type Operacion = 'select' | 'insert' | 'upsert' | 'update' | 'delete'
 type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl'
 interface Resultado {
   data: unknown
@@ -135,6 +136,7 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   private columnas: string[] | null = null
   private devolverFilas = false
   private valores: FilaSimulada[] = []
+  private columnasConflicto: string[] = []
   private cambios: FilaSimulada = {}
   private readonly filtros: ((f: FilaSimulada) => boolean)[] = []
   private readonly orden: { columna: string; ascendente: boolean }[] = []
@@ -155,6 +157,13 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   insert(valores: FilaSimulada | FilaSimulada[]) {
     this.operacion = 'insert'
     this.valores = Array.isArray(valores) ? valores : [valores]
+    return this
+  }
+  /** Como postgrest-js: si ya hay una fila con los mismos valores en onConflict, cambia solo las columnas enviadas. */
+  upsert(valores: FilaSimulada | FilaSimulada[], opciones?: { onConflict?: string }) {
+    this.operacion = 'upsert'
+    this.valores = Array.isArray(valores) ? valores : [valores]
+    this.columnasConflicto = (opciones?.onConflict ?? 'id').split(',').map((c) => c.trim())
     return this
   }
   update(cambios: FilaSimulada) {
@@ -232,6 +241,17 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
       case 'insert':
         resultado = this.valores.map(nuevaFila)
         filas.push(...resultado)
+        break
+      case 'upsert':
+        resultado = this.valores.map((valores) => {
+          const existente = filas.find((f) =>
+            this.columnasConflicto.every((c) => f[c] === valores[c]),
+          )
+          if (existente) return Object.assign(existente, valores)
+          const nueva = nuevaFila(valores)
+          filas.push(nueva)
+          return nueva
+        })
         break
       case 'update':
         resultado = filas.filter(coincide)

@@ -1,9 +1,12 @@
 import {
+  alternarEstado,
   calcularCumplida,
   candidatosDeProgramacion,
   diasConVueloReportado,
+  diasVueloSinVueloReal,
   efectoDeVueloEnProgramada,
   estadoDesdePrototipo,
+  letraDelDia,
   maximoAsignacionesConsecutivas,
   proponerProgramacion,
   revisarDescanso,
@@ -240,6 +243,33 @@ describe('proponerProgramacion (autoProg)', () => {
     expect(r.propuestas[1].dias.every((d) => d === 'vacaciones')).toBe(true)
   })
 
+  it.each([28, 29, 30, 31])(
+    'mes de %i días con vacaciones al inicio, en medio y al final: todas cumplen ambas reglas',
+    (n) => {
+      const vacaciones = (desde: number, dias: number) => {
+        const a = Array<DiaProgramacion>(n).fill(null)
+        for (let d = desde; d < desde + dias; d++) a[d] = 'vacaciones'
+        return a
+      }
+      const r = proponerProgramacion(
+        [
+          { id: 'inicio', programadaActual: vacaciones(0, 3) },
+          { id: 'medio', programadaActual: vacaciones(12, 4) },
+          { id: 'final', programadaActual: vacaciones(n - 3, 3) },
+          { id: 'corta', programadaActual: vacaciones(7, 1) },
+          { id: 'sin', programadaActual: Array<DiaProgramacion>(n).fill(null) },
+        ],
+        n,
+      )
+      expect(r.pilotosSinCumplir).toEqual([])
+      for (const p of r.propuestas) {
+        expect(revisarDescanso(p.dias).cumple).toBe(true)
+        expect(maximoAsignacionesConsecutivas(p.dias)).toBeLessThanOrEqual(5)
+      }
+      expect(r.propuestas[1].dias.slice(12, 16)).toEqual(Array(4).fill('vacaciones'))
+    },
+  )
+
   it('sin candidatos (mes imposible) deja todo en BLANCO y reporta a los pilotos', () => {
     const r = proponerProgramacion([{ id: 'x', programadaActual: [] }], 9)
     expect(r.propuestas[0].dias).toEqual(Array(9).fill('blanco'))
@@ -293,5 +323,33 @@ describe('efectoDeVueloEnProgramada (syncProg)', () => {
     [null, true, null],
   ] as const)('antes %j: cambio %s, aviso %j', (antes, cambio, aviso) => {
     expect(efectoDeVueloEnProgramada(antes)).toEqual({ estado: 'vuelo', cambio, aviso })
+  })
+})
+
+describe('alternarEstado (paint / paintC)', () => {
+  it('pone el estado del pincel y, con el mismo estado, deja el día vacío', () => {
+    expect(alternarEstado(null, 'libre')).toBe('libre')
+    expect(alternarEstado('vuelo', 'libre')).toBe('libre')
+    expect(alternarEstado('libre', 'libre')).toBeNull()
+  })
+})
+
+describe('letraDelDia (wdl)', () => {
+  it('da la letra del día de la semana', () => {
+    // 1 de diciembre de 2026 es martes; 6 es domingo; 2 es miércoles (X).
+    expect(letraDelDia('2026-12', 1)).toBe('M')
+    expect(letraDelDia('2026-12', 2)).toBe('X')
+    expect(letraDelDia('2026-12', 6)).toBe('D')
+    expect(letraDelDia('2026-12', 7)).toBe('L')
+    expect(letraDelDia('2028-02', 29)).toBe('M')
+  })
+})
+
+describe('diasVueloSinVueloReal', () => {
+  it('señala VUELO programado sin vuelo, solo antes de hoy', () => {
+    const programada = mes(['vuelo', 4], ['libre', 1], ['vuelo', 2])
+    // Día 2 con vuelo; hoy es el 6: se señalan 1, 3 y 4 (el 6 es hoy y el 7 futuro).
+    expect(diasVueloSinVueloReal(programada, [2], '2026-12', '2026-12-06')).toEqual([1, 3, 4])
+    expect(diasVueloSinVueloReal(programada, [], '2026-12', '2026-11-30')).toEqual([])
   })
 })
