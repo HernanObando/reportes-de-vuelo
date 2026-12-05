@@ -99,6 +99,67 @@ export function rutaDeHoja(partes: Map<string, string>, nombre: string): string 
   return `xl/${destino.replace(/^\/?xl\//, '')}`
 }
 
+export interface FilasDeTabla {
+  /** Filas de la tabla según su rango: encabezado y última fila. */
+  encabezado: number
+  ultima: number
+  /** Criterios de filtro guardados en el autoFilter de la tabla. */
+  criterios: number
+  /** Filas de datos (debajo del encabezado) que exceljs lee con algún valor en A–R. */
+  conDatos: number[]
+  /** Filas de datos que exceljs lee como ocultas. */
+  ocultas: number[]
+}
+
+/**
+ * Lo que ve quien abre el libro en la tabla de una hoja: rango, filtro guardado y filas
+ * visibles u ocultas. Sirve para comprobar que los vuelos se ven y están dentro de la tabla,
+ * no solo que sus valores existen en el XML.
+ */
+export function filasDeTabla(
+  partes: Map<string, string>,
+  excel: ExcelJS.Workbook,
+  nombreHoja: string,
+  nombreTabla?: string,
+): FilasDeTabla {
+  const rutaHoja = rutaDeHoja(partes, nombreHoja)
+  const carpeta = rutaHoja.slice(0, rutaHoja.lastIndexOf('/') + 1)
+  const rels = parsearXml(
+    partes.get(`${carpeta}_rels/${rutaHoja.slice(carpeta.length)}.rels`) ?? '',
+    'rels',
+  )
+  const tablas = elementos(rels, 'Relationship')
+    .filter((r) => (r.getAttribute('Type') ?? '').endsWith('/table'))
+    .map((r) => {
+      const ruta = `xl/tables/${(r.getAttribute('Target') ?? '').split('/').pop()}`
+      return parsearXml(partes.get(ruta) ?? '', ruta).documentElement
+    })
+  const tabla = tablas.find(
+    (t) => nombreTabla === undefined || t.getAttribute('name') === nombreTabla,
+  )
+  if (!tabla) throw new Error(`La hoja «${nombreHoja}» no tiene la tabla ${nombreTabla ?? ''}.`)
+  const [inicio, fin] = (tabla.getAttribute('ref') ?? '').split(':')
+  const encabezado = Number(/\d+$/.exec(inicio)?.[0])
+  const ultima = Number(/\d+$/.exec(fin)?.[0])
+  const hoja = excel.getWorksheet(nombreHoja)
+  if (!hoja) throw new Error(`exceljs no encuentra la hoja «${nombreHoja}».`)
+  const conDatos: number[] = []
+  const ocultas: number[] = []
+  hoja.eachRow({ includeEmpty: true }, (fila, numero) => {
+    if (numero <= encabezado) return
+    if (fila.hidden) ocultas.push(numero)
+    const valores = Array.from({ length: 18 }, (_, i) => fila.getCell(i + 1).value)
+    if (valores.some((v) => v !== null && v !== undefined && v !== '')) conDatos.push(numero)
+  })
+  return {
+    encabezado,
+    ultima,
+    criterios: elementos(tabla, 'filterColumn').length,
+    conDatos,
+    ocultas,
+  }
+}
+
 type ValorExcelJs = ExcelJS.CellValue | undefined
 
 /**

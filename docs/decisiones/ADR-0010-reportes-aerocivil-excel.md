@@ -86,6 +86,17 @@ plantillas.
 - **Celda AG18 roja de ejemplo** en ENERO–OCTUBRE: queda sin relleno.
 - **Nombres** con «Capt.».
 - **Aeronaves sin hoja**: hoja nueva en lugar de dejar sus vuelos fuera.
+- **Vuelos invisibles en «B200 HK900» (segunda revisión).** Los 4 vuelos estaban escritos y dentro del rango
+  de la tabla (A11:R15), y el filtro de la tabla ya no tenía criterios, pero sus filas tenían `hidden="1"`.
+  Causa: la hoja «TEXTRON GRAND CARAVAN HK-5429» de la plantilla se guardó con un filtro activo (Piloto =
+  «ANDRES HERNANDEZ») que oculta 83 filas, entre ellas la 12. La app copiaba los atributos de esa fila 12 como
+  modelo para cada vuelo, incluido `hidden`. Las hojas nuevas se copian de HK-5429, y la hoja HK-5429 misma
+  tenía el mismo fallo (con los datos de prueba no tenía vuelos, por eso no se vio). HK-5124 y HK-5195 no
+  traen filas ocultas. Corrección: las filas nuevas nunca heredan `hidden`. La prueba
+  `los vuelos se ven: filas visibles, dentro de la tabla y sin filtro guardado` (y la generación de
+  `salida-pruebas`) lee el libro con exceljs y comprueba en cada hoja de aeronave y en «Resumen Vuelos» que
+  ninguna fila de datos esté oculta, que todas estén dentro del rango de la tabla y que el filtro no tenga
+  criterios.
 
 ## Prueba manual (guía para Darío)
 

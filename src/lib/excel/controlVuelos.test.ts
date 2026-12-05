@@ -11,6 +11,7 @@ import { elementos, parsearXml } from './libroExcel'
 import {
   abrirConExcelJs,
   estructuraDeHoja,
+  filasDeTabla,
   leerPlantilla,
   numeroDe,
   partesXml,
@@ -225,6 +226,34 @@ describe('libro CONTROL DE VUELOS', () => {
       ),
     ).toBe(estructuraDeHoja(original.get(rutaDeHoja(original, HOJA_5429))!))
     expect(partes.get('xl/styles.xml')).toBe(original.get('xl/styles.xml'))
+  })
+
+  it('los vuelos se ven: filas visibles, dentro de la tabla y sin filtro guardado', async () => {
+    // La hoja HK-5429 de la plantilla trae un filtro guardado (Piloto = ANDRES HERNANDEZ)
+    // que oculta 83 filas, entre ellas la 12; las hojas nuevas se copian de esa hoja.
+    const { excel, partes } = await generar()
+    const esperadas: [string, string | undefined, number[]][] = [
+      [HOJA_5429, undefined, [12, 13]],
+      [HOJA_5124, undefined, [12]],
+      [HOJA_900, undefined, [12]],
+      ['Resumen Vuelos', 'DatosConsolidados', [2, 3, 4, 5]],
+    ]
+    const leidas = esperadas.map(([hoja, tabla]) => ({
+      hoja,
+      ...filasDeTabla(partes, excel, hoja, tabla),
+    }))
+    expect(leidas).toEqual(
+      esperadas.map(([hoja, , filas]) => ({
+        hoja,
+        // La tabla va del encabezado a la última fila con un vuelo…
+        encabezado: filas[0] - 1,
+        ultima: filas[filas.length - 1],
+        criterios: 0,
+        // …todas sus filas tienen un vuelo y ninguna está oculta.
+        conDatos: filas,
+        ocultas: [],
+      })),
+    )
   })
 
   it('aeronave sin hoja (HK900): hoja nueva copiada de la plantilla, con sus vuelos y su tabla', async () => {

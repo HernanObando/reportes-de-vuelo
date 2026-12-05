@@ -7,10 +7,12 @@
 import { controlSimulado, type FilaSimulada } from '@/test/supabaseSimulado'
 import {
   abrirConExcelJs,
+  filasDeTabla,
   generarSalidaDePruebas,
   guardarEnSalida,
   leerJsonDeSalida,
   leerPlantilla,
+  partesXml,
   type NombrePlantilla,
 } from '@/lib/excel/paraPruebas'
 import { consultarDatosDeReportes, generarArchivo } from './reportesService'
@@ -47,6 +49,22 @@ describe.runIf(generarSalidaDePruebas())(
           `${ruta} · ${excel.worksheets.length} hojas · avisos: ${archivo.avisos.join(' ') || 'ninguno'}`,
         )
         expect(excel.worksheets.length).toBeGreaterThan(0)
+        if (libro === 'control') {
+          // Los vuelos se ven: ninguna fila oculta y todas dentro de la tabla de su hoja.
+          const partes = await partesXml(archivo.datos)
+          for (const hoja of excel.worksheets.map((w) => w.name).filter((n) => n !== 'DASHBOARD')) {
+            const tabla = hoja === 'Resumen Vuelos' ? 'DatosConsolidados' : undefined
+            const estado = filasDeTabla(partes, excel, hoja, tabla)
+            console.info(
+              `  ${hoja}: filas con datos ${estado.conDatos.join(', ') || 'ninguna'}; tabla hasta ${estado.ultima}`,
+            )
+            expect(estado.ocultas).toEqual([])
+            for (const fila of estado.conDatos) {
+              expect(fila).toBeGreaterThan(estado.encabezado)
+              expect(fila).toBeLessThanOrEqual(estado.ultima)
+            }
+          }
+        }
       }
       vi.unstubAllGlobals()
     })

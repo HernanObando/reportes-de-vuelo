@@ -436,9 +436,16 @@ export class HojaExcel {
     return estilos
   }
 
-  /** Copia de la fila (sin celdas) para crear filas nuevas con su alto y atributos. */
+  /**
+   * Copia de la fila (sin celdas) para crear filas nuevas con su alto y atributos, siempre
+   * visible: la plantilla puede traer la fila oculta por un filtro guardado (la hoja HK-5429
+   * de CONTROL oculta 83 filas con el filtro Piloto = ANDRES HERNANDEZ), y las filas nuevas
+   * heredarían ese `hidden`.
+   */
   modeloDeFila(numero: number): Element | undefined {
-    return (this.fila(numero, false)?.cloneNode(false) as Element | undefined) ?? undefined
+    const modelo = this.fila(numero, false)?.cloneNode(false) as Element | undefined
+    modelo?.removeAttribute('hidden')
+    return modelo
   }
 
   /** Crea la fila (vacía) con los atributos del modelo, si aún no existe. */
