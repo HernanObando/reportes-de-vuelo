@@ -56,6 +56,13 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
     asignaciones seguidas en texto, propuesta automática y restablecer cumplida; guardado por lote;
   - Mi programación para el piloto, en solo lectura.
 
+- Reportes Aerocivil en Excel (Fase 7.1, [ADR-0010](docs/decisiones/ADR-0010-reportes-aerocivil-excel.md)):
+  - Dirección → Aerocivil → Reportes (director y admin): CONTROL DE VUELOS, HORAS DE PILOTOS y
+    PROGRAMACIÓN (programada y cumplida) del mes elegido sobre las plantillas de la compañía, con vista
+    previa;
+  - encabezado con el código y la revisión de Configuración; nivel de fatiga en verde, ámbar o rojo; hojas
+    extra cuando hay más de 5 pilotos.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -163,7 +170,9 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0008](docs/decisiones/ADR-0008-servicios-y-combustible.md): servicios de mantenimiento y combustible
     (Fase 5.2);
   - [ADR-0009](docs/decisiones/ADR-0009-programacion-de-tripulaciones.md): programación de tripulaciones
-    (Fase 6).
+    (Fase 6);
+  - [ADR-0010](docs/decisiones/ADR-0010-reportes-aerocivil-excel.md): reportes Aerocivil en Excel (Fase 7.1),
+    con la guía de la prueba manual.
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

@@ -30,3 +30,5 @@ coverage
 graphify-out/
 Reporte de Vuelos/
 docs/referencia/
+# Libros de Excel generados para revisar a mano (Fase 7.1)
+salida-pruebas/

@@ -7,6 +7,7 @@ const RUTA_HORAS = '/direccion/horas'
 const RUTA_PROGRAMACION = '/direccion/programacion'
 const RUTA_COMBUSTIBLE = '/direccion/combustible'
 const RUTA_AEROPUERTOS = '/direccion/aeropuertos'
+const RUTA_AEROCIVIL = '/direccion/aerocivil'
 
 const SECCIONES = [
   { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones' },
@@ -14,13 +15,15 @@ const SECCIONES = [
   { ruta: RUTA_PROGRAMACION, etiqueta: 'Programación' },
   { ruta: RUTA_COMBUSTIBLE, etiqueta: 'Combustible' },
   { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos' },
+  { ruta: RUTA_AEROCIVIL, etiqueta: 'Aerocivil' },
 ] as const
 
 /**
  * Dirección (director y admin). Contenedor de sus secciones: tablero de operaciones de la
  * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes), aeropuertos (Fase 3.2),
- * control de horas (Fase 5.1, módulo horas), combustible del mes (Fase 5.2, módulo vuelos)
- * y programación de tripulaciones (Fase 6, módulo programacion).
+ * control de horas (Fase 5.1, módulo horas), combustible del mes (Fase 5.2, módulo vuelos),
+ * programación de tripulaciones (Fase 6, módulo programacion) y reportes para la Aerocivil
+ * (Fase 7.1, módulo aerocivil).
  */
 export function DireccionPage() {
   const { pathname } = useLocation()
@@ -32,7 +35,7 @@ export function DireccionPage() {
     <section>
       <EncabezadoPagina
         titulo="Dirección"
-        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos."
+        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos; reportes para la Aerocivil."
       />
       <nav aria-label="Secciones de Dirección" className={estilos.secciones}>
         {SECCIONES.map((s) => (

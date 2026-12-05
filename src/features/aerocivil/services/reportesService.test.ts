@@ -1,0 +1,231 @@
+import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
+import { abrirConExcelJs, leerPlantilla, type NombrePlantilla } from '@/lib/excel/paraPruebas'
+import { consultarDatosDeReportes, generarArchivo } from './reportesService'
+
+vi.mock('@/lib/supabase', async () => ({
+  supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
+}))
+
+const PLANTILLAS: NombrePlantilla[] = ['control-vuelos', 'horas-pilotos', 'programacion-pilotos']
+
+/** fetch del navegador simulado: sirve la plantilla de src/assets según la URL. */
+function servirPlantillas() {
+  const pedidas: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      pedidas.push(url)
+      const nombre = PLANTILLAS.find((p) => url.includes(p))
+      if (!nombre) return { ok: false, arrayBuffer: async () => new ArrayBuffer(0) }
+      const bytes = leerPlantilla(nombre)
+      return { ok: true, arrayBuffer: async () => bytes.slice().buffer }
+    }),
+  )
+  return pedidas
+}
+
+function vuelo(id: string, fecha: string, aeronave = 'a1') {
+  return {
+    id,
+    fecha,
+    numero_hoja: '7',
+    aeronave_id: aeronave,
+    origen: 'SKBO',
+    destino: 'SKAR',
+    hora_encendido: '08:00:00',
+    hora_apagado: '09:00:00',
+    hora_despegue: '08:10:00',
+    hora_aterrizaje: '08:50:00',
+    tiempo_total_min: 60,
+    tiempo_vuelo_min: 40,
+    piloto_id: 't-ana',
+    copiloto_id: 't-beto',
+    operador: 'OPERADOR',
+    observaciones: null,
+  }
+}
+
+function sembrar() {
+  controlSimulado.sembrar('compania', [
+    {
+      id: 'c1',
+      codigo_control_vuelos: 'CV-1',
+      revision_control_vuelos: 'Rev. 2',
+      fecha_revision_control_vuelos: 'Mayo de 2026',
+      codigo_horas: 'H-1',
+      revision_horas: 'Rev. H',
+      fecha_revision_horas: 'Junio de 2026',
+      codigo_programacion: 'P-1',
+      revision_programacion: 'Rev. P',
+      fecha_revision_programacion: 'Julio de 2026',
+    },
+  ])
+  controlSimulado.sembrar('aeronaves', [
+    { id: 'a1', matricula: 'HK900', modelo: 'C208B' },
+    { id: 'a2', matricula: 'HK-5429', modelo: 'C208B' },
+  ])
+  controlSimulado.sembrar('tripulantes_directorio', [
+    { id: 't-beto', nombre: 'Beto Copiloto', cargo: 'copiloto', activo: true },
+    { id: 't-ana', nombre: 'Ana Piloto', cargo: 'piloto', activo: true },
+    { id: 't-oscar', nombre: 'Óscar Operador', cargo: 'operador', activo: true },
+    { id: null, nombre: null, cargo: null, activo: null },
+  ])
+  controlSimulado.sembrar('vuelos', [
+    vuelo('v0', '2025-10-31'), // fuera de la ventana
+    vuelo('v1', '2025-11-01'), // trimestre de enero
+    vuelo('v2', '2026-12-04'),
+    vuelo('v3', '2026-12-05', 'a2'),
+  ])
+  controlSimulado.sembrar('horas_importadas', [
+    { id: 'h1', tripulante_id: 't-ana', fecha: '2026-03-02', minutos: 45 },
+  ])
+  controlSimulado.sembrar('programacion_dias', [
+    {
+      id: 'p0',
+      tripulante_id: 't-ana',
+      fecha: '2025-12-31',
+      estado_programado: 'libre',
+      estado_cumplido: null,
+    },
+    {
+      id: 'p1',
+      tripulante_id: 't-ana',
+      fecha: '2026-12-02',
+      estado_programado: 'vuelo',
+      estado_cumplido: 'reserva',
+    },
+  ])
+}
+
+beforeEach(() => {
+  controlSimulado.reiniciar()
+  vi.unstubAllGlobals()
+})
+
+describe('consultarDatosDeReportes', () => {
+  it('lee la configuración, la flota, los tripulantes y los datos del año', async () => {
+    sembrar()
+    const datos = await consultarDatosDeReportes(2026)
+    expect(datos.encabezados).toEqual({
+      control: { codigo: 'CV-1', revision: 'Rev. 2', fechaRevision: 'Mayo de 2026' },
+      horas: { codigo: 'H-1', revision: 'Rev. H', fechaRevision: 'Junio de 2026' },
+      programacion: { codigo: 'P-1', revision: 'Rev. P', fechaRevision: 'Julio de 2026' },
+    })
+    expect(datos.aeronaves.map((a) => a.matricula)).toEqual(['HK-5429', 'HK900'])
+    expect(datos.tripulantes.map((t) => t.nombre)).toEqual([
+      'Ana Piloto',
+      'Beto Copiloto',
+      'Óscar Operador',
+    ])
+    expect(datos.pilotos.map((t) => t.nombre)).toEqual(['Ana Piloto', 'Beto Copiloto'])
+    // Desde el 1 de noviembre del año anterior (trimestre de enero).
+    expect(datos.vuelos.map((v) => v.fecha)).toEqual(['2025-11-01', '2026-12-04', '2026-12-05'])
+    expect(datos.vuelos[0]).toMatchObject({
+      numeroHoja: '7',
+      horaEncendido: '08:00:00',
+      tiempoTotalMin: 60,
+      copilotoId: 't-beto',
+    })
+    expect(datos.importadas).toEqual([{ tripulanteId: 't-ana', fecha: '2026-03-02', minutos: 45 }])
+    expect(datos.programacion).toEqual([
+      {
+        tripulanteId: 't-ana',
+        fecha: '2026-12-02',
+        estadoProgramado: 'vuelo',
+        estadoCumplido: 'reserva',
+      },
+    ])
+  })
+
+  it('sin configuración de la compañía o con error de la base lanza un error en español', async () => {
+    sembrar()
+    controlSimulado.vaciar('compania')
+    await expect(consultarDatosDeReportes(2026)).rejects.toThrow(
+      'Falta la configuración de la compañía',
+    )
+    sembrar()
+    controlSimulado.fallar('aeronaves', 'select', errorPostgrest('42501'))
+    await expect(consultarDatosDeReportes(2026)).rejects.toMatchObject({ name: 'ErrorDeDatos' })
+  })
+})
+
+describe('generarArchivo', () => {
+  const ahora = new Date('2026-12-05T14:00:00Z') // 09:00 en Bogotá
+
+  it('CONTROL DE VUELOS: nombre, aviso de aeronave sin hoja y encabezado de Configuración', async () => {
+    sembrar()
+    const pedidas = servirPlantillas()
+    const datos = await consultarDatosDeReportes(2026)
+    const archivo = await generarArchivo('control', '2026-12', datos, ahora)
+    expect(pedidas[0]).toContain('control-vuelos')
+    expect(archivo.nombre).toBe('CONTROL_VUELOS_2026-12.xlsx')
+    expect(archivo.avisos).toEqual([
+      'Aeronaves sin hoja en la plantilla (sus vuelos no salen en el libro): HK900.',
+    ])
+    const excel = await abrirConExcelJs(archivo.datos)
+    const hoja = excel.getWorksheet('TEXTRON GRAND CARAVAN HK-5429')!
+    expect(hoja.getCell('I5').value).toBe('CV-1')
+    expect(hoja.getCell('I6').value).toBe('Rev. 2 Mayo de 2026')
+    expect(hoja.getCell('F12').value).toBe('HK-5429')
+    expect(hoja.getCell('O12').value).toBe('Ana Piloto')
+    expect(hoja.getCell('P12').value).toBe('Beto Copiloto')
+    expect(excel.getWorksheet('DASHBOARD')!.getCell('B3').value).toBe(
+      'Última actualización: 05/12/2026 09:00',
+    )
+  })
+
+  async function datosConPlantillas() {
+    sembrar()
+    servirPlantillas()
+    return consultarDatosDeReportes(2026)
+  }
+
+  it('HORAS: pilotos del mes y meses anteriores, encabezado de horas', async () => {
+    const datos = await datosConPlantillas()
+    const horas = await generarArchivo('horas', '2026-12', datos, ahora)
+    expect(horas.nombre).toBe('HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.xlsx')
+    const libroHoras = await abrirConExcelJs(horas.datos)
+    expect(libroHoras.getWorksheet('DICIEMBRE')!.getCell('A10').value).toBe('Ana Piloto')
+    expect(libroHoras.getWorksheet('DICIEMBRE')!.getCell('X4').value).toBe('H-1')
+    expect(libroHoras.getWorksheet('MARZO')!.getCell('A10').value).toBe('Ana Piloto')
+  })
+
+  it('PROGRAMACIÓN CUMPLIDA: título y ajuste del director', async () => {
+    const datos = await datosConPlantillas()
+    const cumplida = await generarArchivo('cumplida', '2026-12', datos, ahora)
+    expect(cumplida.nombre).toBe('PROGRAMACION_PILOTOS_CUMPLIDA_2026-12.xlsx')
+    const dic = (await abrirConExcelJs(cumplida.datos)).getWorksheet('DIC')!
+    expect(dic.getCell('H1').value).toBe('PROGRAMACION CUMPLIDA PILOTOS  DICIEMBRE 2026')
+    expect(dic.getCell('C10').value).toBe('R')
+  })
+
+  it('PROGRAMACIÓN programada: título, lo programado y el código', async () => {
+    const datos = await datosConPlantillas()
+    const programada = await generarArchivo('programada', '2026-12', datos, ahora)
+    expect(programada.nombre).toBe('PROGRAMACION_PILOTOS_2026-12.xlsx')
+    const dicP = (await abrirConExcelJs(programada.datos)).getWorksheet('DIC')!
+    expect(dicP.getCell('H1').value).toBe('PROGRAMACION PILOTOS  DICIEMBRE 2026')
+    expect(dicP.getCell('C10').value).toBe('V')
+    expect(dicP.getCell('X4').value).toBe('Codigo: P-1')
+  })
+
+  it('errores de la plantilla: sin conexión, no encontrada o con otro formato', async () => {
+    sembrar()
+    const datos = await consultarDatosDeReportes(2026)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(generarArchivo('control', '2026-12', datos, ahora)).rejects.toThrow(
+      'No se pudo descargar la plantilla. Revisa la conexión',
+    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+    await expect(generarArchivo('horas', '2026-12', datos, ahora)).rejects.toThrow(
+      'No se pudo descargar la plantilla del reporte.',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+    )
+    await expect(generarArchivo('cumplida', '2026-12', datos, ahora)).rejects.toThrow(
+      'La plantilla del reporte no tiene el formato esperado',
+    )
+  })
+})

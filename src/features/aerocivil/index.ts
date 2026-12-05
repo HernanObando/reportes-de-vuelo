@@ -1,1 +1,3 @@
-export {}
+// Módulo aerocivil (Fase 7.1, ADR-0010): reportes mensuales para la Aerocivil en Excel con las
+// plantillas de la compañía. Se llega desde Dirección → Aerocivil → Reportes.
+export { ReportesAerocivilPage } from './components/ReportesAerocivilPage'

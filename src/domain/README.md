@@ -46,3 +46,9 @@ Fase 6 (ver `docs/decisiones/ADR-0009-programacion-de-tripulaciones.md`):
 - `programacion.ts`: además, `alternarEstado` (pintar y deshacer), `letraDelDia` y `diasVueloSinVueloReal`.
 - `__legacy__/prototipo-operativo.ts`: copia literal para `paridad-operativa.test.ts`. No usar desde
   la aplicación.
+
+Fase 7.1 (ver `docs/decisiones/ADR-0010-reportes-aerocivil-excel.md`):
+
+- `reportesAerocivil.ts`: datos de los libros de Excel para la Aerocivil (filas de CONTROL DE VUELOS,
+  horas y nivel de fatiga de HORAS, letras de PROGRAMACIÓN programada y cumplida), grupos de 5 pilotos por
+  hoja, títulos y nombres de archivo.

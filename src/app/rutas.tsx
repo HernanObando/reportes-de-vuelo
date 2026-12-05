@@ -14,6 +14,7 @@ import { ControlHorasPage, HorasPage } from '@/features/horas'
 import { MiProgramacionPage, ProgramacionPage } from '@/features/programacion'
 import { MantenimientoPage, ServiciosAeronavePage } from '@/features/mantenimiento'
 import { AeropuertosPage, DireccionPage } from '@/features/direccion'
+import { ReportesAerocivilPage } from '@/features/aerocivil'
 import { ConfiguracionPage } from '@/features/configuracion'
 import {
   FichaTripulantePage,
@@ -135,6 +136,8 @@ export const rutas: RouteObject[] = [
               { path: 'programacion', element: <ProgramacionPage /> },
               { path: 'combustible', element: <CombustiblePage /> },
               { path: 'aeropuertos', element: <AeropuertosPage /> },
+              { path: 'aerocivil', element: <Navigate to="reportes" replace /> },
+              { path: 'aerocivil/reportes', element: <ReportesAerocivilPage /> },
             ],
           },
           {

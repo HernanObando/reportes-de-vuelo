@@ -13,4 +13,9 @@ Contenido actual:
   español. Los services lo usan con `aErrorDeDatos` (Fase 3.1, ADR-0005).
 - `archivos.ts`: `nombreDeArchivoSeguro` para las rutas de Storage, sin tildes ni espacios (Fase 3.1).
 
-Pendiente: generación de Excel y PDF con las plantillas de `docs/plantillas/` (Fase 7).
+- `excel/`: libros de Excel sobre las plantillas de la compañía (Fase 7.1, ADR-0010). `libroExcel.ts` abre
+  el `.xlsx` con jszip y escribe solo valores en las celdas; `controlVuelos.ts`, `horasPilotos.ts` y
+  `programacionPilotos.ts` llenan cada plantilla. Se carga solo al descargar (`import('@/lib/excel')`).
+  `paraPruebas.ts` es solo para las pruebas (lee las plantillas del disco y abre los libros con exceljs).
+
+Pendiente: PDF con las plantillas (Fase 7.2).
