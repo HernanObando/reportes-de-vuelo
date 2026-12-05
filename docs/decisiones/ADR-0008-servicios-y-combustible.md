@@ -51,3 +51,91 @@ Bloque SQL que siempre termina con una excepción (se deshace todo). Director en
 insertar servicio A (100) → base 100; insertar B (200) → 200; editar B a 250 → 250; eliminar B → 100;
 los documentos de B caen en cascada. Piloto: insertar rechazado por RLS, `update` 0 filas, `delete` 0 filas,
 ve los 2 servicios, 0 documentos. Después: 0 servicios, 0 adjuntos, base de HK901 en 44400.
+
+## Decisiones de Darío tras la prueba manual de la Fase 5.2
+
+1. **Documentos de servicio:** el piloto **no** los ve (se mantiene la RLS actual).
+2. **La base de servicio sale siempre del servicio más reciente por fecha** (al insertar, editar o
+   eliminar). Diseño propuesto, **pendiente de aprobación** (Darío respondió «No aplicar aún»).
+   - **Qué pasa hoy al eliminar el único servicio:** la base se queda en las horas del servicio borrado (la
+     aeronave sigue «Al día» sin servicios) y la base original **se pierde** de `aeronaves`; solo queda en la
+     tabla `auditoria`. Caso real: en la prueba manual, HK901 pasó de 44400 a 48000 al registrar el servicio
+     y siguió en 48000 tras eliminarlo (0 servicios). El paso 6 de la guía de la 5.2 decía que volvía a
+     44400: era **incorrecto**.
+   - **Propuesta:** columna `aeronaves.servicio_base_inicial_min` (base anterior a cualquier servicio). Con
+     servicios, la base es la del más reciente (fecha, luego creación, luego id); sin servicios, vuelve a la
+     base inicial. En «Editar aeronave», «Horas al último servicio» se bloquea si hay servicios.
+   - Al aplicarla, restaurar HK901 a 44400 (valor de la auditoría; decisión de Darío).
+3. **Claves foráneas** `vuelos.origen/destino → aeropuertos.codigo_oaci`: pendientes de Duvan.
+
+### SQL propuesto (no aplicado)
+
+```sql
+-- 1. Base sin servicios ("horas al último servicio" antes de registrar servicios en la app)
+alter table public.aeronaves
+  add column servicio_base_inicial_min integer not null default 0
+    check (servicio_base_inicial_min >= 0);
+
+do $$ begin
+  if exists (select 1 from public.servicios_mantenimiento) then
+    raise exception 'Hay servicios registrados: revisar el relleno antes de aplicar';
+  end if;
+end $$;
+update public.aeronaves set servicio_base_inicial_min = servicio_base_min;
+
+-- 2. Aeronaves: con servicios, la base SIEMPRE es la del más reciente;
+--    sin servicios, lo que se escriba es también la base inicial.
+create or replace function privado.fijar_base_de_servicio()
+returns trigger language plpgsql set search_path = '' as $$
+declare v_horas integer;
+begin
+  select s.horas_aeronave_min into v_horas
+  from public.servicios_mantenimiento s
+  where s.aeronave_id = new.id
+  order by s.fecha desc, s.created_at desc, s.id desc
+  limit 1;
+  if found then
+    new.servicio_base_min := v_horas;
+  else
+    new.servicio_base_inicial_min := new.servicio_base_min;
+  end if;
+  return new;
+end; $$;
+
+create trigger fijar_base_de_servicio
+  before insert or update of servicio_base_min on public.aeronaves
+  for each row execute function privado.fijar_base_de_servicio();
+
+-- 3. Servicios: una sola regla al insertar, editar o eliminar.
+create or replace function privado.recalcular_servicio_base()
+returns trigger language plpgsql set search_path = '' as $$
+declare v_aeronave uuid;
+begin
+  foreach v_aeronave in array case tg_op
+      when 'INSERT' then array[new.aeronave_id]
+      when 'DELETE' then array[old.aeronave_id]
+      else array[old.aeronave_id, new.aeronave_id] end loop
+    update public.aeronaves a
+    set servicio_base_min = coalesce(
+      (select s.horas_aeronave_min from public.servicios_mantenimiento s
+       where s.aeronave_id = a.id
+       order by s.fecha desc, s.created_at desc, s.id desc limit 1),
+      a.servicio_base_inicial_min)
+    where a.id = v_aeronave;
+  end loop;
+  return null;
+end; $$;
+
+drop trigger actualizar_servicio_base on public.servicios_mantenimiento;
+drop function privado.actualizar_servicio_base();
+drop trigger recalcular_servicio_base on public.servicios_mantenimiento;
+create trigger recalcular_servicio_base
+  after insert or update of fecha, horas_aeronave_min, aeronave_id or delete
+  on public.servicios_mantenimiento
+  for each row execute function privado.recalcular_servicio_base();
+
+revoke execute on function
+  privado.fijar_base_de_servicio(),
+  privado.recalcular_servicio_base()
+from public;
+```
