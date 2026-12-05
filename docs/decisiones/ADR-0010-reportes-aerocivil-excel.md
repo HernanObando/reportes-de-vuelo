@@ -1,6 +1,6 @@
 # ADR-0010 — Reportes Aerocivil en Excel (Fase 7.1)
 
-Estado: aceptada, con las correcciones de la revisión de Darío. Sigue el patrón de
+Estado: aceptada y **aprobada por Darío** tras su revisión de los libros en Excel (5 de diciembre de 2026). Sigue el patrón de
 [ADR-0005](ADR-0005-patron-pantallas.md). Las cuentas viven en `src/domain/reportesAerocivil.ts` (100 % de
 cobertura) y usan las reglas de horas, límites y programación ya existentes (ADR-0003, ADR-0004, ADR-0009). La
 escritura del Excel vive en `src/lib/excel/`. Referencia del prototipo: `genXLSX` y las funciones de las tres
@@ -41,7 +41,8 @@ plantillas.
    Darío). También se llena la fecha del DASHBOARD («Última actualización: DD/MM/AAAA HH:MM», hora de Bogotá).
 5. **Aeronaves sin hoja en la plantilla (decisión de Darío, revisión):** la plantilla trae una hoja por aeronave
    de la flota real (HK-5429, HK-5124, HK-5195). Llevan hoja las aeronaves **activas** de la flota y las que
-   tienen **vuelos** en el periodo (aunque estén inactivas). Si una no tiene hoja, se agrega copiando la
+   tienen **vuelos** en el periodo (aunque estén inactivas); una activa sin vuelos lleva su hoja vacía (aprobado
+   por Darío). Si una no tiene hoja, se agrega copiando la
    primera hoja de aeronave de la plantilla, con su formato, encabezado y tabla, sin los datos de ejemplo:
    - nombre «<modelo> <matrícula>» («B200 HK900»), con las reglas de Excel (máximo 31 caracteres, sin
      `: \ / ? * [ ]`, sin repetir);
@@ -68,7 +69,7 @@ plantillas.
    usa la misma regla de la app (`calcularCumplida`). Salen los pilotos y copilotos con algún estado en el mes.
 9. **Nombres (decisión de Darío, revisión):** «Capt.» antes del nombre de todos los pilotos y copilotos en los
    tres libros y en la vista previa («Capt. PRUEBA Piloto», «Capt. PRUEBA Copiloto»). No se repite si el nombre
-   ya empieza con «Capt». La columna Operador de CONTROL es el texto del vuelo y va sin prefijo.
+   ya empieza con «Capt». La columna Operador de CONTROL es el texto del vuelo y va sin prefijo (aprobado por Darío).
 10. **Código de HORAS (confirmado por Darío):** `4_XCL_AVI_COL_BOG_012`, el de Configuración.
 
 ## Correcciones de la revisión de Darío
@@ -131,9 +132,12 @@ Sin esa variable, la prueba se omite en `npm run test`.
   matrículas de la plantilla sin guion («HK5429») y sus modelos («C208B», «PA31», «PA31T»). Una aeronave nueva
   no aparece en esos bloques, pero sí en los totales del DASHBOARD. Una matrícula registrada con guion
   («HK-5429») tampoco la cuentan esos bloques. Cambiarlos sería cambiar el diseño de la plantilla.
+  **Pendiente para la Fase 9 (decisión de Darío):** cargar las matrículas reales escritas como en la plantilla
+  o comparar sin guion.
 - Las listas de festivos de la plantilla de PROGRAMACIÓN quedan como vienen.
 - `exceljs` (solo desarrollo) suma avisos moderados de `npm audit` por dependencias suyas; no llega al build.
 
 ## Pendiente
 
 - PDF de los reportes: Fase 7.2. Cartas y archivo: Fase 7.3.
+- Bloques por aeronave de «Resumen Vuelos»: Fase 9 (ver «Observaciones para revisar»).
