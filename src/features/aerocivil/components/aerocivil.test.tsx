@@ -40,7 +40,9 @@ function sembrar() {
       fecha_revision_programacion: 'Abril de 2025',
     },
   ])
-  controlSimulado.sembrar('aeronaves', [{ id: 'a1', matricula: 'HK900', modelo: 'C208B' }])
+  controlSimulado.sembrar('aeronaves', [
+    { id: 'a1', matricula: 'HK900', modelo: 'C208B', activa: true },
+  ])
   controlSimulado.sembrar('tripulantes_directorio', [
     { id: 't-ana', nombre: 'Ana Piloto', cargo: 'piloto', activo: true },
     { id: 't-oscar', nombre: 'Óscar Operador', cargo: 'operador', activo: true },
@@ -114,9 +116,11 @@ describe('Aerocivil → Reportes', () => {
     expect(within(vuelos).getByText('HK900')).toBeInTheDocument()
     expect(within(vuelos).getByText('5:00')).toBeInTheDocument()
     expect(within(vuelos).getByText('4:40')).toBeInTheDocument()
+    // Como en el Excel: «Capt.» antes del nombre.
+    expect(within(vuelos).getByText('Capt. Ana Piloto')).toBeInTheDocument()
 
     const horas = screen.getByRole('region', { name: 'Horas por piloto · diciembre de 2026' })
-    const fila = within(horas).getByRole('row', { name: /Ana Piloto/ })
+    const fila = within(horas).getByRole('row', { name: /Capt\. Ana Piloto/ })
     // 5 h en un día: 55 % del límite diario de 9 h → ámbar.
     expect(fila).toHaveTextContent('AMBAR 55 %')
     expect(within(horas).queryByText('Óscar Operador')).not.toBeInTheDocument()
@@ -125,7 +129,7 @@ describe('Aerocivil → Reportes', () => {
       name: 'Programación cumplida · diciembre de 2026',
     })
     const celdas = within(
-      within(programacion).getByRole('row', { name: /Ana Piloto/ }),
+      within(programacion).getByRole('row', { name: /Capt\. Ana Piloto/ }),
     ).getAllByRole('cell')
     // Día 2 programado LIBRE; día 4 con vuelo reportado → V.
     expect(celdas[1]).toHaveTextContent('L')
@@ -150,7 +154,7 @@ describe('Aerocivil → Reportes', () => {
     simulado.generarArchivo.mockResolvedValue({
       nombre: 'CONTROL_VUELOS_2026-12.xlsx',
       datos,
-      avisos: ['Aeronaves sin hoja en la plantilla (sus vuelos no salen en el libro): HK900.'],
+      avisos: ['Se agregó una hoja para las aeronaves que no tenían: «C208B HK900».'],
     })
     renderizar()
     elegirMes('2026-12')
@@ -160,7 +164,7 @@ describe('Aerocivil → Reportes', () => {
     expect(
       await screen.findByText('Se descargó CONTROL_VUELOS_2026-12.xlsx.', {}, ESPERA),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Aeronaves sin hoja en la plantilla/)).toBeInTheDocument()
+    expect(screen.getByText(/Se agregó una hoja para las aeronaves/)).toBeInTheDocument()
     const [libro, mes, datosDelAnio, ahora] = simulado.generarArchivo.mock.calls[0]
     expect([libro, mes, datosDelAnio.anio, datosDelAnio.encabezados.control.codigo]).toEqual([
       'control',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HorasImportadasDia, RegistroHoras, VueloParaHoras } from './horas'
 import {
   acumuladosAlCierreDelMes,
+  aeronavesDelControl,
   filasDeControl,
   finDelMes,
   fraccionDeHora,
@@ -17,7 +18,9 @@ import {
   mesesDelAnio,
   momentoDeGeneracion,
   nombreDeArchivo,
+  nombreDeHojaDeAeronave,
   nombreDeHojaDelGrupo,
+  nombreEnReporte,
   normalizarMatricula,
   programacionDelMes,
   serialDeFecha,
@@ -49,8 +52,8 @@ const vuelo = (cambios: Partial<VueloParaReporte>): VueloParaReporte => ({
 })
 
 const aeronaves = [
-  { id: 'a1', matricula: 'HK900', modelo: 'C208B' },
-  { id: 'a2', matricula: 'HK901', modelo: null },
+  { id: 'a1', matricula: 'HK900', modelo: 'C208B', activa: true },
+  { id: 'a2', matricula: 'HK901', modelo: null, activa: false },
 ]
 const tripulantes = [
   { id: 'p1', nombre: 'PRUEBA Piloto' },
@@ -120,6 +123,44 @@ describe('fechas, horas y nombres de Excel', () => {
   })
 })
 
+describe('nombres de los tripulantes y de las hojas nuevas de aeronave', () => {
+  it('«Capt.» antes del nombre de pilotos y copilotos, sin repetirlo', () => {
+    expect(nombreEnReporte('PRUEBA Copiloto')).toBe('Capt. PRUEBA Copiloto')
+    expect(nombreEnReporte('  Ana Pérez ')).toBe('Capt. Ana Pérez')
+    expect(nombreEnReporte('Capt. Ana Pérez')).toBe('Capt. Ana Pérez')
+    expect(nombreEnReporte('CAPT Ana')).toBe('CAPT Ana')
+    expect(nombreEnReporte('Captain Ana')).toBe('Capt. Captain Ana')
+    expect(nombreEnReporte('  ')).toBe('')
+  })
+
+  it('hoja nueva: «<modelo> <matrícula>», válida para Excel y sin repetir', () => {
+    expect(nombreDeHojaDeAeronave('HK900', 'B200', [])).toBe('B200 HK900')
+    expect(nombreDeHojaDeAeronave('HK901', null, [])).toBe('HK901')
+    expect(nombreDeHojaDeAeronave('HK-1', "'A/B:C*[D]?\\E'", [])).toBe('A B C D E HK-1')
+    const largo = nombreDeHojaDeAeronave('HK5555', 'TEXTRON GRAND CARAVAN EX 208B', [])
+    expect(largo).toBe('TEXTRON GRAND CARAVAN EX HK5555')
+    expect(largo).toHaveLength(31)
+    expect(nombreDeHojaDeAeronave('', '', [])).toBe('AERONAVE')
+    expect(nombreDeHojaDeAeronave('HK900', 'B200', ['b200 hk900'])).toBe('B200 HK900 (2)')
+    expect(
+      nombreDeHojaDeAeronave('HK5555', 'TEXTRON GRAND CARAVAN EX 208B', [
+        largo,
+        `${largo.slice(0, 27)} (2)`,
+      ]),
+    ).toBe('TEXTRON GRAND CARAVAN EX HK (3)')
+  })
+
+  it('llevan hoja las aeronaves activas y las inactivas con vuelos', () => {
+    const flota = [
+      { id: 'a1', matricula: 'HK900', modelo: 'B200', activa: true },
+      { id: 'a2', matricula: 'HK-901', modelo: null, activa: false },
+      { id: 'a3', matricula: 'HK902', modelo: null, activa: false },
+    ]
+    const filas = filasDeControl([vuelo({ aeronaveId: 'a2' })], flota, tripulantes, '2026-12')
+    expect(aeronavesDelControl(flota, filas).map((a) => a.matricula)).toEqual(['HK900', 'HK-901'])
+  })
+})
+
 describe('CONTROL DE VUELOS', () => {
   it('toma el año hasta fin del mes, en orden de fecha y encendido, numerado por aeronave', () => {
     const filas = filasDeControl(
@@ -175,8 +216,8 @@ describe('CONTROL DE VUELOS', () => {
       matricula: 'HK900',
       origen: 'SKBO',
       destino: 'SKAR',
-      piloto: 'PRUEBA Piloto',
-      copiloto: 'PRUEBA Copiloto',
+      piloto: 'Capt. PRUEBA Piloto',
+      copiloto: 'Capt. PRUEBA Copiloto',
       operador: 'PEDRO MORA',
       observaciones: 'SURVEY',
     })
@@ -305,7 +346,11 @@ describe('HORAS DIARIAS, QUINCENALES Y MENSUALES', () => {
 
   it('pilotos con horas en el mes: días, total, semanas y fatiga; sin horas no salen', () => {
     const pilotos = horasDePilotosDelMes(conImportado, vuelos, importadas, '2026-12')
-    expect(pilotos.map((p) => p.nombre)).toEqual(['PRUEBA Piloto', 'PRUEBA Copiloto', 'IMPORTADO'])
+    expect(pilotos.map((p) => p.nombre)).toEqual([
+      'Capt. PRUEBA Piloto',
+      'Capt. PRUEBA Copiloto',
+      'Capt. IMPORTADO',
+    ])
     const [p1, c1, i1] = pilotos
     expect(p1.minutosPorDia).toHaveLength(31)
     expect(p1.minutosPorDia[0]).toBe(120)
@@ -352,7 +397,7 @@ describe('PROGRAMACIÓN DE PILOTOS', () => {
 
   it('programada: letras de la plantilla, vacío sin asignar; solo BLANCO no sale', () => {
     const pilotos = programacionDelMes(tripulantes, dias, vuelos, [], '2026-12', 'programada')
-    expect(pilotos.map((p) => p.nombre)).toEqual(['PRUEBA Piloto'])
+    expect(pilotos.map((p) => p.nombre)).toEqual(['Capt. PRUEBA Piloto'])
     expect(pilotos[0].letras.slice(0, 4)).toEqual(['L', 'V', 'VA', ''])
     expect(pilotos[0].letras).toHaveLength(31)
   })

@@ -18,6 +18,8 @@ export const NS = {
 
 const TIPO_HOJA = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml'
 const RELACION_HOJA = `${NS.relacionesDoc}/worksheet`
+/** Las partes nuevas no agregan entradas de carpeta al zip (la plantilla no las tiene). */
+const SIN_CARPETAS = { createFolders: false }
 const DECLARACION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
 
 /** La plantilla no tiene lo que se espera (hoja, parte o XML válido). */
@@ -48,6 +50,21 @@ export function elementos(raiz: Document | Element, nombre: string): Element[] {
 
 const hijos = (el: Element, nombre: string): Element[] =>
   Array.from(el.children).filter((c) => c.localName === nombre)
+
+/** Cambia las referencias estructuradas a una tabla ("Tabla24[…]") por otro nombre. */
+function renombrarTabla(formula: string, anterior: string, nuevo: string): string {
+  const escapado = anterior.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return formula.replace(new RegExp(`(?<![A-Za-z0-9_.])${escapado}\\[`, 'g'), `${nuevo}[`)
+}
+
+/** Quita los ids de revisión (xr:uid, xr3:uid; opcionales) para que una copia no los repita. */
+function quitarIdsDeRevision(doc: Document): void {
+  for (const el of elementos(doc, '*')) {
+    for (const atributo of Array.from(el.attributes)) {
+      if (atributo.localName === 'uid' && atributo.prefix !== null) el.removeAttributeNode(atributo)
+    }
+  }
+}
 
 // --- Referencias de celda -----------------------------------------------------------------
 
@@ -99,10 +116,12 @@ function resolverDestino(carpeta: string, destino: string): string {
 
 /**
  * Estilos del libro (xl/styles.xml). Nunca cambia un estilo existente: agrega variantes
- * (copias de un formato de celda con otro formato de número o relleno) al final.
+ * (copias de un formato de celda con otro formato de número, relleno, color de letra o ajuste)
+ * al final.
  */
 export class EstilosExcel {
   private readonly variantes = new Map<string, number>()
+  private readonly fuentes = new Map<string, number>()
   private readonly doc: Document
 
   constructor(doc: Document) {
@@ -165,15 +184,58 @@ export class EstilosExcel {
     return EstilosExcel.contar(fills, 'fill') - 1
   }
 
-  /** Copia del formato de celda `xf` con otro formato de número y/o relleno (se reutiliza). */
-  variante(xf: number, cambios: { numFmtId?: number; fillId?: number }): number {
-    const clave = `${xf}|${cambios.numFmtId ?? ''}|${cambios.fillId ?? ''}`
+  private formatoDeCelda(xf: number): Element {
+    const original = hijos(this.contenedor('cellXfs'), 'xf')[xf]
+    if (!original) throw new ErrorDePlantilla(`styles.xml no tiene el formato de celda ${xf}.`)
+    return original
+  }
+
+  /** Índice del relleno del formato de celda `xf` (0 = sin relleno). */
+  rellenoDe(xf: number): number {
+    return Number(this.formatoDeCelda(xf).getAttribute('fillId') ?? '0')
+  }
+
+  /** Copia de la fuente `fontId` con otro color de letra ARGB (se agrega al final). */
+  private fuenteConColor(fontId: number, argb: string): number {
+    const clave = `${fontId}|${argb}`
+    const ya = this.fuentes.get(clave)
+    if (ya !== undefined) return ya
+    const fonts = this.contenedor('fonts')
+    const original = hijos(fonts, 'font')[fontId]
+    if (!original) throw new ErrorDePlantilla(`styles.xml no tiene la fuente ${fontId}.`)
+    const copia = original.cloneNode(true) as Element
+    for (const c of hijos(copia, 'color')) copia.removeChild(c)
+    const color = this.doc.createElementNS(NS.principal, 'color')
+    color.setAttribute('rgb', argb)
+    // El color va después del tamaño y antes del nombre de la fuente.
+    const despues = Array.from(copia.children).find((c) =>
+      ['name', 'family', 'charset', 'scheme'].includes(c.localName),
+    )
+    copia.insertBefore(color, despues ?? null)
+    fonts.appendChild(copia)
+    const indice = EstilosExcel.contar(fonts, 'font') - 1
+    this.fuentes.set(clave, indice)
+    return indice
+  }
+
+  /**
+   * Copia del formato de celda `xf` (se reutiliza) con otro formato de número, relleno o color
+   * de letra, o con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla).
+   */
+  variante(
+    xf: number,
+    cambios: { numFmtId?: number; fillId?: number; colorDeLetra?: string; ajustar?: boolean },
+  ): number {
+    const clave = [
+      xf,
+      cambios.numFmtId ?? '',
+      cambios.fillId ?? '',
+      cambios.colorDeLetra ?? '',
+      cambios.ajustar ? 'ajustar' : '',
+    ].join('|')
     const ya = this.variantes.get(clave)
     if (ya !== undefined) return ya
-    const cellXfs = this.contenedor('cellXfs')
-    const original = hijos(cellXfs, 'xf')[xf]
-    if (!original) throw new ErrorDePlantilla(`styles.xml no tiene el formato de celda ${xf}.`)
-    const copia = original.cloneNode(true) as Element
+    const copia = this.formatoDeCelda(xf).cloneNode(true) as Element
     if (cambios.numFmtId !== undefined) {
       copia.setAttribute('numFmtId', String(cambios.numFmtId))
       copia.setAttribute('applyNumberFormat', '1')
@@ -182,6 +244,21 @@ export class EstilosExcel {
       copia.setAttribute('fillId', String(cambios.fillId))
       copia.setAttribute('applyFill', '1')
     }
+    if (cambios.colorDeLetra !== undefined) {
+      const fontId = Number(copia.getAttribute('fontId') ?? '0')
+      copia.setAttribute('fontId', String(this.fuenteConColor(fontId, cambios.colorDeLetra)))
+      copia.setAttribute('applyFont', '1')
+    }
+    if (cambios.ajustar) {
+      let alineacion = hijos(copia, 'alignment')[0]
+      if (!alineacion) {
+        alineacion = this.doc.createElementNS(NS.principal, 'alignment')
+        copia.insertBefore(alineacion, copia.firstElementChild)
+      }
+      alineacion.setAttribute('shrinkToFit', '1')
+      copia.setAttribute('applyAlignment', '1')
+    }
+    const cellXfs = this.contenedor('cellXfs')
     cellXfs.appendChild(copia)
     const indice = EstilosExcel.contar(cellXfs, 'xf') - 1
     this.variantes.set(clave, indice)
@@ -570,17 +647,71 @@ export class LibroExcel {
   private async copiarParte(origen: string, destino: string): Promise<void> {
     const archivo = this.zip.file(origen)
     if (!archivo) throw new ErrorDePlantilla(`La plantilla no tiene la parte ${origen}.`)
-    this.zip.file(destino, await archivo.async('uint8array'))
+    this.zip.file(destino, await archivo.async('uint8array'), SIN_CARPETAS)
     const rels = this.zip.file(relacionesDe(origen))
-    if (rels) this.zip.file(relacionesDe(destino), await rels.async('uint8array'))
+    if (rels) this.zip.file(relacionesDe(destino), await rels.async('uint8array'), SIN_CARPETAS)
     this.copiarTipo(origen, destino)
+  }
+
+  /** Tablas (ListObjects) del libro: su id y su nombre. */
+  private async tablasDelLibro(): Promise<{ id: number; nombre: string }[]> {
+    const rutas = new Set(
+      [...Object.keys(this.zip.files), ...this.documentos.keys()].filter((r) =>
+        /^xl\/tables\/[^/]+\.xml$/.test(r),
+      ),
+    )
+    const tablas: { id: number; nombre: string }[] = []
+    for (const ruta of rutas) {
+      const tabla = (await this.cargar(ruta)).documentElement
+      tablas.push({
+        id: Number(tabla.getAttribute('id')),
+        nombre: tabla.getAttribute('name') ?? '',
+      })
+    }
+    return tablas
+  }
+
+  /**
+   * Copia la tabla de una hoja para la hoja copiada: id nuevo y nombre nuevo único ("Tabla24"
+   * → "Tabla24_2"), con sus fórmulas de columna renombradas. Devuelve el nombre anterior y
+   * el nuevo.
+   */
+  private async copiarTabla(
+    origen: string,
+    destino: string,
+  ): Promise<{ anterior: string; nuevo: string }> {
+    const copia = parsearXml(serializarXml(await this.cargar(origen)), destino)
+    const tabla = copia.documentElement
+    const anterior = tabla.getAttribute('name') ?? ''
+    const existentes = await this.tablasDelLibro()
+    const usados = new Set(
+      [
+        ...existentes.map((t) => t.nombre),
+        ...elementos(this.libro, 'definedName').map((d) => d.getAttribute('name') ?? ''),
+      ].map((n) => n.toLowerCase()),
+    )
+    let k = 2
+    while (usados.has(`${anterior}_${k}`.toLowerCase())) k++
+    const nuevo = `${anterior}_${k}`
+    tabla.setAttribute('id', String(Math.max(0, ...existentes.map((t) => t.id)) + 1))
+    tabla.setAttribute('name', nuevo)
+    tabla.setAttribute('displayName', nuevo)
+    for (const f of elementos(copia, 'calculatedColumnFormula')) {
+      f.textContent = renombrarTabla(f.textContent ?? '', anterior, nuevo)
+    }
+    quitarIdsDeRevision(copia)
+    this.documentos.set(destino, copia)
+    this.modificados.add(destino)
+    this.copiarTipo(origen, destino)
+    return { anterior, nuevo }
   }
 
   /**
    * Agrega una copia idéntica de la hoja `nombre` con otro nombre, justo después de la hoja
-   * `despuesDe` (opción A de Darío para más de 5 pilotos). Copia también su dibujo (logo) y la
-   * configuración de impresión. La copia sale de la hoja tal como está en ese momento: se
-   * debe clonar antes de llenarla.
+   * `despuesDe` (más de 5 pilotos, o aeronaves sin hoja en CONTROL DE VUELOS). Copia también
+   * su dibujo (logo), la configuración de impresión y su tabla (con nombre nuevo; las fórmulas
+   * de la hoja que la nombran se renombran). La copia sale de la hoja tal como está en ese
+   * momento: se debe clonar antes de llenarla.
    */
   async clonarHoja(nombre: string, nuevoNombre: string, despuesDe: string): Promise<void> {
     const origen = this.rutaDeHoja(nombre)
@@ -589,6 +720,8 @@ export class LibroExcel {
     this.documentos.set(destino, copia)
     this.modificados.add(destino)
     new HojaExcel(copia, destino).quitarSeleccion()
+    // Los ids de revisión (xr:uid) son opcionales; se quitan para no repetirlos.
+    quitarIdsDeRevision(copia)
 
     const rutaRels = relacionesDe(origen)
     if (this.zip.file(rutaRels)) {
@@ -597,16 +730,23 @@ export class LibroExcel {
         const tipo = r.getAttribute('Type') ?? ''
         const parte = resolverDestino(carpetaDe(origen), r.getAttribute('Target') ?? '')
         let nueva: string
-        if (tipo.endsWith('/drawing')) {
+        if (tipo.endsWith('/table')) {
+          nueva = this.siguienteRuta('xl/tables/table', '.xml')
+          const { anterior, nuevo } = await this.copiarTabla(parte, nueva)
+          for (const f of elementos(copia, 'f')) {
+            f.textContent = renombrarTabla(f.textContent ?? '', anterior, nuevo)
+          }
+        } else if (tipo.endsWith('/drawing')) {
           nueva = this.siguienteRuta('xl/drawings/drawing', '.xml')
+          await this.copiarParte(parte, nueva)
         } else if (tipo.endsWith('/printerSettings')) {
           nueva = this.siguienteRuta('xl/printerSettings/printerSettings', '.bin')
+          await this.copiarParte(parte, nueva)
         } else {
           throw new ErrorDePlantilla(
             `La hoja «${nombre}» tiene una parte que no se puede copiar (${archivoDe(tipo)}).`,
           )
         }
-        await this.copiarParte(parte, nueva)
         r.setAttribute('Target', `../${nueva.slice('xl/'.length)}`)
       }
       this.documentos.set(relacionesDe(destino), rels)
@@ -672,7 +812,7 @@ export class LibroExcel {
       }
     }
     for (const ruta of this.modificados) {
-      this.zip.file(ruta, serializarXml(this.documento(ruta)))
+      this.zip.file(ruta, serializarXml(this.documento(ruta)), SIN_CARPETAS)
     }
     return this.zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
   }

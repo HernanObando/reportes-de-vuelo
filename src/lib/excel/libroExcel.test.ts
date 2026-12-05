@@ -1,3 +1,4 @@
+import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import {
   ErrorDePlantilla,
@@ -7,7 +8,7 @@ import {
   parsearXml,
   separarReferencia,
 } from './libroExcel'
-import { leerPlantilla } from './paraPruebas'
+import { abrirConExcelJs, leerPlantilla, partesXml, rutaDeHoja } from './paraPruebas'
 
 describe('referencias de celda', () => {
   it('convierte columnas entre letras y números', () => {
@@ -33,11 +34,43 @@ describe('LibroExcel', () => {
     )
   })
 
-  it('no copia una hoja con una tabla (las tablas no se pueden compartir)', async () => {
+  it('copia una hoja con su tabla: id y nombre nuevos, fórmulas renombradas, sin ids de revisión', async () => {
     const libro = await LibroExcel.abrir(leerPlantilla('control-vuelos'))
-    await expect(
-      libro.clonarHoja('PIPER NAVAJO HK-5124', 'COPIA', 'PIPER NAVAJO HK-5124'),
-    ).rejects.toThrow('no se puede copiar')
+    await libro.clonarHoja('PIPER NAVAJO HK-5124', 'COPIA', 'PIPER NAVAJO HK-5124')
+    await libro.clonarHoja('PIPER NAVAJO HK-5124', 'COPIA 2', 'COPIA')
+    const datos = await libro.generar()
+    const partes = await partesXml(datos)
+    const tablas = [...partes]
+      .filter(([ruta]) => ruta.startsWith('xl/tables/'))
+      .map(([, xml]) => parsearXml(xml, 'tabla').documentElement)
+    const nombres = tablas.map((t) => t.getAttribute('name'))
+    expect(nombres).toEqual(expect.arrayContaining(['Tabla243', 'Tabla243_2', 'Tabla243_3']))
+    expect(new Set(tablas.map((t) => t.getAttribute('id'))).size).toBe(tablas.length)
+    const nueva = tablas.find((t) => t.getAttribute('name') === 'Tabla243_2')!
+    expect(nueva.getAttribute('displayName')).toBe('Tabla243_2')
+    const xmlTabla = new XMLSerializer().serializeToString(nueva)
+    expect(xmlTabla).toContain('TEXT(Tabla243_2[[#This Row],[Fecha ]],"MMMM")')
+    expect(xmlTabla).not.toContain('uid=')
+    const copia = partes.get(rutaDeHoja(partes, 'COPIA'))!
+    expect(copia).toContain(
+      'Tabla243_2[[#This Row],[Taxi Out ]]-Tabla243_2[[#This Row],[Taxi In ]]',
+    )
+    expect(copia).not.toMatch(/Tabla243\[/)
+    expect(copia).not.toContain('xr:uid')
+    // La hoja original no cambia.
+    expect(partes.get(rutaDeHoja(partes, 'PIPER NAVAJO HK-5124'))).toMatch(/Tabla243\[/)
+    for (const ruta of [...partes.keys()].filter((r) => r.startsWith('xl/tables/'))) {
+      expect(partes.get('[Content_Types].xml')).toContain(`PartName="/${ruta}"`)
+    }
+    // Como la plantilla, el zip no tiene entradas de carpeta.
+    const zip = await JSZip.loadAsync(datos)
+    expect(Object.values(zip.files).filter((f) => f.dir)).toEqual([])
+    const excel = await abrirConExcelJs(datos)
+    expect(excel.worksheets.map((w) => w.name).slice(3, 6)).toEqual([
+      'PIPER NAVAJO HK-5124',
+      'COPIA',
+      'COPIA 2',
+    ])
   })
 
   it('lee y escribe celdas conservando el estilo y la fórmula', async () => {

@@ -61,8 +61,9 @@ function sembrar() {
     },
   ])
   controlSimulado.sembrar('aeronaves', [
-    { id: 'a1', matricula: 'HK900', modelo: 'C208B' },
-    { id: 'a2', matricula: 'HK-5429', modelo: 'C208B' },
+    { id: 'a1', matricula: 'HK900', modelo: 'C208B', activa: true },
+    { id: 'a2', matricula: 'HK-5429', modelo: 'C208B', activa: true },
+    { id: 'a3', matricula: 'HK901', modelo: 'B200', activa: false },
   ])
   controlSimulado.sembrar('tripulantes_directorio', [
     { id: 't-beto', nombre: 'Beto Copiloto', cargo: 'copiloto', activo: true },
@@ -111,7 +112,11 @@ describe('consultarDatosDeReportes', () => {
       horas: { codigo: 'H-1', revision: 'Rev. H', fechaRevision: 'Junio de 2026' },
       programacion: { codigo: 'P-1', revision: 'Rev. P', fechaRevision: 'Julio de 2026' },
     })
-    expect(datos.aeronaves.map((a) => a.matricula)).toEqual(['HK-5429', 'HK900'])
+    expect(datos.aeronaves.map((a) => [a.matricula, a.activa])).toEqual([
+      ['HK-5429', true],
+      ['HK900', true],
+      ['HK901', false],
+    ])
     expect(datos.tripulantes.map((t) => t.nombre)).toEqual([
       'Ana Piloto',
       'Beto Copiloto',
@@ -152,7 +157,7 @@ describe('consultarDatosDeReportes', () => {
 describe('generarArchivo', () => {
   const ahora = new Date('2026-12-05T14:00:00Z') // 09:00 en Bogotá
 
-  it('CONTROL DE VUELOS: nombre, aviso de aeronave sin hoja y encabezado de Configuración', async () => {
+  it('CONTROL DE VUELOS: nombre, hoja nueva de la aeronave sin hoja y encabezado de Configuración', async () => {
     sembrar()
     const pedidas = servirPlantillas()
     const datos = await consultarDatosDeReportes(2026)
@@ -160,15 +165,21 @@ describe('generarArchivo', () => {
     expect(pedidas[0]).toContain('control-vuelos')
     expect(archivo.nombre).toBe('CONTROL_VUELOS_2026-12.xlsx')
     expect(archivo.avisos).toEqual([
-      'Aeronaves sin hoja en la plantilla (sus vuelos no salen en el libro): HK900.',
+      'Se agregó una hoja para las aeronaves que no tenían: «C208B HK900».',
     ])
     const excel = await abrirConExcelJs(archivo.datos)
+    // HK901 está inactiva y no tiene vuelos: no lleva hoja.
+    expect(excel.worksheets.map((w) => w.name).slice(-2)).toEqual([
+      'PA31T PIPER CHEYENNE HK-5195',
+      'C208B HK900',
+    ])
+    expect(excel.getWorksheet('C208B HK900')!.getCell('F12').value).toBe('HK900')
     const hoja = excel.getWorksheet('TEXTRON GRAND CARAVAN HK-5429')!
     expect(hoja.getCell('I5').value).toBe('CV-1')
     expect(hoja.getCell('I6').value).toBe('Rev. 2 Mayo de 2026')
     expect(hoja.getCell('F12').value).toBe('HK-5429')
-    expect(hoja.getCell('O12').value).toBe('Ana Piloto')
-    expect(hoja.getCell('P12').value).toBe('Beto Copiloto')
+    expect(hoja.getCell('O12').value).toBe('Capt. Ana Piloto')
+    expect(hoja.getCell('P12').value).toBe('Capt. Beto Copiloto')
     expect(excel.getWorksheet('DASHBOARD')!.getCell('B3').value).toBe(
       'Última actualización: 05/12/2026 09:00',
     )
@@ -185,9 +196,9 @@ describe('generarArchivo', () => {
     const horas = await generarArchivo('horas', '2026-12', datos, ahora)
     expect(horas.nombre).toBe('HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.xlsx')
     const libroHoras = await abrirConExcelJs(horas.datos)
-    expect(libroHoras.getWorksheet('DICIEMBRE')!.getCell('A10').value).toBe('Ana Piloto')
+    expect(libroHoras.getWorksheet('DICIEMBRE')!.getCell('A10').value).toBe('Capt. Ana Piloto')
     expect(libroHoras.getWorksheet('DICIEMBRE')!.getCell('X4').value).toBe('H-1')
-    expect(libroHoras.getWorksheet('MARZO')!.getCell('A10').value).toBe('Ana Piloto')
+    expect(libroHoras.getWorksheet('MARZO')!.getCell('A10').value).toBe('Capt. Ana Piloto')
   })
 
   it('PROGRAMACIÓN CUMPLIDA: título y ajuste del director', async () => {

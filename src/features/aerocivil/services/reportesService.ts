@@ -10,6 +10,7 @@ import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
 import type { ResultadoLibro } from '@/lib/excel'
 import type { EstadoProgramacion } from '@/domain/programacion'
 import {
+  aeronavesDelControl,
   filasDeControl,
   mesesDeHoras,
   mesesDeProgramacion,
@@ -84,7 +85,7 @@ export async function consultarDatosDeReportes(anio: number): Promise<DatosDeRep
   const hasta = `${anio}-12-31`
   const [compania, aeronaves, tripulantes, vuelos, importadas, programacion] = await Promise.all([
     supabase.from('compania').select(COLUMNAS_COMPANIA).maybeSingle(),
-    supabase.from('aeronaves').select('id, matricula, modelo').order('matricula'),
+    supabase.from('aeronaves').select('id, matricula, modelo, activa').order('matricula'),
     supabase.from('tripulantes_directorio').select('id, nombre, cargo').order('nombre'),
     leerTodas<FilaVuelo>((primera, ultima) =>
       supabase
@@ -221,9 +222,11 @@ export async function generarArchivo(
   try {
     if (libro === 'control') {
       const momento = momentoDeGeneracion(ahora)
+      const filas = filasDeControl(datos.vuelos, datos.aeronaves, datos.tripulantes, anioMes)
       resultado = await excel.generarLibroControl(plantilla, {
         encabezado: datos.encabezados.control,
-        filas: filasDeControl(datos.vuelos, datos.aeronaves, datos.tripulantes, anioMes),
+        filas,
+        aeronaves: aeronavesDelControl(datos.aeronaves, filas),
         generadoSerial: serialDeFecha(momento.fecha),
         generadoTexto: momento.texto,
       })

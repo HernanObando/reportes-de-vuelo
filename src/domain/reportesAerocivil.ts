@@ -11,6 +11,10 @@
  * - Nivel de fatiga: los 5 límites al último día del mes (día máximo, quincena mayor, mes,
  *   trimestre que termina ese mes y año hasta fin de mes); el prototipo solo usaba día,
  *   quincenas y mes. El porcentaje se trunca, como en el control de horas de la app.
+ * - Nombres: "Capt. " antes del nombre de todos los pilotos y copilotos (decisión de Darío);
+ *   el prototipo ponía "CAP. ".
+ * - Aeronaves sin hoja en la plantilla de CONTROL: van en una hoja nueva (decisión de Darío);
+ *   el prototipo las dejaba fuera.
  *
  * Funciones puras: sin React, sin E/S. Las fechas son "AAAA-MM-DD" de Colombia.
  */
@@ -140,6 +144,55 @@ export function matriculaDeHoja(nombreHoja: string): string | null {
   return m ? `HK${m[1]}` : null
 }
 
+/** Prefijo de los pilotos y copilotos en los libros (decisión de Darío). */
+export const PREFIJO_TRIPULANTE = 'Capt.'
+
+/**
+ * Nombre de un piloto o copiloto como va en los libros: "Capt. Ana Pérez". Vacío si no hay
+ * nombre; no repite el prefijo si el nombre ya lo trae.
+ */
+export function nombreEnReporte(nombre: string): string {
+  const limpio = nombre.trim()
+  if (limpio === '') return ''
+  return /^capt\.?\s/i.test(limpio) ? limpio : `${PREFIJO_TRIPULANTE} ${limpio}`
+}
+
+/** Largo máximo del nombre de una hoja de Excel. */
+const LARGO_NOMBRE_HOJA = 31
+
+/**
+ * Nombre de la hoja nueva de una aeronave sin hoja en la plantilla de CONTROL: "<modelo>
+ * <matrícula>" ("B200 HK900"), como las de la plantilla ("TEXTRON GRAND CARAVAN HK-5429").
+ * Respeta las reglas de Excel (máximo 31 caracteres; sin : \ / ? * [ ] ni apóstrofo al
+ * inicio o al final) y no repite un nombre de `usados` (sin distinguir mayúsculas).
+ */
+export function nombreDeHojaDeAeronave(
+  matricula: string,
+  modelo: string | null,
+  usados: readonly string[],
+): string {
+  const limpiar = (texto: string) =>
+    texto
+      .replace(/[:\\/?*[\]]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^'+|'+$/g, '')
+      .trim()
+  const mat = limpiar(matricula).slice(0, LARGO_NOMBRE_HOJA)
+  const espacioModelo = Math.max(0, LARGO_NOMBRE_HOJA - mat.length - 1)
+  const mod = limpiar(modelo ?? '')
+    .slice(0, espacioModelo)
+    .trim()
+  const base = [mod, mat].filter(Boolean).join(' ') || 'AERONAVE'
+  const tomados = new Set(usados.map((u) => u.toLowerCase()))
+  let nombre = base
+  for (let k = 2; tomados.has(nombre.toLowerCase()); k++) {
+    const sufijo = ` (${k})`
+    nombre = base.slice(0, LARGO_NOMBRE_HOJA - sufijo.length).trim() + sufijo
+  }
+  return nombre
+}
+
 /** Grupos de hasta 5 pilotos, uno por hoja; siempre al menos un grupo (la hoja del mes). */
 export function gruposDeHoja<T>(pilotos: readonly T[]): T[][] {
   const grupos: T[][] = []
@@ -180,6 +233,7 @@ export interface AeronaveParaReporte {
   id: string
   matricula: string
   modelo: string | null
+  activa: boolean
 }
 
 export interface TripulanteParaReporte {
@@ -269,12 +323,24 @@ export function filasDeControl(
       despegue,
       aterrizaje: finTrasInicio(despegue, fraccionDeHora(v.horaAterrizaje)),
       tiempoVuelo: fraccionDeMinutos(v.tiempoVueloMin),
-      piloto: nombre(v.pilotoId),
-      copiloto: nombre(v.copilotoId),
+      piloto: nombreEnReporte(nombre(v.pilotoId)),
+      copiloto: nombreEnReporte(nombre(v.copilotoId)),
       operador: v.operador ?? '',
       observaciones: v.observaciones ?? '',
     }
   })
+}
+
+/**
+ * Aeronaves que llevan hoja en CONTROL DE VUELOS: las activas de la flota y las que tienen
+ * vuelos en las filas (aunque estén inactivas), en el orden recibido.
+ */
+export function aeronavesDelControl(
+  aeronaves: readonly AeronaveParaReporte[],
+  filas: readonly FilaDeControl[],
+): AeronaveParaReporte[] {
+  const conVuelos = new Set(filas.map((f) => normalizarMatricula(f.matricula)))
+  return aeronaves.filter((a) => a.activa || conVuelos.has(normalizarMatricula(a.matricula)))
 }
 
 /** Texto de la celda «Revisión» de CONTROL DE VUELOS: revisión y fecha ("Rev. Original Abril de 2025"). */
@@ -354,7 +420,7 @@ export function horasDePilotosDelMes(
     const nivel = nivelDeFatiga(evaluarLimites(acumuladosAlCierreDelMes(registros, anioMes)))
     pilotos.push({
       id: t.id,
-      nombre: t.nombre,
+      nombre: nombreEnReporte(t.nombre),
       minutosPorDia: dias,
       totalMin,
       semanasMin: semanasDelMes(dias),
@@ -441,7 +507,12 @@ export function programacionDelMes(
             filas.map((f) => f?.estadoCumplido ?? null),
           ).dias
     if (!estados.some((e) => e !== null && e !== 'blanco')) continue
-    pilotos.push({ id: t.id, nombre: t.nombre, dias: estados, letras: estados.map(letraDe) })
+    pilotos.push({
+      id: t.id,
+      nombre: nombreEnReporte(t.nombre),
+      dias: estados,
+      letras: estados.map(letraDe),
+    })
   }
   return pilotos
 }

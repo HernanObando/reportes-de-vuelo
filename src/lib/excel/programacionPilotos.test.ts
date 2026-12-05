@@ -71,12 +71,12 @@ describe('libro PROGRAMACIÓN PILOTOS', () => {
     expect(avisos).toEqual([])
     const dic = excel.getWorksheet('DIC')!
     expect(dic.getCell('H1').value).toBe('PROGRAMACION PILOTOS  DICIEMBRE 2026')
-    expect(dic.getCell('A10').value).toBe('PILOTO 1')
+    expect(dic.getCell('A10').value).toBe('Capt. PILOTO 1')
     expect(
       ['B10', 'C10', 'D10', 'E10', 'F10', 'G10', 'H10', 'I10'].map((r) => dic.getCell(r).value),
     ).toEqual(['L', 'V', 'B', 'S', 'E', 'VA', 'O', null])
     // La plantilla traía letras de ejemplo en la fila 11 hasta el día 31.
-    expect(dic.getCell('A11').value).toBe('PILOTO 2')
+    expect(dic.getCell('A11').value).toBe('Capt. PILOTO 2')
     expect(dic.getCell('B11').value).toBeNull()
     expect(dic.getCell('AF11').value).toBe('V')
   })
@@ -102,8 +102,8 @@ describe('libro PROGRAMACIÓN PILOTOS', () => {
     ])
     const extra = excel.getWorksheet('DIC (2)')!
     expect(extra.getCell('H1').value).toBe('PROGRAMACION CUMPLIDA PILOTOS  DICIEMBRE 2026')
-    expect(extra.getCell('A10').value).toBe('PILOTO 6')
-    expect(extra.getCell('A11').value).toBe('PILOTO 7')
+    expect(extra.getCell('A10').value).toBe('Capt. PILOTO 6')
+    expect(extra.getCell('A11').value).toBe('Capt. PILOTO 7')
     expect(extra.getCell('AF10').value).toBe('V')
     expect(extra.getCell('A12').value).toBeNull()
     const nov = excel.getWorksheet('NOV')!

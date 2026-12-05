@@ -66,8 +66,13 @@ export function estructuraDeHoja(xml: string): string {
   for (const nombre of ['sheetData', 'dimension']) {
     for (const el of elementos(doc, nombre)) el.remove()
   }
-  // La selección de la pestaña puede cambiar en las copias.
+  // La selección de la pestaña puede cambiar en las copias, que no llevan id de revisión.
   for (const v of elementos(doc, 'sheetView')) v.removeAttribute('tabSelected')
+  for (const el of elementos(doc, '*')) {
+    for (const atributo of Array.from(el.attributes)) {
+      if (atributo.localName === 'uid' && atributo.prefix !== null) el.removeAttributeNode(atributo)
+    }
+  }
   return new XMLSerializer().serializeToString(doc)
 }
 

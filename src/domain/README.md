@@ -51,4 +51,5 @@ Fase 7.1 (ver `docs/decisiones/ADR-0010-reportes-aerocivil-excel.md`):
 
 - `reportesAerocivil.ts`: datos de los libros de Excel para la Aerocivil (filas de CONTROL DE VUELOS,
   horas y nivel de fatiga de HORAS, letras de PROGRAMACIÓN programada y cumplida), grupos de 5 pilotos por
-  hoja, títulos y nombres de archivo.
+  hoja, títulos y nombres de archivo; «Capt.» antes del nombre de pilotos y copilotos, aeronaves que llevan
+  hoja en CONTROL y nombre de la hoja nueva de una aeronave sin hoja en la plantilla.

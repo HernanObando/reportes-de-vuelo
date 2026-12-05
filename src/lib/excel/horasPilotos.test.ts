@@ -1,3 +1,4 @@
+import type ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import type { VueloParaHoras } from '@/domain/horas'
 import { HOJAS_DE_HORAS, mesesDeHoras } from '@/domain/reportesAerocivil'
@@ -63,26 +64,26 @@ describe('libro HORAS DIARIAS QUINCENALES MENSUALES PILOTOS', () => {
       'LISTA ',
     ])
     const hoja2 = excel.getWorksheet('DICIEMBRE (2)')!
-    expect(hoja2.getCell('A10').value).toBe('PILOTO 6')
-    expect(hoja2.getCell('A11').value).toBe('PILOTO 7')
+    expect(hoja2.getCell('A10').value).toBe('Capt. PILOTO 6')
+    expect(hoja2.getCell('A11').value).toBe('Capt. PILOTO 7')
     expect(hoja2.getCell('A12').value).toBeNull()
     expect(numeroDe(hoja2.getCell('AF11').value)).toBeCloseTo(60 / 1440, 10)
-    expect(hoja2.getCell('AF11').numFmt).toBe('[h]:mm')
+    expect(hoja2.getCell('AF11').numFmt).toBe('h:mm')
   })
 
-  it('escribe minutos por día, total del mes y semanas en [h]:mm', async () => {
+  it('escribe minutos por día (h:mm), total del mes y semanas ([h]:mm)', async () => {
     const { excel } = await generar('2026-12')
     const dic = excel.getWorksheet('DICIEMBRE')!
-    expect(dic.getCell('A10').value).toBe('PILOTO 1')
-    expect(dic.getCell('A14').value).toBe('PILOTO 5')
+    expect(dic.getCell('A10').value).toBe('Capt. PILOTO 1')
+    expect(dic.getCell('A14').value).toBe('Capt. PILOTO 5')
     expect(numeroDe(dic.getCell('B10').value)).toBeCloseTo(600 / 1440, 10)
-    expect(dic.getCell('B10').numFmt).toBe('[h]:mm')
+    expect(dic.getCell('B10').numFmt).toBe('h:mm')
     expect(dic.getCell('C10').value).toBeNull()
     expect((dic.getCell('AG10').value as { formula: string }).formula).toBe('SUM(B10:AF10)')
     expect(numeroDe(dic.getCell('AG10').value)).toBeCloseTo(600 / 1440, 10)
     expect(dic.getCell('AG10').numFmt).toBe('[h]:mm')
     // Semanas 1–4 (filas 18–22): P1 la 1, P2 la 2.
-    expect(dic.getCell('A18').value).toBe('PILOTO 1')
+    expect(dic.getCell('A18').value).toBe('Capt. PILOTO 1')
     expect(numeroDe(dic.getCell('B18').value)).toBeCloseTo(600 / 1440, 10)
     expect(numeroDe(dic.getCell('H18').value)).toBe(0)
     expect(numeroDe(dic.getCell('H19').value)).toBeCloseTo(300 / 1440, 10)
@@ -102,6 +103,22 @@ describe('libro HORAS DIARIAS QUINCENALES MENSUALES PILOTOS', () => {
     expect(relleno('AB19')).toBe('FFFFC000')
     expect(dic.getCell('AB20').value).toBe('VERDE 11 %')
     expect(relleno('AB20')).toBe('FF00B050')
+    // Letra negra sobre los tres rellenos (la de la plantilla no tiene color propio).
+    for (const ref of ['AB18', 'AB19', 'AB20']) {
+      expect(dic.getCell(ref).font.color?.argb).toBe('FF000000')
+      expect(dic.getCell(ref).font.size).toBe(11)
+    }
+  })
+
+  it('horas del día: «Reducir hasta ajustar» sin cambiar el ancho ni la regla roja de más de 7 h', async () => {
+    const { excel, partes } = await generar('2026-12')
+    const dic = excel.getWorksheet('DICIEMBRE')!
+    // 10:00 (cinco caracteres) no cabe en la columna de 4,44: Excel achica la letra.
+    expect(dic.getCell('B10').alignment).toMatchObject({ horizontal: 'center', shrinkToFit: true })
+    expect(dic.getCell('B11').alignment?.shrinkToFit).toBeUndefined()
+    for (const columna of [2, 32]) expect(dic.getColumn(columna).width).toBeCloseTo(4.44140625, 8)
+    const xml = partes.get(rutaDeHoja(partes, 'DICIEMBRE'))!
+    expect(xml).toContain('<conditionalFormatting sqref="B10:AF14">')
   })
 
   it('encabezado de Configuración, mes, año y días del mes', async () => {
@@ -135,10 +152,17 @@ describe('libro HORAS DIARIAS QUINCENALES MENSUALES PILOTOS', () => {
     expect(excel.getWorksheet('OCTUBRE')!.getCell('A10').value).toBeNull()
     const conNoviembre = await generar('2026-11')
     const nov2 = conNoviembre.excel.getWorksheet('NOVIEMBRE')!
-    expect(nov2.getCell('A10').value).toBe('PILOTO 1')
+    expect(nov2.getCell('A10').value).toBe('Capt. PILOTO 1')
     expect(numeroDe(nov2.getCell('D10').value)).toBeCloseTo(90 / 1440, 10)
-    // Las celdas de ejemplo «ALTO» de la columna AG quedan vacías.
-    expect(conNoviembre.excel.getWorksheet('ENERO')!.getCell('AG18').value).toBeNull()
+    // Las celdas de ejemplo «ALTO» de la columna AG quedan vacías y sin relleno.
+    for (const nombre of HOJAS_DE_HORAS) {
+      for (let fila = 18; fila <= 22; fila++) {
+        const celda = conNoviembre.excel.getWorksheet(nombre)!.getCell(`AG${fila}`)
+        expect(celda.value).toBeNull()
+        const fill = celda.fill as ExcelJS.Fill | undefined
+        expect(fill?.type !== 'pattern' || fill.pattern === 'none').toBe(true)
+      }
+    }
   })
 
   it('el XML es válido y la estructura y los estilos de la plantilla no cambian', async () => {

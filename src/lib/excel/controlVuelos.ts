@@ -8,16 +8,25 @@
  *   Tiempo Total y Tiempo de Vuelo conservan las fórmulas de la tabla de la plantilla.
  * - «Resumen Vuelos»: los mismos vuelos en la tabla DatosConsolidados (columnas A–R).
  * - DASHBOARD: «Última actualización» con la fecha y hora de generación.
- * - Aeronaves sin hoja en la plantilla: sus vuelos no salen y se avisa (decisión de Darío).
+ * - Aeronaves sin hoja en la plantilla (activas o con vuelos): se agrega una hoja copiando la
+ *   primera hoja de aeronave de la plantilla, con su tabla y formato, llamada "<modelo>
+ *   <matrícula>" y ubicada después de las demás (decisión de Darío). Se avisa cuáles.
  */
 import {
   matriculaDeHoja,
+  nombreDeHojaDeAeronave,
   normalizarMatricula,
   textoDeRevision,
   type EncabezadoPlantilla,
   type FilaDeControl,
 } from '@/domain/reportesAerocivil'
-import { letraDeColumna, LibroExcel, type HojaExcel, type ResultadoLibro } from './libroExcel'
+import {
+  ErrorDePlantilla,
+  letraDeColumna,
+  LibroExcel,
+  type HojaExcel,
+  type ResultadoLibro,
+} from './libroExcel'
 
 const HOJA_RESUMEN = 'Resumen Vuelos'
 const TABLA_RESUMEN = 'DatosConsolidados'
@@ -31,6 +40,8 @@ export interface DatosLibroControl {
   encabezado: EncabezadoPlantilla
   /** Vuelos del año hasta el mes elegido (de `filasDeControl`). */
   filas: FilaDeControl[]
+  /** Aeronaves que llevan hoja (de `aeronavesDelControl`): si no tienen, se agrega. */
+  aeronaves: { matricula: string; modelo: string | null }[]
   /** Fecha de generación como número de serie de Excel (celda I2 de cada aeronave). */
   generadoSerial: number
   /** Fecha y hora de generación para el DASHBOARD ("05/12/2026 14:30"). */
@@ -155,43 +166,71 @@ async function llenarResumen(libro: LibroExcel, filas: readonly FilaDeControl[])
   LibroExcel.ajustarTabla(await libro.tablaDeHoja(hoja, TABLA_RESUMEN), ultima)
 }
 
+/**
+ * Agrega una hoja por cada aeronave sin hoja en la plantilla, copiando la primera hoja de
+ * aeronave (antes de llenarla: la copia sale de la plantilla). Devuelve las hojas de aeronave
+ * (nombre → matrícula sin guion) y la lista de las agregadas para el aviso.
+ */
+async function hojasDeAeronaves(
+  libro: LibroExcel,
+  aeronaves: DatosLibroControl['aeronaves'],
+): Promise<{ hojas: Map<string, string>; agregadas: string[] }> {
+  const hojas = new Map<string, string>()
+  for (const nombre of libro.nombresDeHojas()) {
+    const matricula = matriculaDeHoja(nombre)
+    if (matricula) hojas.set(nombre, matricula)
+  }
+  const agregadas: string[] = []
+  const conHoja = new Set(hojas.values())
+  const faltan = aeronaves.filter((a) => !conHoja.has(normalizarMatricula(a.matricula)))
+  if (faltan.length === 0) return { hojas, agregadas }
+  const nombres = [...hojas.keys()]
+  if (nombres.length === 0) {
+    throw new ErrorDePlantilla('La plantilla no tiene una hoja de aeronave para copiar.')
+  }
+  let anterior = nombres[nombres.length - 1]
+  for (const a of faltan) {
+    const nombre = nombreDeHojaDeAeronave(a.matricula, a.modelo, libro.nombresDeHojas())
+    await libro.clonarHoja(nombres[0], nombre, anterior)
+    hojas.set(nombre, normalizarMatricula(a.matricula))
+    agregadas.push(`«${nombre}»`)
+    anterior = nombre
+  }
+  return { hojas, agregadas }
+}
+
 export async function generarLibroControl(
   plantilla: ArrayBuffer | Uint8Array,
   datos: DatosLibroControl,
 ): Promise<ResultadoLibro> {
   const libro = await LibroExcel.abrir(plantilla)
-  const conHoja = new Set<string>()
-  const incluidas: FilaDeControl[] = []
-  const nombres = libro.nombresDeHojas()
-  for (const nombre of nombres) {
-    const matricula = matriculaDeHoja(nombre)
-    if (!matricula) continue
-    conHoja.add(matricula)
-  }
-  for (const nombre of nombres) {
-    const matricula = matriculaDeHoja(nombre)
-    if (!matricula) continue
+  const { hojas, agregadas } = await hojasDeAeronaves(libro, datos.aeronaves)
+  for (const [nombre, matricula] of hojas) {
     const filas = datos.filas.filter((f) => normalizarMatricula(f.matricula) === matricula)
     await llenarAeronave(libro, await libro.hoja(nombre), filas, datos)
   }
-  // Resumen en el orden de los vuelos (fecha y encendido), solo de aeronaves con hoja.
-  incluidas.push(...datos.filas.filter((f) => conHoja.has(normalizarMatricula(f.matricula))))
-  if (nombres.includes(HOJA_RESUMEN)) await llenarResumen(libro, incluidas)
+  const nombres = libro.nombresDeHojas()
+  // Resumen con todos los vuelos, en su orden (fecha y encendido).
+  if (nombres.includes(HOJA_RESUMEN)) await llenarResumen(libro, datos.filas)
   if (nombres.includes(HOJA_TABLERO)) {
     const tablero = await libro.hoja(HOJA_TABLERO)
     tablero.texto('B3', `Última actualización: ${datos.generadoTexto}`)
   }
 
+  const conHoja = new Set(hojas.values())
   const sinHoja = [
     ...new Set(
       datos.filas.map((f) => f.matricula).filter((m) => !conHoja.has(normalizarMatricula(m))),
     ),
   ]
-  const avisos =
-    sinHoja.length > 0
-      ? [
-          `Aeronaves sin hoja en la plantilla (sus vuelos no salen en el libro): ${sinHoja.join(', ')}.`,
-        ]
-      : []
+  const avisos: string[] = []
+  if (agregadas.length > 0) {
+    avisos.push(`Se agregó una hoja para las aeronaves que no tenían: ${agregadas.join(', ')}.`)
+  }
+  if (sinHoja.length > 0) {
+    avisos.push(
+      `Vuelos sin hoja de aeronave (solo salen en «Resumen Vuelos»): ${sinHoja.map((m) => m || 'sin matrícula').join(', ')}.`,
+    )
+  }
   return { datos: await libro.generar(), avisos }
 }
