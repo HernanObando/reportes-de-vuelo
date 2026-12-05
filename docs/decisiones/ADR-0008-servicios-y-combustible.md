@@ -17,7 +17,8 @@ Estado: aceptada. Sigue el patrón de [ADR-0005](ADR-0005-patron-pantallas.md). 
 
 ## Decisiones
 
-1. **La base de servicio sigue al último servicio (trigger, decisión de Darío: opción A).** El trigger
+1. **La base de servicio sigue al último servicio (trigger, decisión de Darío: opción A).** _Reemplazada
+   tras la prueba manual por la regla única del punto 2 de «Decisiones de Darío»._ El trigger
    `actualizar_servicio_base` solo actuaba al insertar. Al editar las horas del último servicio o al
    eliminarlo, la aeronave quedaba «Al día» con un servicio que ya no existía. Migración
    `20261204214201_recalcular_servicio_base.sql`: tras cambiar la fecha o las horas de un servicio, o tras
@@ -40,9 +41,8 @@ Estado: aceptada. Sigue el patrón de [ADR-0005](ADR-0005-patron-pantallas.md). 
 
 ## Pendientes y límites conocidos
 
-- Registrar un servicio con fecha anterior al último pone la base en las horas de **ese** servicio (el
-  trigger de inserción no compara fechas, como el prototipo). Rara vez ocurre; si se quiere, se unifica con
-  `recalcular_servicio_base` en una fase posterior.
+- ~~Registrar un servicio con fecha anterior al último pone la base en las horas de ese servicio.~~
+  Resuelto tras la prueba manual: ver «Decisiones de Darío», punto 2 (migración `20261205163510`).
 - Los archivos de Storage huérfanos (si falla el borrado) se limpiarán con la herramienta de la Fase 8.
 
 ## Verificación contra la base real
@@ -56,7 +56,10 @@ ve los 2 servicios, 0 documentos. Después: 0 servicios, 0 adjuntos, base de HK9
 
 1. **Documentos de servicio:** el piloto **no** los ve (se mantiene la RLS actual).
 2. **La base de servicio sale siempre del servicio más reciente por fecha** (al insertar, editar o
-   eliminar). Diseño propuesto, **pendiente de aprobación** (Darío respondió «No aplicar aún»).
+   eliminar). **Aprobado por Darío y aplicado** con `supabase db push --remote` (antes, `--dry-run`): migración
+   `20261205163510_unificar_base_servicio.sql`, con el SQL de abajo y una guarda que se detiene si ya hay
+   servicios. HK901 restaurada a 44400 (base e inicial, verificado en solo lectura). Reemplaza la decisión 1:
+   ya no existe `actualizar_servicio_base`, y sin servicios la base vuelve a la inicial.
    - **Qué pasa hoy al eliminar el único servicio:** la base se queda en las horas del servicio borrado (la
      aeronave sigue «Al día» sin servicios) y la base original **se pierde** de `aeronaves`; solo queda en la
      tabla `auditoria`. Caso real: en la prueba manual, HK901 pasó de 44400 a 48000 al registrar el servicio
@@ -68,7 +71,17 @@ ve los 2 servicios, 0 documentos. Después: 0 servicios, 0 adjuntos, base de HK9
    - Al aplicarla, restaurar HK901 a 44400 (valor de la auditoría; decisión de Darío).
 3. **Claves foráneas** `vuelos.origen/destino → aeropuertos.codigo_oaci`: pendientes de Duvan.
 
-### SQL propuesto (no aplicado)
+### Prueba contra la base real (bloque que se deshace con una excepción)
+
+Director en HK901 (base 44400, inicial 44400): servicio A (12-01, 50000) → 50000; servicio B más antiguo
+(11-01, 46000) → sigue en 50000; editar la aeronave a 1 con servicios → se fuerza 50000 (inicial 44400);
+A pasa a 10-01 → 46000 (manda B); borrar B → 50000; borrar el único → 44400; sin servicios, editar a 45000
+→ base e inicial 45000. Después, en solo lectura: HK901 en 44400/44400 con 0 servicios.
+
+En la app: «Horas al último servicio» se bloquea en «Editar aeronave» si la aeronave tiene servicios, y al
+eliminar el único servicio la pantalla dice que la base vuelve a la inicial.
+
+### SQL aplicado
 
 ```sql
 -- 1. Base sin servicios ("horas al último servicio" antes de registrar servicios en la app)

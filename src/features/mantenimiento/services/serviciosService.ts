@@ -90,7 +90,18 @@ export async function listarServicios(aeronaveId: string): Promise<HistorialDeSe
   return { servicios, adjuntos }
 }
 
-/** Registra un servicio. La base pone la base de servicio de la aeronave en sus horas. */
+/** ¿La aeronave tiene algún servicio registrado? (entonces su base la fija el más reciente). */
+export async function tieneServicios(aeronaveId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('servicios_mantenimiento')
+    .select('id')
+    .eq('aeronave_id', aeronaveId)
+    .limit(1)
+  if (error) throw aErrorDeDatos(error)
+  return (data ?? []).length > 0
+}
+
+/** Registra un servicio. Si es el más reciente, la base pone en sus horas la base de servicio. */
 export async function registrarServicio(aeronaveId: string, datos: DatosServicio): Promise<string> {
   const { data, error } = await supabase
     .from('servicios_mantenimiento')

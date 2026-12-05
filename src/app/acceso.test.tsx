@@ -54,6 +54,7 @@ beforeEach(() => {
       intervalo_servicio_min: 3000,
       horas_iniciales_min: 0,
       servicio_base_min: 0,
+      servicio_base_inicial_min: 0,
       activa: true,
     },
   ])

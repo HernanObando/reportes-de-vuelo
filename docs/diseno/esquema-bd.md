@@ -195,16 +195,17 @@ prototipo (`addM`).
 
 ### 3.6 `aeronaves`
 
-| Columna                  | Tipo      | Nulo | Clave / defecto | Restricción / nota                                       |
-| ------------------------ | --------- | ---- | --------------- | -------------------------------------------------------- |
-| `id`                     | `uuid`    | no   | PK              |                                                          |
-| `matricula`              | `text`    | no   | único           | En mayúsculas y sin espacios al inicio o al final.       |
-| `modelo`                 | `text`    | sí   |                 |                                                          |
-| `intervalo_servicio_min` | `integer` | no   |                 | `3000` (50 h) o `6000` (100 h).                          |
-| `horas_iniciales_min`    | `integer` | no   | `0`             | `>= 0`. Prototipo `horasIni` (horas decimales × 60).     |
-| `servicio_base_min`      | `integer` | no   | `0`             | `>= 0`. Prototipo `servicioBase` (horas decimales × 60). |
-| `activa`                 | `boolean` | no   | `true`          | Reemplaza el borrado si tiene vuelos.                    |
-| `id_legado`              | `text`    | sí   | único           | Clave del prototipo (`uid()` o `ac_<matrícula>`).        |
+| Columna                     | Tipo      | Nulo | Clave / defecto | Restricción / nota                                       |
+| --------------------------- | --------- | ---- | --------------- | -------------------------------------------------------- |
+| `id`                        | `uuid`    | no   | PK              |                                                          |
+| `matricula`                 | `text`    | no   | único           | En mayúsculas y sin espacios al inicio o al final.       |
+| `modelo`                    | `text`    | sí   |                 |                                                          |
+| `intervalo_servicio_min`    | `integer` | no   |                 | `3000` (50 h) o `6000` (100 h).                          |
+| `horas_iniciales_min`       | `integer` | no   | `0`             | `>= 0`. Prototipo `horasIni` (horas decimales × 60).     |
+| `servicio_base_min`         | `integer` | no   | `0`             | `>= 0`. Prototipo `servicioBase` (horas decimales × 60). |
+| `servicio_base_inicial_min` | `integer` | no   | `0`             | `>= 0`. Base anterior a cualquier servicio (ADR-0008).   |
+| `activa`                    | `boolean` | no   | `true`          | Reemplaza el borrado si tiene vuelos.                    |
+| `id_legado`                 | `text`    | sí   | único           | Clave del prototipo (`uid()` o `ac_<matrícula>`).        |
 
 Las horas totales (`horas_iniciales_min` + suma de `tiempo_vuelo_min` de sus vuelos), las restantes y el
 estado de mantenimiento se calculan en `src/domain`. Renombrar la matrícula ya no exige actualizar los
@@ -221,12 +222,15 @@ vuelos: estos apuntan a `aeronave_id`.
 | `notas`              | `text`    | sí   |                                                |                                                            |
 | `id_legado`          | `text`    | sí   | único                                          |                                                            |
 
-Trigger `actualizar_servicio_base`: al insertar un servicio, `aeronaves.servicio_base_min` toma el valor
-de `horas_aeronave_min`, como hacía `servicio` en el prototipo.
+Base de servicio (ADR-0008, migración `20261205163510_unificar_base_servicio.sql`): sale siempre del
+servicio más reciente por `fecha`, luego `created_at` y luego `id`.
 
-Trigger `recalcular_servicio_base` (Fase 5.2, ADR-0008): tras cambiar `fecha` u `horas_aeronave_min`, o tras
-eliminar un servicio, `aeronaves.servicio_base_min` pasa a las horas del servicio más reciente de esa aeronave
-(por `fecha` y luego `created_at`). Si no queda ningún servicio, no cambia nada.
+- Trigger `recalcular_servicio_base` (tras insertar, editar `fecha`, `horas_aeronave_min` o `aeronave_id`, o
+  eliminar): `aeronaves.servicio_base_min` = horas del servicio más reciente; si no queda ninguno, vuelve a
+  `servicio_base_inicial_min`.
+- Trigger `fijar_base_de_servicio` en `aeronaves` (antes de insertar o de cambiar `servicio_base_min`): con
+  servicios, se fuerza la del más reciente; sin servicios, el valor escrito también pasa a ser la base inicial.
+- El trigger `actualizar_servicio_base` (solo al insertar, como el prototipo) se eliminó.
 
 ### 3.8 `vuelos`
 

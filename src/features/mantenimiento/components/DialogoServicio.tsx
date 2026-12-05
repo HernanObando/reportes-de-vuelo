@@ -22,8 +22,8 @@ interface DialogoServicioProps {
 
 /**
  * Registrar o editar un servicio realizado (prototipo: servicio(id) y su modal). Se monta solo
- * mientras está abierto. Al registrar, la base pone el contador de servicio de la aeronave en
- * cero desde las horas del servicio; al editar, la base sigue al servicio más reciente.
+ * mientras está abierto. La base de servicio de la aeronave sigue siempre al servicio más
+ * reciente por fecha (al registrar, editar o eliminar; trigger de la base, ADR-0008).
  */
 export function DialogoServicio({
   aeronaveId,
@@ -199,12 +199,11 @@ export function DialogoServicio({
           rechazados={rechazados}
           alRechazar={setRechazados}
         />
-        {servicio && (
-          <p className={estilos.aviso}>
-            La base de servicio de {matricula} sigue al servicio más reciente: al guardar, si este
-            es el más reciente, el contador se calcula desde sus horas.
-          </p>
-        )}
+        <p className={estilos.aviso}>
+          La base de servicio de {matricula} sigue al servicio más reciente por fecha: si este
+          servicio es el más reciente, el contador se calcula desde sus horas; si es más antiguo, no
+          cambia.
+        </p>
         {mutacion.isError && (
           <p className={estilos.errorFormulario} role="alert">
             {mutacion.error.message}

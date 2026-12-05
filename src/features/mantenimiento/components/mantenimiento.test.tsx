@@ -230,9 +230,11 @@ describe('Crear, editar y eliminar', () => {
     const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
     expect(within(dialogo).getByLabelText('Horas iniciales (H:MM)')).toHaveValue('1250:30')
     expect(within(dialogo).getByLabelText('Servicio cada')).toHaveValue('6000')
-    expect(
-      within(dialogo).getByLabelText('Horas al último servicio (H:MM)'),
-    ).toHaveAccessibleDescription('Horas totales actuales: 1342:10')
+    await waitFor(() =>
+      expect(
+        within(dialogo).getByLabelText('Horas al último servicio (H:MM)'),
+      ).toHaveAccessibleDescription('Horas totales actuales: 1342:10'),
+    )
 
     fireEvent.change(within(dialogo).getByLabelText('Horas al último servicio (H:MM)'), {
       target: { value: '1340:00' },
@@ -243,6 +245,30 @@ describe('Crear, editar y eliminar', () => {
     expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
       servicio_base_min: 80400,
     })
+  })
+
+  it('con servicios registrados, «Horas al último servicio» es de solo lectura', async () => {
+    sembrarFlota()
+    controlSimulado.sembrar('servicios_mantenimiento', [
+      { id: 's-1', aeronave_id: 'av-5094', fecha: '2026-06-01', horas_aeronave_min: 75030 },
+    ])
+    renderizar('director')
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
+    const campo = within(dialogo).getByLabelText('Horas al último servicio (H:MM)')
+    await waitFor(() =>
+      expect(campo).toHaveAccessibleDescription(
+        'Sale del último servicio registrado: se cambia desde «Servicios».',
+      ),
+    )
+    expect(campo).toHaveAttribute('readonly')
+    // Sin servicios se puede escribir.
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar HK1111' }))
+    const otro = within(
+      screen.getByRole('dialog', { name: 'Editar aeronave HK1111' }),
+    ).getByLabelText('Horas al último servicio (H:MM)')
+    await waitFor(() => expect(otro).not.toHaveAttribute('readonly'))
   })
 
   it('desmarcar «Activa» la deja como inactiva', async () => {

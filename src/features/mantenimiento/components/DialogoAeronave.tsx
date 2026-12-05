@@ -7,6 +7,7 @@ import { formatearDuracion } from '@/domain/tiempos'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { Boton, CampoSeleccion, CampoTexto, Casilla, Dialogo } from '@/shared/ui'
 import { useGuardarAeronave } from '../hooks/useMutacionesAeronaves'
+import { useTieneServicios } from '../hooks/useServicios'
 import type { Aeronave } from '../types'
 import { OPCIONES_INTERVALO } from './formato'
 import estilos from './mantenimiento.module.css'
@@ -65,6 +66,10 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
   const guardar = useGuardarAeronave()
   const { avisar } = useAvisos()
   const minutosVuelo = aeronave?.minutosVuelo ?? 0
+  // Con servicios registrados, la base la fija el servicio más reciente (trigger de la base).
+  const servicios = useTieneServicios(aeronave?.id)
+  // Si la consulta falla no se bloquea: el trigger de la base manda igual.
+  const baseBloqueada = aeronave !== undefined && (servicios.isPending || servicios.data === true)
   const {
     register,
     handleSubmit,
@@ -153,10 +158,15 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             etiqueta="Horas al último servicio (H:MM)"
             autoComplete="off"
             placeholder="H:MM"
+            readOnly={baseBloqueada}
             ayuda={
               totalActual === null
                 ? 'Ej. 1250:30'
-                : `Horas totales actuales: ${formatearDuracion(totalActual)}`
+                : baseBloqueada
+                  ? servicios.isPending
+                    ? 'Comprobando sus servicios…'
+                    : 'Sale del último servicio registrado: se cambia desde «Servicios».'
+                  : `Horas totales actuales: ${formatearDuracion(totalActual)}`
             }
             error={errors.servicioBase?.message}
             {...register('servicioBase')}

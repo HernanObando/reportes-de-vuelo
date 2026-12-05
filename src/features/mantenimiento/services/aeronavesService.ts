@@ -17,12 +17,13 @@ type FilaAeronave = Pick<
   | 'intervalo_servicio_min'
   | 'horas_iniciales_min'
   | 'servicio_base_min'
+  | 'servicio_base_inicial_min'
   | 'activa'
 >
 type FilaMinutosVuelo = Pick<Tables<'aeronaves_minutos_vuelo'>, 'aeronave_id' | 'minutos_vuelo'>
 
 const COLUMNAS_AERONAVE =
-  'id, matricula, modelo, intervalo_servicio_min, horas_iniciales_min, servicio_base_min, activa'
+  'id, matricula, modelo, intervalo_servicio_min, horas_iniciales_min, servicio_base_min, servicio_base_inicial_min, activa'
 
 /** Une cada aeronave con sus minutos de vuelo (0 si la vista no la trae). */
 export function armarAeronaves(
@@ -40,6 +41,7 @@ export function armarAeronaves(
     intervaloServicioMin: a.intervalo_servicio_min,
     horasInicialesMin: a.horas_iniciales_min,
     servicioBaseMin: a.servicio_base_min,
+    servicioBaseInicialMin: a.servicio_base_inicial_min,
     activa: a.activa,
     minutosVuelo: minutosPorAeronave.get(a.id) ?? 0,
   }))

@@ -29,6 +29,7 @@ function sembrar() {
       intervalo_servicio_min: 6000,
       horas_iniciales_min: 0,
       servicio_base_min: 0,
+      servicio_base_inicial_min: 1800,
       activa: true,
     },
   ])
@@ -275,6 +276,23 @@ describe('Editar y eliminar', () => {
       ]),
     )
     expect(await screen.findByText('Servicio eliminado.')).toBeInTheDocument()
+  })
+
+  it('al eliminar el único servicio avisa que la base vuelve a la base inicial', async () => {
+    renderizar('director')
+    await historial()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Eliminar el servicio/ })[0])
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Eliminar' }),
+    )
+    await waitFor(() => expect(controlSimulado.filas('servicios_mantenimiento')).toHaveLength(1))
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /^Eliminar el servicio/ })).toHaveLength(1),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Eliminar el servicio/ }))
+    const confirmacion = await screen.findByRole('dialog')
+    expect(confirmacion).toHaveTextContent('Es el único servicio')
+    expect(confirmacion).toHaveTextContent('vuelve a su base inicial (30:00)')
   })
 
   it('al eliminar uno que no es el más reciente avisa que la base no cambia', async () => {

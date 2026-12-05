@@ -115,15 +115,15 @@ export function servicioMasReciente<T extends ServicioOrdenable>(
 }
 
 /**
- * Base de servicio de la aeronave tras editar o eliminar un servicio: las horas del servicio
- * más reciente; si no queda ninguno, la base actual no cambia. Es la misma regla del trigger
- * `recalcular_servicio_base` de la base (migración 20261204214201).
+ * Base de servicio de la aeronave: las horas del servicio más reciente; si no hay ninguno, su
+ * base inicial (la anterior a cualquier servicio). Es la misma regla del trigger
+ * `recalcular_servicio_base` de la base (migración 20261205163510, ADR-0008).
  */
 export function baseDeServicioTrasCambio(
   servicios: readonly (ServicioOrdenable & { horasAeronaveMin: number })[],
-  baseActualMin: number,
+  baseInicialMin: number,
 ): number {
-  return servicioMasReciente(servicios)?.horasAeronaveMin ?? baseActualMin
+  return servicioMasReciente(servicios)?.horasAeronaveMin ?? baseInicialMin
 }
 
 export interface EntradaServicio {

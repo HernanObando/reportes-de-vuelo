@@ -10,6 +10,11 @@ export interface Aeronave {
   horasInicialesMin: number
   /** Horas totales de la aeronave en el último servicio. */
   servicioBaseMin: number
+  /**
+   * Base anterior a cualquier servicio registrado: a ella vuelve la aeronave si se eliminan
+   * todos sus servicios (ADR-0008).
+   */
+  servicioBaseInicialMin: number
   activa: boolean
   /**
    * Suma del tiempo de vuelo de sus vuelos (vista aeronaves_minutos_vuelo). 0 mientras no

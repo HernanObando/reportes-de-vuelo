@@ -116,11 +116,11 @@ export function ServiciosAeronavePage() {
     if (masReciente?.id === s.id) {
       if (restantes.length === 0) {
         base.push(
-          `Es el único servicio: la base de servicio de ${aeronave?.matricula} no cambia (${duracionParaMostrar(aeronave?.servicioBaseMin ?? 0)}). Si hace falta, ajústala en «Editar aeronave» de Mantenimiento.`,
+          `Es el único servicio: la base de servicio de ${aeronave?.matricula} vuelve a su base inicial (${duracionParaMostrar(aeronave?.servicioBaseInicialMin ?? 0)}), la que tenía antes de registrar servicios.`,
         )
       } else {
         base.push(
-          `Es el servicio más reciente: la base de servicio pasará a las horas del anterior (${duracionParaMostrar(baseDeServicioTrasCambio(restantes, aeronave?.servicioBaseMin ?? 0))}).`,
+          `Es el servicio más reciente: la base de servicio pasará a las horas del anterior (${duracionParaMostrar(baseDeServicioTrasCambio(restantes, aeronave?.servicioBaseInicialMin ?? 0))}).`,
         )
       }
     } else {

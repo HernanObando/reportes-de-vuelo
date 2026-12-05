@@ -31,6 +31,7 @@ function sembrarFlota() {
       intervalo_servicio_min: 6000,
       horas_iniciales_min: 75030,
       servicio_base_min: 75030,
+      servicio_base_inicial_min: 70000,
       activa: true,
     },
     {
@@ -96,6 +97,7 @@ describe('useAeronaves', () => {
       intervaloServicioMin: 6000,
       horasInicialesMin: 75030,
       servicioBaseMin: 75030,
+      servicioBaseInicialMin: 70000,
       activa: true,
       minutosVuelo: 5500,
     })

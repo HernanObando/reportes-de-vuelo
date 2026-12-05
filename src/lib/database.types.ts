@@ -121,6 +121,7 @@ export type Database = {
           intervalo_servicio_min: number
           matricula: string
           modelo: string | null
+          servicio_base_inicial_min: number
           servicio_base_min: number
           updated_at: string
           updated_by: string | null
@@ -136,6 +137,7 @@ export type Database = {
           intervalo_servicio_min: number
           matricula: string
           modelo?: string | null
+          servicio_base_inicial_min?: number
           servicio_base_min?: number
           updated_at?: string
           updated_by?: string | null
@@ -150,6 +152,7 @@ export type Database = {
           intervalo_servicio_min?: number
           matricula?: string
           modelo?: string | null
+          servicio_base_inicial_min?: number
           servicio_base_min?: number
           updated_at?: string
           updated_by?: string | null

@@ -90,6 +90,7 @@ describe('servicios: orden y base de servicio', () => {
     expect(servicioMasReciente([])).toBeNull()
     expect(baseDeServicioTrasCambio([a, b, c], 999)).toBe(250)
     expect(baseDeServicioTrasCambio([a, b], 999)).toBe(200)
+    // Sin servicios: la base inicial de la aeronave.
     expect(baseDeServicioTrasCambio([], 999)).toBe(999)
   })
 })
