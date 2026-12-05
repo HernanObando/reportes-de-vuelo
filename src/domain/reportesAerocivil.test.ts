@@ -10,9 +10,11 @@ import {
   gruposDeHoja,
   HOJAS_DE_HORAS,
   HOJAS_DE_PROGRAMACION,
+  hojasDelMesParaPdf,
   horasDePilotosDelMes,
   LETRA_DE_ESTADO,
   matriculaDeHoja,
+  mensajeSinDatosPdf,
   mesesDeHoras,
   mesesDeProgramacion,
   mesesDelAnio,
@@ -26,6 +28,7 @@ import {
   serialDeFecha,
   textoDeFatiga,
   textoDeRevision,
+  tituloDelPdf,
   tituloDeProgramacion,
   type DiaDeProgramacion,
   type VueloParaReporte,
@@ -120,6 +123,42 @@ describe('fechas, horas y nombres de Excel', () => {
       'PROGRAMACION_PILOTOS_CUMPLIDA_2026-01.xlsx',
     )
     expect(() => nombreDeArchivo('control', '2026-13')).toThrow(RangeError)
+  })
+})
+
+describe('PDF de los reportes (Fase 7.2)', () => {
+  it('nombre del PDF: el mismo del Excel con extensión .pdf', () => {
+    expect(nombreDeArchivo('control', '2026-12', 'pdf')).toBe('CONTROL_VUELOS_2026-12.pdf')
+    expect(nombreDeArchivo('cumplida', '2026-12', 'pdf')).toBe(
+      'PROGRAMACION_PILOTOS_CUMPLIDA_2026-12.pdf',
+    )
+  })
+
+  it('hojas del mes: la del mes y una más por cada 5 pilotos', () => {
+    expect(hojasDelMesParaPdf('DICIEMBRE', 0)).toEqual(['DICIEMBRE'])
+    expect(hojasDelMesParaPdf('DICIEMBRE', 5)).toEqual(['DICIEMBRE'])
+    expect(hojasDelMesParaPdf('DIC', 6)).toEqual(['DIC', 'DIC (2)'])
+    expect(hojasDelMesParaPdf('DIC', 11)).toEqual(['DIC', 'DIC (2)', 'DIC (3)'])
+  })
+
+  it('mensaje sin datos y título del PDF, con el mes en palabras', () => {
+    expect(mensajeSinDatosPdf('control', '2026-06')).toBe(
+      'No hay vuelos registrados de enero a junio de 2026 en ninguna aeronave: no se generó el PDF de control de vuelos.',
+    )
+    expect(mensajeSinDatosPdf('horas', '2026-06')).toBe(
+      'Ningún piloto tiene horas en junio de 2026: no se generó el PDF de horas de pilotos.',
+    )
+    expect(mensajeSinDatosPdf('cumplida', '2026-06')).toBe(
+      'No hay programación cumplida en junio de 2026: no se generó el PDF de programación cumplida.',
+    )
+    expect(tituloDelPdf('control', '2026-12')).toBe('Control de vuelos · diciembre de 2026')
+    expect(tituloDelPdf('horas', '2026-12')).toBe(
+      'Horas diarias, quincenales y mensuales de pilotos · diciembre de 2026',
+    )
+    expect(tituloDelPdf('cumplida', '2026-01')).toBe(
+      'Programación cumplida de pilotos · enero de 2026',
+    )
+    expect(() => tituloDelPdf('horas', '2026-00')).toThrow(RangeError)
   })
 })
 

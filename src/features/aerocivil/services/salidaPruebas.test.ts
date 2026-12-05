@@ -1,9 +1,12 @@
+/// <reference types="node" />
 /**
  * Genera los libros de diciembre con los datos de prueba reales para que Darío los compare en
- * Excel (Fase 7.1). No corre en `npm run test`: solo con SALIDA_PRUEBAS=1 y el volcado
+ * Excel (Fase 7.1) y sus PDF (Fase 7.2, ADR-0011). No corre en `npm run test`: solo con SALIDA_PRUEBAS=1 y el volcado
  * salida-pruebas/datos-reales.json (consulta de solo lectura; ver la guía de la prueba manual
  * en ADR-0010). Usa el mismo servicio que la app, con la base simulada cargada con el volcado.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { controlSimulado, type FilaSimulada } from '@/test/supabaseSimulado'
 import {
   abrirConExcelJs,
@@ -15,8 +18,9 @@ import {
   partesXml,
   type NombrePlantilla,
 } from '@/lib/excel/paraPruebas'
-import { consultarDatosDeReportes, generarArchivo } from './reportesService'
-import type { LibroAerocivil } from '../types'
+import { leerPdf } from '@/lib/pdf/paraPruebas'
+import { consultarDatosDeReportes, generarArchivo, generarPdf } from './reportesService'
+import type { LibroAerocivil, LibroPdf } from '../types'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -24,6 +28,7 @@ vi.mock('@/lib/supabase', async () => ({
 
 const MES = '2026-12'
 const LIBROS: LibroAerocivil[] = ['control', 'horas', 'cumplida', 'programada']
+const PDFS: LibroPdf[] = ['control', 'horas', 'cumplida']
 const PLANTILLAS: NombrePlantilla[] = ['control-vuelos', 'horas-pilotos', 'programacion-pilotos']
 
 describe.runIf(generarSalidaDePruebas())(
@@ -35,8 +40,11 @@ describe.runIf(generarSalidaDePruebas())(
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {
-          const nombre = PLANTILLAS.find((p) => url.includes(p)) as NombrePlantilla
-          const bytes = leerPlantilla(nombre)
+          const nombre = PLANTILLAS.find((p) => url.includes(p))
+          const letra = /Carlito-[A-Za-z]+\.ttf/.exec(url)?.[0]
+          const bytes = nombre
+            ? leerPlantilla(nombre)
+            : new Uint8Array(readFileSync(resolve(process.cwd(), 'src/assets/fuentes', letra!)))
           return { ok: true, arrayBuffer: async () => bytes.slice().buffer }
         }),
       )
@@ -66,7 +74,21 @@ describe.runIf(generarSalidaDePruebas())(
           }
         }
       }
+      for (const libro of PDFS) {
+        const resultado = await generarPdf(libro, MES, datos, new Date())
+        if (resultado.tipo === 'sin_datos') {
+          console.info(`PDF de ${libro}: ${resultado.mensaje}`)
+          continue
+        }
+        const { archivo } = resultado
+        const ruta = guardarEnSalida(archivo.nombre, archivo.datos)
+        const pdf = await leerPdf(archivo.datos)
+        console.info(
+          `${ruta} · ${pdf.paginas} páginas · ${Math.round(archivo.datos.length / 1024)} KB · avisos: ${archivo.avisos.join(' ') || 'ninguno'}`,
+        )
+        expect(pdf.paginas).toBeGreaterThan(0)
+      }
       vi.unstubAllGlobals()
-    })
+    }, 120_000)
   },
 )

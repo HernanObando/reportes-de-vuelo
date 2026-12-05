@@ -32,9 +32,9 @@ const HOJA_RESUMEN = 'Resumen Vuelos'
 const TABLA_RESUMEN = 'DatosConsolidados'
 const HOJA_TABLERO = 'DASHBOARD'
 /** Fila de encabezados de la tabla de cada aeronave; los vuelos van desde la siguiente. */
-const FILA_ENCABEZADO_AERONAVE = 11
+export const FILA_ENCABEZADO_AERONAVE = 11
 /** Columnas A (1) a R (18) de la tabla de vuelos. */
-const COLUMNAS = 18
+export const COLUMNAS_DE_VUELOS = 18
 
 export interface DatosLibroControl {
   encabezado: EncabezadoPlantilla
@@ -100,7 +100,7 @@ function escribirFilas(
   estilos: Map<number, number | null>,
   modelo: Element | undefined,
 ): number {
-  const lista = filas.length > 0 ? filas : [Array<Celda>(COLUMNAS).fill(null)]
+  const lista = filas.length > 0 ? filas : [Array<Celda>(COLUMNAS_DE_VUELOS).fill(null)]
   lista.forEach((celdas, i) => {
     const r = primeraFila + i
     hoja.crearFila(r, modelo)
@@ -153,7 +153,7 @@ async function llenarResumen(libro: LibroExcel, filas: readonly FilaDeControl[])
   const hoja = await libro.hoja(HOJA_RESUMEN)
   const estilos = hoja.estilosDeFila(2)
   const modelo = hoja.modeloDeFila(2)
-  hoja.borrarColumnasDesdeFila(2, COLUMNAS)
+  hoja.borrarColumnasDesdeFila(2, COLUMNAS_DE_VUELOS)
   const sinFormulas = { mes: null, total: null, vuelo: null }
   const ultima = escribirFilas(
     hoja,
@@ -199,16 +199,31 @@ async function hojasDeAeronaves(
   return { hojas, agregadas }
 }
 
+/** Hoja de una aeronave en el libro generado y cuántos vuelos lleva (para el PDF, Fase 7.2). */
+export interface HojaDeAeronave {
+  hoja: string
+  vuelos: number
+}
+
+export interface ResultadoControl extends ResultadoLibro {
+  /** Hojas de aeronave en el orden del libro. */
+  hojasDeAeronaves: HojaDeAeronave[]
+}
+
 export async function generarLibroControl(
   plantilla: ArrayBuffer | Uint8Array,
   datos: DatosLibroControl,
-): Promise<ResultadoLibro> {
+): Promise<ResultadoControl> {
   const libro = await LibroExcel.abrir(plantilla)
   const { hojas, agregadas } = await hojasDeAeronaves(libro, datos.aeronaves)
+  const hojasDeAeronave: HojaDeAeronave[] = []
   for (const [nombre, matricula] of hojas) {
     const filas = datos.filas.filter((f) => normalizarMatricula(f.matricula) === matricula)
     await llenarAeronave(libro, await libro.hoja(nombre), filas, datos)
+    hojasDeAeronave.push({ hoja: nombre, vuelos: filas.length })
   }
+  const orden = libro.nombresDeHojas()
+  hojasDeAeronave.sort((a, b) => orden.indexOf(a.hoja) - orden.indexOf(b.hoja))
   const nombres = libro.nombresDeHojas()
   // Resumen con todos los vuelos, en su orden (fecha y encendido).
   if (nombres.includes(HOJA_RESUMEN)) await llenarResumen(libro, datos.filas)
@@ -232,5 +247,5 @@ export async function generarLibroControl(
       `Vuelos sin hoja de aeronave (solo salen en «Resumen Vuelos»): ${sinHoja.map((m) => m || 'sin matrícula').join(', ')}.`,
     )
   }
-  return { datos: await libro.generar(), avisos }
+  return { datos: await libro.generar(), avisos, hojasDeAeronaves: hojasDeAeronave }
 }

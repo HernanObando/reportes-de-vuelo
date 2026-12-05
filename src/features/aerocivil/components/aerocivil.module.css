@@ -1,4 +1,4 @@
-/* Estilos del módulo aerocivil: reportes mensuales en Excel. */
+/* Estilos del módulo aerocivil: reportes mensuales en Excel y en PDF. */
 
 .mes {
   max-width: 220px;
@@ -48,4 +48,11 @@
 
 .nombre {
   white-space: nowrap;
+}
+
+/* Botón de Excel y, al lado, el de PDF. */
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
 }

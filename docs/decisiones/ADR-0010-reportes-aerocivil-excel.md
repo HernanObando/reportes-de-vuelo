@@ -139,5 +139,5 @@ Sin esa variable, la prueba se omite en `npm run test`.
 
 ## Pendiente
 
-- PDF de los reportes: Fase 7.2. Cartas y archivo: Fase 7.3.
+- PDF de los reportes: hecho en la Fase 7.2 ([ADR-0011](ADR-0011-reportes-aerocivil-pdf.md)). Cartas y archivo: Fase 7.3.
 - Bloques por aeronave de «Resumen Vuelos»: Fase 9 (ver «Observaciones para revisar»).

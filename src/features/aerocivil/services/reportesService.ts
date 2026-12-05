@@ -1,26 +1,37 @@
 /**
- * Reportes Aerocivil en Excel (Fase 7.1, ADR-0010): lee de la base lo que necesitan los tres
- * libros, descarga la plantilla de la compañía (src/assets/plantillas) y la llena con
- * src/lib/excel. Las reglas (qué vuelos, horas, fatiga, programación cumplida) están en
+ * Reportes Aerocivil en Excel (Fase 7.1, ADR-0010) y en PDF (Fase 7.2, ADR-0011): lee de la
+ * base lo que necesitan los tres libros, descarga la plantilla de la compañía
+ * (src/assets/plantillas) y la llena con src/lib/excel; el PDF dibuja ese libro con src/lib/pdf. Las reglas (qué vuelos, horas, fatiga, programación cumplida) están en
  * src/domain/reportesAerocivil.ts. La seguridad la pone la base (RLS): el director y el
  * admin leen todo. Cada función lanza ErrorDeDatos en español.
  */
 import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
-import type { ResultadoLibro } from '@/lib/excel'
+import type { HojaDeAeronave, ResultadoLibro } from '@/lib/excel'
+import type { FormatoPagina, FuentesPdf, TrabajoDeHoja } from '@/lib/pdf'
 import type { EstadoProgramacion } from '@/domain/programacion'
 import {
   aeronavesDelControl,
   filasDeControl,
+  HOJAS_DE_HORAS,
+  HOJAS_DE_PROGRAMACION,
+  hojasDelMesParaPdf,
+  mensajeSinDatosPdf,
   mesesDeHoras,
   mesesDeProgramacion,
   momentoDeGeneracion,
   nombreDeArchivo,
   serialDeFecha,
+  tituloDelPdf,
+  type LibroPdf,
 } from '@/domain/reportesAerocivil'
 import urlControl from '@/assets/plantillas/control-vuelos.xlsx?url'
 import urlHoras from '@/assets/plantillas/horas-pilotos.xlsx?url'
 import urlProgramacion from '@/assets/plantillas/programacion-pilotos.xlsx?url'
+import urlCarlitoNormal from '@/assets/fuentes/Carlito-Regular.ttf?url'
+import urlCarlitoNegrita from '@/assets/fuentes/Carlito-Bold.ttf?url'
+import urlCarlitoCursiva from '@/assets/fuentes/Carlito-Italic.ttf?url'
+import urlCarlitoNegritaCursiva from '@/assets/fuentes/Carlito-BoldItalic.ttf?url'
 import {
   CARGOS_DE_PILOTO,
   TAMANO_PAGINA_API,
@@ -205,6 +216,70 @@ async function descargarPlantilla(libro: LibroAerocivil): Promise<ArrayBuffer> {
   return respuesta.arrayBuffer()
 }
 
+type ModuloExcel = typeof import('@/lib/excel')
+
+/** Libro generado con lo que necesita el PDF: hojas de aeronave (CONTROL) o pilotos del mes. */
+interface LibroGenerado {
+  resultado: ResultadoLibro
+  hojasDeAeronaves: HojaDeAeronave[]
+  pilotosDelMes: number
+}
+
+async function generarLibro(
+  excel: ModuloExcel,
+  libro: LibroAerocivil,
+  anioMes: string,
+  datos: DatosDeReportes,
+  ahora: Date,
+): Promise<LibroGenerado> {
+  const plantilla = await descargarPlantilla(libro)
+  const indiceMes = Number(anioMes.slice(5, 7)) - 1
+  try {
+    if (libro === 'control') {
+      const momento = momentoDeGeneracion(ahora)
+      const filas = filasDeControl(datos.vuelos, datos.aeronaves, datos.tripulantes, anioMes)
+      const resultado = await excel.generarLibroControl(plantilla, {
+        encabezado: datos.encabezados.control,
+        filas,
+        aeronaves: aeronavesDelControl(datos.aeronaves, filas),
+        generadoSerial: serialDeFecha(momento.fecha),
+        generadoTexto: momento.texto,
+      })
+      return { resultado, hojasDeAeronaves: resultado.hojasDeAeronaves, pilotosDelMes: 0 }
+    }
+    if (libro === 'horas') {
+      const meses = mesesDeHoras(datos.pilotos, datos.vuelos, datos.importadas, anioMes)
+      const resultado = await excel.generarLibroHoras(plantilla, {
+        encabezado: datos.encabezados.horas,
+        meses,
+      })
+      return { resultado, hojasDeAeronaves: [], pilotosDelMes: meses[indiceMes].pilotos.length }
+    }
+    const meses = mesesDeProgramacion(
+      datos.pilotos,
+      datos.programacion,
+      datos.vuelos,
+      datos.importadas,
+      datos.anio,
+      libro,
+    )
+    const resultado = await excel.generarLibroProgramacion(plantilla, {
+      encabezado: datos.encabezados.programacion,
+      variante: libro,
+      meses,
+    })
+    return { resultado, hojasDeAeronaves: [], pilotosDelMes: meses[indiceMes].pilotos.length }
+  } catch (error) {
+    if (error instanceof excel.ErrorDePlantilla) {
+      throw new ErrorDeDatos(
+        'datos_invalidos',
+        `La plantilla del reporte no tiene el formato esperado: ${error.message}`,
+      )
+    }
+    throw error
+  }
+}
+
 /**
  * Genera el libro del mes "AAAA-MM" con los datos del año. `ahora` es el momento de
  * generación (fecha del encabezado de CONTROL y del DASHBOARD).
@@ -215,52 +290,123 @@ export async function generarArchivo(
   datos: DatosDeReportes,
   ahora: Date,
 ): Promise<ArchivoGenerado> {
-  const plantilla = await descargarPlantilla(libro)
   // Bajo demanda: JSZip y los generadores no van en la carga inicial de la app.
   const excel = await import('@/lib/excel')
-  let resultado: ResultadoLibro
-  try {
-    if (libro === 'control') {
-      const momento = momentoDeGeneracion(ahora)
-      const filas = filasDeControl(datos.vuelos, datos.aeronaves, datos.tripulantes, anioMes)
-      resultado = await excel.generarLibroControl(plantilla, {
-        encabezado: datos.encabezados.control,
-        filas,
-        aeronaves: aeronavesDelControl(datos.aeronaves, filas),
-        generadoSerial: serialDeFecha(momento.fecha),
-        generadoTexto: momento.texto,
-      })
-    } else if (libro === 'horas') {
-      resultado = await excel.generarLibroHoras(plantilla, {
-        encabezado: datos.encabezados.horas,
-        meses: mesesDeHoras(datos.pilotos, datos.vuelos, datos.importadas, anioMes),
-      })
-    } else {
-      resultado = await excel.generarLibroProgramacion(plantilla, {
-        encabezado: datos.encabezados.programacion,
-        variante: libro,
-        meses: mesesDeProgramacion(
-          datos.pilotos,
-          datos.programacion,
-          datos.vuelos,
-          datos.importadas,
-          datos.anio,
-          libro,
-        ),
-      })
-    }
-  } catch (error) {
-    if (error instanceof excel.ErrorDePlantilla) {
-      throw new ErrorDeDatos(
-        'datos_invalidos',
-        `La plantilla del reporte no tiene el formato esperado: ${error.message}`,
-      )
-    }
-    throw error
-  }
+  const { resultado } = await generarLibro(excel, libro, anioMes, datos, ahora)
   return {
     nombre: nombreDeArchivo(libro, anioMes),
     datos: resultado.datos,
     avisos: resultado.avisos,
+  }
+}
+
+// --- PDF (Fase 7.2, ADR-0011) -------------------------------------------------------------
+
+const URL_FUENTES = {
+  normal: urlCarlitoNormal,
+  negrita: urlCarlitoNegrita,
+  cursiva: urlCarlitoCursiva,
+  negritaCursiva: urlCarlitoNegritaCursiva,
+} as const
+
+let fuentesDescargadas: Promise<FuentesPdf> | null = null
+
+/** Descarga la letra Carlito (archivos del propio sitio) una vez por sesión. */
+function descargarFuentes(): Promise<FuentesPdf> {
+  fuentesDescargadas ??= (async () => {
+    const entradas = await Promise.all(
+      Object.entries(URL_FUENTES).map(async ([clave, url]) => {
+        let respuesta: Response
+        try {
+          respuesta = await fetch(url)
+        } catch {
+          throw new ErrorDeDatos(
+            'sin_conexion',
+            'No se pudo descargar la letra del PDF. Revisa la conexión e inténtalo de nuevo.',
+          )
+        }
+        if (!respuesta.ok) {
+          throw new ErrorDeDatos('no_encontrado', 'No se pudo descargar la letra del PDF.')
+        }
+        return [clave, new Uint8Array(await respuesta.arrayBuffer())] as const
+      }),
+    )
+    return Object.fromEntries(entradas) as unknown as FuentesPdf
+  })()
+  // Si falla, el siguiente intento vuelve a descargar.
+  fuentesDescargadas.catch(() => {
+    fuentesDescargadas = null
+  })
+  return fuentesDescargadas
+}
+
+/** PDF listo para descargar, o el motivo por el que no se generó (no hay datos). */
+export type ResultadoDePdf =
+  { tipo: 'archivo'; archivo: ArchivoGenerado } | { tipo: 'sin_datos'; mensaje: string }
+
+/**
+ * PDF del mes "AAAA-MM", idéntico al libro de Excel (se genera el libro y se dibujan sus hojas):
+ * - control: una sección por hoja de aeronave con vuelos de enero al mes, en A3 horizontal,
+ *   con el encabezado de la hoja (filas 1–11) repetido en cada página;
+ * - horas: la hoja del mes (filas 1–30) y sus hojas extra, en carta horizontal;
+ * - cumplida: la hoja del mes y sus hojas extra, en carta horizontal.
+ */
+export async function generarPdf(
+  libro: LibroPdf,
+  anioMes: string,
+  datos: DatosDeReportes,
+  ahora: Date,
+): Promise<ResultadoDePdf> {
+  const sinDatos = { tipo: 'sin_datos', mensaje: mensajeSinDatosPdf(libro, anioMes) } as const
+  const [excel, pdf] = await Promise.all([import('@/lib/excel'), import('@/lib/pdf')])
+  const generado = await generarLibro(excel, libro, anioMes, datos, ahora)
+  const indiceMes = Number(anioMes.slice(5, 7)) - 1
+  let trabajos: TrabajoDeHoja[]
+  let pagina: FormatoPagina
+  if (libro === 'control') {
+    trabajos = generado.hojasDeAeronaves
+      .filter((h) => h.vuelos > 0)
+      .map((h) => ({
+        hoja: h.hoja,
+        ultimaFila: excel.FILA_ENCABEZADO_AERONAVE + h.vuelos,
+        ultimaColumna: excel.COLUMNAS_DE_VUELOS,
+        filasDeEncabezado: excel.FILA_ENCABEZADO_AERONAVE,
+      }))
+    pagina = pdf.A3_HORIZONTAL
+  } else if (libro === 'horas') {
+    trabajos = hojasDelMesParaPdf(HOJAS_DE_HORAS[indiceMes], generado.pilotosDelMes).map(
+      (hoja) => ({ hoja, ultimaFila: excel.ULTIMA_FILA_DEL_REPORTE }),
+    )
+    pagina = pdf.CARTA_HORIZONTAL
+  } else {
+    trabajos = hojasDelMesParaPdf(HOJAS_DE_PROGRAMACION[indiceMes], generado.pilotosDelMes).map(
+      (hoja) => ({ hoja }),
+    )
+    pagina = pdf.CARTA_HORIZONTAL
+  }
+  const hayDatos = libro === 'control' ? trabajos.length > 0 : generado.pilotosDelMes > 0
+  if (!hayDatos) return sinDatos
+
+  const fuentes = await descargarFuentes()
+  let resultado: Awaited<ReturnType<typeof pdf.generarPdfDeLibro>>
+  try {
+    resultado = await pdf.generarPdfDeLibro(generado.resultado.datos, trabajos, {
+      pagina,
+      fuentes,
+      titulo: tituloDelPdf(libro, anioMes),
+    })
+  } catch (error) {
+    if (error instanceof excel.ErrorDePlantilla) {
+      throw new ErrorDeDatos('datos_invalidos', `No se pudo armar el PDF: ${error.message}`)
+    }
+    throw error
+  }
+  return {
+    tipo: 'archivo',
+    archivo: {
+      nombre: nombreDeArchivo(libro, anioMes, 'pdf'),
+      datos: resultado.datos,
+      avisos: [...generado.resultado.avisos, ...resultado.avisos],
+    },
   }
 }

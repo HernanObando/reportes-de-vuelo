@@ -18,5 +18,9 @@ Contenido actual:
   `programacionPilotos.ts` llenan cada plantilla. Las hojas se pueden copiar con su tabla (nombre e id nuevos),
   para más de 5 pilotos o para una aeronave sin hoja. Se carga solo al descargar (`import('@/lib/excel')`).
   `paraPruebas.ts` es solo para las pruebas (lee las plantillas del disco y abre los libros con exceljs).
-
-Pendiente: PDF con las plantillas (Fase 7.2).
+- `pdf/`: PDF de las hojas de un libro ya llenado (Fase 7.2, ADR-0011). `lectorLibro.ts` lee celdas, filas,
+  columnas, combinadas, formato condicional, tablas e imágenes; `estilosLibro.ts` y `estilosDeTabla.ts` los
+  colores, letras, rellenos y bordes; `formatoNumero.ts` el texto que muestra Excel (`h:mm`, `[h]:mm`, fechas en
+  español); `condiciones.ts` evalúa el formato condicional; `planDeHoja.ts` arma cada página (sin pdf-lib) y
+  `escritorPdf.ts` la dibuja con pdf-lib y la letra Carlito. Se carga solo al descargar (`import('@/lib/pdf')`).
+  `paraPruebas.ts` es solo para las pruebas (lee la letra del disco y abre los PDF con pdfjs-dist).

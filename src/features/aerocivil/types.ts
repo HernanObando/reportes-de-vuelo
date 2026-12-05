@@ -1,15 +1,17 @@
-// Tipos del módulo aerocivil (Fase 7.1, ADR-0010): reportes mensuales en Excel.
+// Tipos del módulo aerocivil (Fases 7.1 y 7.2, ADR-0010 y ADR-0011): reportes mensuales en Excel
+// y en PDF.
 import type { HorasImportadasDia } from '@/domain/horas'
 import type {
   AeronaveParaReporte,
   DiaDeProgramacion,
   EncabezadoPlantilla,
   LibroAerocivil,
+  LibroPdf,
   TripulanteParaReporte,
   VueloParaReporte,
 } from '@/domain/reportesAerocivil'
 
-export type { LibroAerocivil }
+export type { LibroAerocivil, LibroPdf }
 
 /** Máximo de filas que devuelve la API por consulta (límite por defecto de Supabase). */
 export const TAMANO_PAGINA_API = 1000

@@ -578,8 +578,58 @@ const PREFIJO_DE_ARCHIVO: Record<LibroAerocivil, string> = {
   cumplida: 'PROGRAMACION_PILOTOS_CUMPLIDA',
 }
 
-/** Nombre del archivo descargado: "CONTROL_VUELOS_2026-12.xlsx". */
-export function nombreDeArchivo(libro: LibroAerocivil, anioMes: string): string {
+/** Nombre del archivo descargado: "CONTROL_VUELOS_2026-12.xlsx" o ".pdf" (Fase 7.2). */
+export function nombreDeArchivo(
+  libro: LibroAerocivil,
+  anioMes: string,
+  formato: 'xlsx' | 'pdf' = 'xlsx',
+): string {
   partesDelMes(anioMes)
-  return `${PREFIJO_DE_ARCHIVO[libro]}_${anioMes}.xlsx`
+  return `${PREFIJO_DE_ARCHIVO[libro]}_${anioMes}.${formato}`
+}
+
+// ---------------------------------------------------------------------------------------
+// PDF (Fase 7.2, ADR-0011)
+// ---------------------------------------------------------------------------------------
+
+/** Libros que tienen PDF (la programación programada no se reporta en PDF). */
+export type LibroPdf = 'control' | 'horas' | 'cumplida'
+
+/**
+ * Hojas del mes que van en el PDF de HORAS o de PROGRAMACIÓN CUMPLIDA: la del mes y las extra
+ * si hay más de 5 pilotos ("DICIEMBRE", "DICIEMBRE (2)"…), como las arma el libro de Excel.
+ */
+export function hojasDelMesParaPdf(hojaDelMes: string, pilotos: number): string[] {
+  return gruposDeHoja(Array.from({ length: pilotos })).map((_, g) =>
+    nombreDeHojaDelGrupo(hojaDelMes, g),
+  )
+}
+
+/** "diciembre de 2026". */
+function mesEnTexto(anioMes: string): string {
+  const { anio, mes } = partesDelMes(anioMes)
+  return `${NOMBRES_DE_MES[mes - 1].toLowerCase()} de ${anio}`
+}
+
+/** Mensaje cuando un PDF no tiene datos que mostrar (no se genera el archivo). */
+export function mensajeSinDatosPdf(libro: LibroPdf, anioMes: string): string {
+  const enElMes = mesEnTexto(anioMes)
+  switch (libro) {
+    case 'control':
+      return `No hay vuelos registrados de enero a ${enElMes} en ninguna aeronave: no se generó el PDF de control de vuelos.`
+    case 'horas':
+      return `Ningún piloto tiene horas en ${enElMes}: no se generó el PDF de horas de pilotos.`
+    case 'cumplida':
+      return `No hay programación cumplida en ${enElMes}: no se generó el PDF de programación cumplida.`
+  }
+}
+
+/** Título del PDF (propiedades del documento): "Control de vuelos · diciembre de 2026". */
+export function tituloDelPdf(libro: LibroPdf, anioMes: string): string {
+  const nombre: Record<LibroPdf, string> = {
+    control: 'Control de vuelos',
+    horas: 'Horas diarias, quincenales y mensuales de pilotos',
+    cumplida: 'Programación cumplida de pilotos',
+  }
+  return `${nombre[libro]} · ${mesEnTexto(anioMes)}`
 }

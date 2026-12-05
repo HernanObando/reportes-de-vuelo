@@ -49,6 +49,12 @@ export const RELLENO_FATIGA: Record<EstadoLimite, string> = {
   rojo: 'FFFF0000',
 }
 
+/**
+ * Última fila del reporte en cada hoja de mes (notas y firma). Debajo, algunas hojas traen
+ * imágenes de referencia que no van en el PDF (decisión de Darío, Fase 7.2).
+ */
+export const ULTIMA_FILA_DEL_REPORTE = 30
+
 /** Primera fila de pilotos (horas por día) y de semanas. */
 const FILA_DIAS = 10
 const FILA_SEMANAS = 18

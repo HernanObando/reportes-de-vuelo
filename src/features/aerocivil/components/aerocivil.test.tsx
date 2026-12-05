@@ -12,11 +12,13 @@ vi.mock('@/lib/supabase', async () => ({
 // simula para probar la pantalla, y la descarga del navegador no se ejecuta.
 const simulado = vi.hoisted(() => ({
   generarArchivo: vi.fn(),
+  generarPdf: vi.fn(),
   descargarArchivo: vi.fn(),
 }))
 vi.mock('../services/reportesService', async (original) => ({
   ...(await original<typeof import('../services/reportesService')>()),
   generarArchivo: simulado.generarArchivo,
+  generarPdf: simulado.generarPdf,
 }))
 vi.mock('@/shared/utils/descargas', async (original) => ({
   ...(await original<typeof import('@/shared/utils/descargas')>()),
@@ -99,6 +101,7 @@ function elegirMes(mes: string) {
 beforeEach(() => {
   controlSimulado.reiniciar()
   simulado.generarArchivo.mockReset()
+  simulado.generarPdf.mockReset()
   simulado.descargarArchivo.mockReset()
 })
 
@@ -194,6 +197,88 @@ describe('Aerocivil → Reportes', () => {
       await screen.findByText('No se pudo descargar la plantilla del reporte.', {}, ESPERA),
     ).toBeInTheDocument()
     expect(simulado.generarArchivo.mock.calls[0][0]).toBe('cumplida')
+    expect(simulado.descargarArchivo).not.toHaveBeenCalled()
+  })
+
+  it('botones «PDF» al lado de los de Excel (la programación programada no tiene PDF)', async () => {
+    sembrar()
+    renderizar()
+    for (const nombre of [
+      'Descargar control de vuelos en PDF',
+      'Descargar horas de pilotos en PDF',
+      'Descargar programación cumplida en PDF',
+    ]) {
+      const boton = await screen.findByRole('button', { name: nombre }, ESPERA)
+      expect(boton).toHaveTextContent('PDF')
+      await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    }
+    expect(
+      screen.queryByRole('button', { name: 'Descargar programación programada en PDF' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('descarga el PDF y muestra los avisos de la generación', async () => {
+    sembrar()
+    const datos = new Uint8Array([37, 80, 68, 70])
+    simulado.generarPdf.mockResolvedValue({
+      tipo: 'archivo',
+      archivo: {
+        nombre: 'HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf',
+        datos,
+        avisos: ['Aviso de prueba del PDF.'],
+      },
+    })
+    renderizar()
+    elegirMes('2026-12')
+    const boton = await screen.findByRole('button', { name: 'Descargar horas de pilotos en PDF' })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(
+      await screen.findByText(
+        'Se descargó HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf.',
+        {},
+        ESPERA,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Aviso de prueba del PDF.')).toBeInTheDocument()
+    const [libro, mes, datosDelAnio] = simulado.generarPdf.mock.calls[0]
+    expect([libro, mes, datosDelAnio.anio]).toEqual(['horas', '2026-12', 2026])
+    expect(simulado.descargarArchivo).toHaveBeenCalledWith(
+      'HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf',
+      datos,
+      'application/pdf',
+    )
+    expect(simulado.generarArchivo).not.toHaveBeenCalled()
+  })
+
+  it('sin datos para el PDF: mensaje claro y no descarga', async () => {
+    sembrar()
+    const mensaje =
+      'No hay vuelos registrados de enero a junio de 2026 en ninguna aeronave: no se generó el PDF de control de vuelos.'
+    simulado.generarPdf.mockResolvedValue({ tipo: 'sin_datos', mensaje })
+    renderizar()
+    elegirMes('2026-06')
+    const boton = await screen.findByRole('button', { name: 'Descargar control de vuelos en PDF' })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(await screen.findByText(mensaje, {}, ESPERA)).toBeInTheDocument()
+    expect(simulado.generarPdf.mock.calls[0][0]).toBe('control')
+    expect(simulado.descargarArchivo).not.toHaveBeenCalled()
+  })
+
+  it('si el PDF falla, lo dice y no descarga', async () => {
+    sembrar()
+    simulado.generarPdf.mockRejectedValue(new Error('No se pudo descargar la letra del PDF.'))
+    renderizar()
+    elegirMes('2026-12')
+    const boton = await screen.findByRole('button', {
+      name: 'Descargar programación cumplida en PDF',
+    })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(
+      await screen.findByText('No se pudo descargar la letra del PDF.', {}, ESPERA),
+    ).toBeInTheDocument()
     expect(simulado.descargarArchivo).not.toHaveBeenCalled()
   })
 

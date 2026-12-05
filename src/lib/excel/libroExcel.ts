@@ -97,12 +97,13 @@ function rangoHastaFila(rango: string, fila: number): string {
 
 // --- Rutas de las partes ------------------------------------------------------------------
 
-const carpetaDe = (ruta: string): string => ruta.slice(0, ruta.lastIndexOf('/') + 1)
+export const carpetaDe = (ruta: string): string => ruta.slice(0, ruta.lastIndexOf('/') + 1)
 const archivoDe = (ruta: string): string => ruta.slice(ruta.lastIndexOf('/') + 1)
-const relacionesDe = (ruta: string): string => `${carpetaDe(ruta)}_rels/${archivoDe(ruta)}.rels`
+export const relacionesDe = (ruta: string): string =>
+  `${carpetaDe(ruta)}_rels/${archivoDe(ruta)}.rels`
 
 /** Ruta dentro del zip del destino de una relación ("../tables/table1.xml" desde una hoja). */
-function resolverDestino(carpeta: string, destino: string): string {
+export function resolverDestino(carpeta: string, destino: string): string {
   if (destino.startsWith('/')) return destino.slice(1)
   const partes = carpeta.split('/').filter(Boolean)
   for (const p of destino.split('/')) {

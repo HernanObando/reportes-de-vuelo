@@ -18,35 +18,46 @@ import {
 } from '@/shared/ui'
 import {
   useDatosDeReportes,
+  useDescargarPdf,
   useDescargarReporte,
   useVistaPrevia,
   type VistaPrevia,
 } from '../hooks/useReportesAerocivil'
-import type { LibroAerocivil } from '../types'
+import type { LibroAerocivil, LibroPdf } from '../types'
 import estilos from './aerocivil.module.css'
 
 const MES_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
 
-const LIBROS: { libro: LibroAerocivil; etiqueta: string; descripcion: string }[] = [
+const LIBROS: {
+  libro: LibroAerocivil
+  etiqueta: string
+  descripcion: string
+  /** El PDF de ese libro (la programación programada no tiene PDF). */
+  pdf: LibroPdf | null
+}[] = [
   {
     libro: 'control',
     etiqueta: 'Control de vuelos',
     descripcion: 'Una hoja por aeronave con los vuelos de enero al mes elegido.',
+    pdf: 'control',
   },
   {
     libro: 'horas',
     etiqueta: 'Horas de pilotos',
     descripcion: 'Horas por día, total del mes, semanas y nivel de fatiga (enero al mes elegido).',
+    pdf: 'horas',
   },
   {
     libro: 'cumplida',
     etiqueta: 'Programación cumplida',
     descripcion: 'La que se reporta a la Aerocivil: el libro del año, una hoja por mes.',
+    pdf: 'cumplida',
   },
   {
     libro: 'programada',
     etiqueta: 'Programación programada',
     descripcion: 'La programación planeada: el libro del año, una hoja por mes.',
+    pdf: null,
   },
 ]
 
@@ -179,9 +190,39 @@ function VistaDelMes({ vista, mes }: { vista: VistaPrevia; mes: string }) {
   )
 }
 
+/** Botón «PDF» de un libro, al lado del de Excel. El nombre accesible dice qué descarga. */
+function BotonPdf({
+  libro,
+  etiqueta,
+  enCurso,
+  habilitado,
+  alPedir,
+}: {
+  libro: LibroPdf
+  etiqueta: string
+  enCurso: string | null
+  habilitado: boolean
+  alPedir: (libro: LibroPdf) => void
+}) {
+  const clave = `${libro}-pdf`
+  return (
+    <Boton
+      variante="secundario"
+      aria-label={`Descargar ${etiqueta.toLowerCase()} en PDF`}
+      onClick={() => alPedir(libro)}
+      disabled={!habilitado || (enCurso !== null && enCurso !== clave)}
+      cargando={enCurso === clave}
+      textoCargando="Generando PDF…"
+    >
+      PDF
+    </Boton>
+  )
+}
+
 /**
- * Dirección → Aerocivil → Reportes (Fase 7.1, director y admin): los tres libros mensuales
- * para la Aerocivil llenando las plantillas de la compañía, y la vista previa del mes.
+ * Dirección → Aerocivil → Reportes (Fases 7.1 y 7.2, director y admin): los libros mensuales
+ * para la Aerocivil llenando las plantillas de la compañía, en Excel y en PDF, y la vista previa
+ * del mes.
  */
 export function ReportesAerocivilPage() {
   const hoy = useHoy()
@@ -192,7 +233,9 @@ export function ReportesAerocivilPage() {
   const consulta = useDatosDeReportes(anio)
   const vista = useVistaPrevia(consulta.data, mes)
   const descargar = useDescargarReporte()
-  const [enCurso, setEnCurso] = useState<LibroAerocivil | null>(null)
+  const descargarPdf = useDescargarPdf()
+  /** Descarga en curso: "control" (Excel) o "control-pdf". */
+  const [enCurso, setEnCurso] = useState<string | null>(null)
   const { avisar } = useAvisos()
 
   async function bajar(libro: LibroAerocivil) {
@@ -209,13 +252,37 @@ export function ReportesAerocivilPage() {
     }
   }
 
+  async function bajarPdf(libro: LibroPdf) {
+    if (!consulta.data) return
+    setEnCurso(`${libro}-pdf`)
+    try {
+      const resultado = await descargarPdf.mutateAsync({
+        libro,
+        anioMes: mes,
+        datos: consulta.data,
+      })
+      if (resultado.tipo === 'sin_datos') {
+        avisar('info', resultado.mensaje)
+        return
+      }
+      avisar('exito', `Se descargó ${resultado.archivo.nombre}.`)
+      for (const aviso of resultado.archivo.avisos) avisar('info', aviso)
+    } catch (error) {
+      avisar('error', mensajeDeError(error))
+    } finally {
+      setEnCurso(null)
+    }
+  }
+
   return (
     <>
       <Tarjeta titulo="Aerocivil · Reportes">
         <p className={estilos.nota}>
           Libros mensuales en Excel con las plantillas de la compañía: solo se escriben los datos;
           colores, letras y formatos son los de la plantilla. Ábrelos en Excel para que se
-          recalculen las fórmulas.
+          recalculen las fórmulas. El PDF es el mismo libro listo para enviar: control de vuelos en
+          A3 horizontal (una sección por aeronave con vuelos), horas y programación cumplida en
+          carta horizontal.
         </p>
         <div className={estilos.mes}>
           <CampoTexto
@@ -228,14 +295,25 @@ export function ReportesAerocivilPage() {
         <ul className={estilos.libros} aria-label="Libros para descargar">
           {LIBROS.map((l) => (
             <li key={l.libro} className={estilos.libro}>
-              <Boton
-                onClick={() => void bajar(l.libro)}
-                disabled={!consulta.isSuccess || (enCurso !== null && enCurso !== l.libro)}
-                cargando={enCurso === l.libro}
-                textoCargando="Generando…"
-              >
-                {`Descargar ${l.etiqueta.toLowerCase()}`}
-              </Boton>
+              <div className={estilos.botones}>
+                <Boton
+                  onClick={() => void bajar(l.libro)}
+                  disabled={!consulta.isSuccess || (enCurso !== null && enCurso !== l.libro)}
+                  cargando={enCurso === l.libro}
+                  textoCargando="Generando…"
+                >
+                  {`Descargar ${l.etiqueta.toLowerCase()}`}
+                </Boton>
+                {l.pdf && (
+                  <BotonPdf
+                    libro={l.pdf}
+                    etiqueta={l.etiqueta}
+                    enCurso={enCurso}
+                    habilitado={consulta.isSuccess}
+                    alPedir={(libro) => void bajarPdf(libro)}
+                  />
+                )}
+              </div>
               <p className={estilos.descripcion}>{l.descripcion}</p>
             </li>
           ))}

@@ -1,6 +1,6 @@
 /**
- * Controlador de Aerocivil → Reportes (Fase 7.1): datos del año, vista previa del mes y
- * descarga de cada libro. Las cuentas son las mismas funciones de src/domain que llenan el
+ * Controlador de Aerocivil → Reportes (Fases 7.1 y 7.2): datos del año, vista previa del mes y
+ * descarga de cada libro en Excel o en PDF. Las cuentas son las mismas funciones de src/domain que llenan el
  * Excel, para que la vista previa y el archivo coincidan.
  */
 import { useMemo } from 'react'
@@ -13,9 +13,14 @@ import {
   type PilotoDeHoras,
   type PilotoDeProgramacion,
 } from '@/domain/reportesAerocivil'
-import { descargarArchivo, TIPO_XLSX } from '@/shared/utils/descargas'
-import { consultarDatosDeReportes, generarArchivo } from '../services/reportesService'
-import type { ArchivoGenerado, DatosDeReportes, LibroAerocivil } from '../types'
+import { descargarArchivo, TIPO_PDF, TIPO_XLSX } from '@/shared/utils/descargas'
+import {
+  consultarDatosDeReportes,
+  generarArchivo,
+  generarPdf,
+  type ResultadoDePdf,
+} from '../services/reportesService'
+import type { ArchivoGenerado, DatosDeReportes, LibroAerocivil, LibroPdf } from '../types'
 
 export const CLAVES_AEROCIVIL = {
   datos: (anio: number) => ['aerocivil', 'reportes', anio] as const,
@@ -75,6 +80,28 @@ export function useDescargarReporte() {
       const archivo = await generarArchivo(libro, anioMes, datos, new Date())
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_XLSX)
       return archivo
+    },
+  })
+}
+
+interface PedidoDePdf {
+  libro: LibroPdf
+  anioMes: string
+  datos: DatosDeReportes
+}
+
+/**
+ * Genera el PDF del libro y lo descarga. Si el mes no tiene datos para ese PDF, no descarga
+ * nada y devuelve el mensaje para mostrar.
+ */
+export function useDescargarPdf() {
+  return useMutation({
+    mutationFn: async ({ libro, anioMes, datos }: PedidoDePdf): Promise<ResultadoDePdf> => {
+      const resultado = await generarPdf(libro, anioMes, datos, new Date())
+      if (resultado.tipo === 'archivo') {
+        descargarArchivo(resultado.archivo.nombre, resultado.archivo.datos, TIPO_PDF)
+      }
+      return resultado
     },
   })
 }

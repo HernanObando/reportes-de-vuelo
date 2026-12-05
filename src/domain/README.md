@@ -53,3 +53,7 @@ Fase 7.1 (ver `docs/decisiones/ADR-0010-reportes-aerocivil-excel.md`):
   horas y nivel de fatiga de HORAS, letras de PROGRAMACIÓN programada y cumplida), grupos de 5 pilotos por
   hoja, títulos y nombres de archivo; «Capt.» antes del nombre de pilotos y copilotos, aeronaves que llevan
   hoja en CONTROL y nombre de la hoja nueva de una aeronave sin hoja en la plantilla.
+
+Fase 7.2 (ver `docs/decisiones/ADR-0011-reportes-aerocivil-pdf.md`): en `reportesAerocivil.ts`, las hojas del
+mes que van al PDF (la del mes y sus hojas extra), el título del PDF, su nombre de archivo (`.pdf`) y el mensaje
+cuando no hay datos.

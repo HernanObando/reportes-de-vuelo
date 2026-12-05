@@ -1,6 +1,9 @@
 /** Tipo MIME de un libro de Excel (.xlsx). */
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
+/** Tipo MIME de un PDF. */
+export const TIPO_PDF = 'application/pdf'
+
 /**
  * Descarga un archivo generado en el navegador con el mecanismo estándar: un enlace con el
  * atributo download sobre una URL de objeto (Blob), que se libera después del clic.

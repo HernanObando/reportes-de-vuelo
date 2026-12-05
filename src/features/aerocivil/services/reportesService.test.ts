@@ -1,6 +1,10 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
 import { abrirConExcelJs, leerPlantilla, type NombrePlantilla } from '@/lib/excel/paraPruebas'
-import { consultarDatosDeReportes, generarArchivo } from './reportesService'
+import { leerPdf } from '@/lib/pdf/paraPruebas'
+import { consultarDatosDeReportes, generarArchivo, generarPdf } from './reportesService'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -8,7 +12,15 @@ vi.mock('@/lib/supabase', async () => ({
 
 const PLANTILLAS: NombrePlantilla[] = ['control-vuelos', 'horas-pilotos', 'programacion-pilotos']
 
-/** fetch del navegador simulado: sirve la plantilla de src/assets según la URL. */
+/** Letra Carlito de src/assets/fuentes según la URL (`…/Carlito-Bold.ttf`). */
+function leerLetra(url: string): Uint8Array | null {
+  const archivo = /Carlito-[A-Za-z]+\.ttf/.exec(url)?.[0]
+  return archivo
+    ? new Uint8Array(readFileSync(resolve(process.cwd(), 'src/assets/fuentes', archivo)))
+    : null
+}
+
+/** fetch del navegador simulado: sirve la plantilla o la letra de src/assets según la URL. */
 function servirPlantillas() {
   const pedidas: string[] = []
   vi.stubGlobal(
@@ -16,8 +28,8 @@ function servirPlantillas() {
     vi.fn(async (url: string) => {
       pedidas.push(url)
       const nombre = PLANTILLAS.find((p) => url.includes(p))
-      if (!nombre) return { ok: false, arrayBuffer: async () => new ArrayBuffer(0) }
-      const bytes = leerPlantilla(nombre)
+      const bytes = nombre ? leerPlantilla(nombre) : leerLetra(url)
+      if (!bytes) return { ok: false, arrayBuffer: async () => new ArrayBuffer(0) }
       return { ok: true, arrayBuffer: async () => bytes.slice().buffer }
     }),
   )
@@ -239,4 +251,109 @@ describe('generarArchivo', () => {
       'La plantilla del reporte no tiene el formato esperado',
     )
   })
+})
+
+describe('generarPdf (Fase 7.2)', () => {
+  const ahora = new Date('2026-12-05T14:00:00Z')
+  const ESPERA = 60_000
+
+  // Va primero: la letra se guarda después de la primera descarga buena.
+  it('errores al descargar la letra: sin conexión o no encontrada', async () => {
+    sembrar()
+    servirPlantillas()
+    const datos = await consultarDatosDeReportes(2026)
+    const plantillas = vi.mocked(fetch).getMockImplementation()!
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('Carlito')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : plantillas(url),
+      ),
+    )
+    await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
+      'No se pudo descargar la letra del PDF. Revisa la conexión e inténtalo de nuevo.',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url.includes('Carlito') ? { ok: false } : plantillas(url))),
+    )
+    await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
+      'No se pudo descargar la letra del PDF.',
+    )
+  })
+
+  it('sin datos del mes: mensaje claro y no descarga la letra', async () => {
+    sembrar()
+    const pedidas = servirPlantillas()
+    const datos = await consultarDatosDeReportes(2026)
+    expect(await generarPdf('control', '2026-06', datos, ahora)).toEqual({
+      tipo: 'sin_datos',
+      mensaje:
+        'No hay vuelos registrados de enero a junio de 2026 en ninguna aeronave: no se generó el PDF de control de vuelos.',
+    })
+    expect(await generarPdf('horas', '2026-06', datos, ahora)).toEqual({
+      tipo: 'sin_datos',
+      mensaje:
+        'Ningún piloto tiene horas en junio de 2026: no se generó el PDF de horas de pilotos.',
+    })
+    expect(await generarPdf('cumplida', '2026-06', datos, ahora)).toEqual({
+      tipo: 'sin_datos',
+      mensaje:
+        'No hay programación cumplida en junio de 2026: no se generó el PDF de programación cumplida.',
+    })
+    expect(pedidas.some((u) => u.includes('Carlito'))).toBe(false)
+  })
+
+  it(
+    'CONTROL: una sección por aeronave con vuelos, en A3, con los avisos del Excel',
+    async () => {
+      sembrar()
+      servirPlantillas()
+      const datos = await consultarDatosDeReportes(2026)
+      const resultado = await generarPdf('control', '2026-12', datos, ahora)
+      if (resultado.tipo !== 'archivo') throw new Error('Se esperaba un archivo')
+      const { archivo } = resultado
+      expect(archivo.nombre).toBe('CONTROL_VUELOS_2026-12.pdf')
+      expect(archivo.avisos).toEqual([
+        'Se agregó una hoja para las aeronaves que no tenían: «C208B HK900».',
+      ])
+      const pdf = await leerPdf(archivo.datos)
+      // HK-5429 y HK900 tienen vuelos; las demás hojas de la plantilla no salen.
+      expect(pdf.paginas).toBe(2)
+      expect(pdf.tamanos[0]).toEqual({ ancho: 1190.55, alto: 841.89 })
+      const textos = pdf.textos.map((t) => t.join(' '))
+      expect(textos[0]).toContain('HK-5429')
+      expect(textos[1]).toContain('HK900')
+      expect(textos[0]).toContain('CV-1')
+      expect(textos[0]).toContain('Capt. Ana Piloto')
+    },
+    ESPERA,
+  )
+
+  it(
+    'HORAS y PROGRAMACIÓN CUMPLIDA: la hoja del mes en carta horizontal',
+    async () => {
+      sembrar()
+      servirPlantillas()
+      const datos = await consultarDatosDeReportes(2026)
+      const horas = await generarPdf('horas', '2026-12', datos, ahora)
+      if (horas.tipo !== 'archivo') throw new Error('Se esperaba un archivo')
+      expect(horas.archivo.nombre).toBe('HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf')
+      const pdfHoras = await leerPdf(horas.archivo.datos)
+      expect(pdfHoras.paginas).toBe(1)
+      expect(pdfHoras.tamanos[0]).toEqual({ ancho: 792, alto: 612 })
+      expect(pdfHoras.textos[0].join(' ')).toContain('Capt. Ana Piloto')
+      expect(pdfHoras.textos[0].join(' ')).toContain('H-1')
+
+      const cumplida = await generarPdf('cumplida', '2026-12', datos, ahora)
+      if (cumplida.tipo !== 'archivo') throw new Error('Se esperaba un archivo')
+      expect(cumplida.archivo.nombre).toBe('PROGRAMACION_PILOTOS_CUMPLIDA_2026-12.pdf')
+      const pdfCumplida = await leerPdf(cumplida.archivo.datos)
+      expect(pdfCumplida.paginas).toBe(1)
+      expect(pdfCumplida.textos[0].join(' ')).toContain('PROGRAMACION CUMPLIDA PILOTOS')
+      expect(pdfCumplida.textos[0].join(' ')).toContain('Capt. Ana Piloto')
+    },
+    ESPERA,
+  )
 })
