@@ -76,7 +76,7 @@ function decisionDeValor(valor: string): DecisionDeTripulante | null {
 }
 
 /**
- * Dirección → Aerocivil → Importar Excel (Fase 8.2, ADR-0014; director y admin): carga los libros
+ * Dirección → Aerocivil → Importar Excel (Fase 8.2, ADR-0014; solo admin): carga los libros
  * anteriores de la compañía (CONTROL DE VUELOS, HORAS DIARIAS y PROGRAMACIÓN) en tres pasos: subir
  * y detectar, vista previa con problemas, y confirmar. Nada se guarda antes de confirmar.
  */

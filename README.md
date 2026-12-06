@@ -80,7 +80,7 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
     borrado de archivos sin fila. La restauración queda a decisión de Duvan.
 
 - Importar los Excel anteriores (Fase 8.2, [ADR-0014](docs/decisiones/ADR-0014-importacion-de-excel.md)):
-  - Dirección → Aerocivil → Importar Excel (director y admin): sube CONTROL VUELOS, HORAS o PROGRAMACIÓN, muestra
+  - Dirección → Aerocivil → Importar Excel (solo admin): sube CONTROL VUELOS, HORAS o PROGRAMACIÓN, muestra
     una vista previa con los problemas por fila y solo después de confirmar carga todo en una transacción;
   - no duplica lo ya cargado, no crea aeronaves, pide decidir los tripulantes que no encuentra y permite deshacer
     la última importación.

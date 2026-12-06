@@ -325,15 +325,17 @@ describe('tipo de vuelo', () => {
 })
 
 describe('leerHoras', () => {
-  it('lee las horas de cada piloto por día (solo las filas de pilotos de la plantilla)', () => {
+  it('lee las horas de las filas de pilotos con nombre (10 a 15; de la 16 en adelante es resumen)', () => {
     const hoja = hojaDeMes('DICIEMBRE', 'HORAS', 46357, [
       ['Capt. ANA PÉREZ', null, null, null, f(11), null, '1:30', 0, 'x', true],
       [null, f(5)],
       ['TOTAL', f(5)],
       ['Capt. LUIS GÓMEZ', f(2)],
       [],
-      // Fila 15: ya no es de pilotos (resumen semanal).
-      ['Capt. FUERA', f(9)],
+      // Fila 15: sexto piloto del formato anterior.
+      ['Capt. SEXTO', f(9)],
+      // Fila 16: resumen semanal, no se lee.
+      ['Capt. FUERA', f(7)],
     ])
     expect(leerHoras(hoja, '2026-12')).toEqual([
       { hoja: 'DICIEMBRE', fila: 10, nombre: 'Capt. ANA PÉREZ', fecha: '2026-12-04', minutos: 660 },
@@ -345,6 +347,7 @@ describe('leerHoras', () => {
         fecha: '2026-12-01',
         minutos: 120,
       },
+      { hoja: 'DICIEMBRE', fila: 15, nombre: 'Capt. SEXTO', fecha: '2026-12-01', minutos: 540 },
     ])
   })
 

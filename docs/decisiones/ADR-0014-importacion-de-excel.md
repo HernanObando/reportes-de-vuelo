@@ -1,13 +1,13 @@
 # ADR-0014 — Importar los Excel anteriores de la compañía (Fase 8.2)
 
-Estado: aceptada, **pendiente de la prueba manual y la revisión de Darío**. Sigue [ADR-0005](ADR-0005-patron-pantallas.md),
+Estado: aceptada y **revisada por Darío** (6 de diciembre de 2026; ver «Decisiones de Darío tras la revisión»). Sigue [ADR-0005](ADR-0005-patron-pantallas.md),
 [ADR-0010](ADR-0010-reportes-aerocivil-excel.md) (mapa de celdas de las plantillas) y
 [ADR-0013](ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md). Los archivos **reales** de la compañía llegan
 en la Fase 9: aquí se construyó y probó la herramienta con las plantillas de `docs/plantillas` y archivos de ejemplo.
 
 ## Qué se hizo
 
-**Dirección → Aerocivil → Importar Excel** (director y admin). Carga los tres libros anteriores de la compañía en
+**Dirección → Aerocivil → Importar Excel** (**solo admin**). Carga los tres libros anteriores de la compañía en
 tres pasos; **nada se escribe antes del paso 3**:
 
 1. **Subir y detectar.** Se elige un `.xlsx` (máximo 15 MB). Se reconoce el tipo y se listan las hojas con lo que
@@ -45,12 +45,10 @@ El tipo se reconoce por la estructura: tabla «Vuelo \| Hoja N°» en la fila 11
 3. **Aeropuertos**: el origen y el destino deben ser códigos OACI de 4 letras que existan en Aeropuertos (hay una
    clave foránea). Si no, es un problema; se agrega el aeropuerto en Dirección → Aeropuertos y se vuelve a leer.
    No se inventa ningún código.
-4. **Combustible (PROVISIONAL, pendiente de Duvan)**: la plantilla de CONTROL **no tiene columnas de combustible**
-   (columnas A–R) y la base no admite combustible sin tipo (Jet A1/AVGAS). Si un archivo trae columnas cuyo
-   encabezado diga «Combustible» o «Fuel» (a la derecha de la R), el valor **no se carga**: el vuelo se carga con
-   el combustible vacío, la fila sale con un aviso y el valor original queda en las observaciones («Combustible
-   original (sin tipo, no se cargó): Combustible total: 120 lb»). Ningún archivo real ni de ejemplo trae esas
-   columnas: la regla solo está probada con datos sintéticos.
+4. **Combustible: no aplica a la importación** (decisión de Darío). Los Excel antiguos **no traen columnas de
+   combustible**: se agregó después, en la app, como dato adicional. El código conserva por prevención una regla
+   (columnas «Combustible»/«Fuel» a la derecha de la R no se cargan y su valor queda en las observaciones), pero
+   ningún archivo real la usa; no hay nada pendiente con Duvan por este tema.
 5. **Vuelos ya cargados** (no se repiten). Un vuelo del archivo se considera ya cargado si coincide **cualquiera**
    de estas claves con uno de la base o con otra fila del mismo archivo:
    - aeronave + **número de vuelo** (columna A «Vuelo»; se guarda como `AAAA-n`, con el año de la fecha, porque cada
@@ -87,16 +85,17 @@ El tipo se reconoce por la estructura: tabla «Vuelo \| Hoja N°» en la fila 11
      nombres; `tipoDeVueloDeObservaciones` (FERRY, SURVEY, TEST/PRUEBA/COMPROBA, ENTREN/TRAINING/PROFICIEN/CHEQUEO/CHECK,
      como el prototipo).
    - `importacion.ts`: la vista previa (cruces, duplicados, decisiones) y la carga para la base.
-3. **Roles**: **director y admin** (propuesta; la base ya lo permite: `vuelos`, `tripulantes`, `horas_importadas` y
-   `programacion_dias` aceptan escribir al director y al admin). El piloto no ve la pantalla ni puede llamar las
-   funciones (comprobado en la base real). Las aeronaves las crea solo el admin y la importación nunca las crea.
+3. **Roles**: **solo admin** (decisión de Darío; la primera versión lo permitía también al director). El director
+   y el piloto no ven la sección «Importar Excel», la URL muestra «No tienes acceso» y la base lo impide:
+   `importar_libro`, `deshacer_importacion` y la tabla `importaciones` exigen `es_admin()` (migración
+   `20261206160000_importacion_solo_admin.sql`). Las aeronaves las crea solo el admin y la importación nunca las crea.
 
 | Acción                                      | Piloto | Director | Admin |
 | ------------------------------------------- | :----: | :------: | :---: |
-| Ver Importar Excel                          |   no   |    sí    |  sí   |
-| Importar un archivo                         |   no   |    sí    |  sí   |
-| Ver el registro de importaciones            |   no   |    sí    |  sí   |
-| Deshacer la última importación              |   no   |    sí    |  sí   |
+| Ver Importar Excel                          |   no   |    no    |  sí   |
+| Importar un archivo                         |   no   |    no    |  sí   |
+| Ver el registro de importaciones            |   no   |    no    |  sí   |
+| Deshacer la última importación              |   no   |    no    |  sí   |
 | Crear aeronaves (no lo hace la importación) |   no   |    no    |  sí   |
 
 4. **Carga transaccional en la base** (opción elegida entre «función en la base» y «lotes con deshacer»): la función
@@ -127,8 +126,9 @@ El tipo se reconoce por la estructura: tabla «Vuelo \| Hoja N°» en la fila 11
 
 ## Diferencias intencionales con el prototipo
 
-- Horas: se leen solo las 5 filas de pilotos de la plantilla (10 a 14); el prototipo leía 6 (10 a 15). Debajo está el
-  resumen semanal. Se siguió el mapa de celdas de `plantillas.ts` (indicado en la fase).
+- Horas: se leen las filas de pilotos **con nombre** de la 10 a la 15, para servir a la plantilla actual (5 filas,
+  10 a 14) y al formato anterior (6, 10 a 15), como el prototipo. De la 16 en adelante es el resumen semanal. Se
+  confirma con los archivos reales en la Fase 9. En PROGRAMACIÓN se siguen leyendo las 5 filas de la plantilla.
 - Programación: letras desconocidas no se vuelven «blanco» (se avisan); la cumplida no se importa.
 - Vuelos: se reconoce el repetido por tres claves (el prototipo, por `cv_<matrícula>_<n>`), y se validan aeronave,
   tripulantes y aeropuertos contra la base en la vista previa.
@@ -180,7 +180,7 @@ paró por ese detalle, la segunda se cortó por el largo del mensaje y la tercer
 Los archivos están en `salida-pruebas/` (no se suben a git); si no están, `SALIDA_PRUEBAS=1 npx vitest run
 src/lib/excel/importacionDeEjemplo.test.ts` los vuelve a generar.
 
-1. Entra como director o admin → **Dirección → Aerocivil → Importar Excel**.
+1. Entra como **admin** → **Dirección → Aerocivil → Importar Excel**.
 2. Sube `IMPORTAR_ejemplo_CONTROL_con_problemas.xlsx`. Debes ver **9 filas leídas, 3 se cargarán, 2 ya cargadas y
    4 con problemas** (la hoja «Resumen Vuelos» aparece ignorada). En «Filas con problemas»: la aeronave **HK1234** no
    está registrada, el aeropuerto **SKZZ** no existe, piloto y copiloto son la misma persona y **ZOE REY** no está
@@ -211,10 +211,18 @@ dejar o deshacer.
 
 ## Pendiente
 
-- **Combustible sin tipo**: regla provisional, pendiente de Duvan y de ver archivos reales (¿hay columnas?, ¿en lb o
-  gal?, ¿se puede deducir el tipo por aeronave?).
-- **Deshacer en cualquier orden** (hoy solo la última): si Darío lo necesita, hay que definir qué pasa con lo que otra
-  importación posterior tocó.
-- **Marca de «tripulante de prueba»**: la tabla no la tiene; hoy se distinguen por su nombre.
 - **Tope de tamaño descomprimido** del libro (hoy solo 15 MB comprimido).
 - Pantalla pequeña: la vista previa usa tablas con desplazamiento horizontal; no hay una versión «tarjetas».
+- Confirmar con los archivos reales (Fase 9) las filas de pilotos de HORAS (5 o 6) y que PROGRAMACIÓN no traiga más de 5.
+
+## Decisiones de Darío tras la revisión (6 de diciembre de 2026)
+
+1. **Combustible**: los Excel antiguos no traen columnas de combustible (se agregó después en la app). La regla de
+   combustible sin tipo **no aplica** a la importación; queda documentada como no aplicable.
+2. **Importar Excel: solo admin** (no director). Aplicado en la pantalla, la ruta, la base y las pruebas.
+3. **Deshacer solo la última importación**: aprobado.
+4. **HORAS**: se leen las filas de pilotos con nombre, sean 5 (10–14) o 6 (10–15); se confirma con los archivos
+   reales en la Fase 9.
+5. **Tripulantes creados al importar**: normales, sin marca de prueba; se borran con los datos de prueba en la Fase 9.
+6. **Cobertura**: `npm run test:cobertura` corre con `--testTimeout=60000` (dos pruebas de `src/lib/excel` pasaban de
+   los 5 s con la cobertura activa, ya antes de esta fase). `npm run test` no cambia.

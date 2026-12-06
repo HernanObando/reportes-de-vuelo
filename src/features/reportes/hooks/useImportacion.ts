@@ -26,7 +26,7 @@ const CLAVE = ['reportes', 'importaciones'] as const
 
 const SIN_DECISIONES: DecisionesDeImportacion = { tripulantes: {}, sobrescribirProgramacion: false }
 
-/** Registro de importaciones (director y admin). */
+/** Registro de importaciones (solo admin). */
 export function useImportaciones() {
   return useQuery({ queryKey: CLAVE, queryFn: listarImportaciones })
 }

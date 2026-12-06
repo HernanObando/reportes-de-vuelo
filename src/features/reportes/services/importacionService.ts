@@ -2,7 +2,7 @@
  * Importación de los Excel anteriores de la compañía (Fase 8.2, ADR-0014): lee el archivo en el
  * navegador, trae de la base lo necesario para compararlo (aeronaves, tripulantes, aeropuertos y
  * lo ya cargado en esas fechas), carga con la función `importar_libro` (una sola transacción) y
- * deshace con `deshacer_importacion`. La seguridad la pone la base (RLS: director y admin).
+ * deshace con `deshacer_importacion`. La seguridad la pone la base (RLS: solo admin).
  * Lanza ErrorDeDatos en español.
  */
 import {

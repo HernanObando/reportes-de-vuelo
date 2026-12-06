@@ -13,6 +13,12 @@ vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
 }))
 
+// El rol de la sesión lo fija cada prueba (AerocivilLayout solo muestra «Importar Excel» al admin).
+const sesion = vi.hoisted(() => ({ rol: 'admin' as 'admin' | 'director' }))
+vi.mock('@/features/sesion', () => ({
+  useSesion: () => ({ perfil: { rol: sesion.rol } }),
+}))
+
 // La descarga del navegador no se ejecuta en las pruebas.
 const simulado = vi.hoisted(() => ({ descargarArchivo: vi.fn() }))
 vi.mock('@/shared/utils/descargas', async (original) => ({
@@ -73,7 +79,7 @@ afterEach(() => {
 })
 
 describe('AerocivilLayout', () => {
-  it('muestra Reportes, Estadísticas, Bases de datos e Importar Excel y marca la actual', async () => {
+  function renderizarLayout() {
     const router = createMemoryRouter(
       [
         {
@@ -85,6 +91,11 @@ describe('AerocivilLayout', () => {
       { initialEntries: ['/direccion/aerocivil/estadisticas'] },
     )
     render(<RouterProvider router={router} />)
+  }
+
+  it('el admin ve Reportes, Estadísticas, Bases de datos e Importar Excel y se marca la actual', async () => {
+    sesion.rol = 'admin'
+    renderizarLayout()
     const nav = await screen.findByRole('navigation', { name: 'Secciones de Aerocivil' })
     expect(
       within(nav)
@@ -101,6 +112,17 @@ describe('AerocivilLayout', () => {
       'page',
     )
     expect(screen.getByText('Contenido')).toBeInTheDocument()
+  })
+
+  it('el director no ve Importar Excel', async () => {
+    sesion.rol = 'director'
+    renderizarLayout()
+    const nav = await screen.findByRole('navigation', { name: 'Secciones de Aerocivil' })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Reportes', 'Estadísticas', 'Bases de datos'])
   })
 })
 

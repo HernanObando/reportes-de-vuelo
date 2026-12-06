@@ -152,7 +152,14 @@ export const rutas: RouteObject[] = [
                   { path: 'reportes', element: <ReportesAerocivilPage /> },
                   { path: 'estadisticas', element: <EstadisticasPage /> },
                   { path: 'bases-de-datos', element: <BasesDeDatosPage /> },
-                  { path: 'importar', element: <ImportarExcelPage /> },
+                  {
+                    path: 'importar',
+                    element: (
+                      <RequiereAdmin>
+                        <ImportarExcelPage />
+                      </RequiereAdmin>
+                    ),
+                  },
                 ],
               },
               { path: 'certificaciones', element: <CertificacionesPage /> },

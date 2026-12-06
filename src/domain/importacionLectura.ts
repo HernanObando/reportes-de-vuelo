@@ -431,9 +431,16 @@ function filasDePilotos(
   return filas
 }
 
+/**
+ * Filas de pilotos que se miran en HORAS (10 a 15): la plantilla actual trae 5 (10 a 14) y el formato
+ * anterior 6 (10 a 15); solo se leen las que tienen nombre. Decisión de Darío (ADR-0014): se confirma con
+ * los archivos reales en la Fase 9. La fila 16 en adelante es el resumen semanal.
+ */
+const FILAS_DE_PILOTOS_EN_HORAS = 6
+
 /** Horas de cada piloto por día de una hoja de mes de HORAS (celdas vacías o en 0: no hay horas). */
 export function leerHoras(hoja: HojaLeida, anioMes: string): HoraLeida[] {
-  return filasDePilotos(hoja, anioMes, PLANTILLA_HORAS.filaPilotos, PLANTILLA_HORAS.pilotosPorHoja)
+  return filasDePilotos(hoja, anioMes, PLANTILLA_HORAS.filaPilotos, FILAS_DE_PILOTOS_EN_HORAS)
     .flatMap((piloto) =>
       piloto.dias.map((dia) => ({
         hoja: hoja.nombre,

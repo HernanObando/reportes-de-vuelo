@@ -143,7 +143,6 @@ describe('Rutas por rol', () => {
     ['director', '/direccion/certificaciones', true],
     ['director', '/direccion/aerocivil/estadisticas', true],
     ['director', '/direccion/aerocivil/bases-de-datos', true],
-    ['director', '/direccion/aerocivil/importar', true],
     ['director', '/mi-programacion', false],
     ['director', '/mantenimiento/av-1', true],
     ['director', '/configuracion', false],
@@ -178,10 +177,11 @@ describe('Rutas por rol', () => {
   })
 })
 
-describe('Respaldos y Limpieza (solo admin)', () => {
+describe('Respaldos, Limpieza e Importar Excel (solo admin)', () => {
   it.each([
     ['/direccion/respaldos', 'Respaldo completo'],
     ['/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+    ['/direccion/aerocivil/importar', '1. Archivo de Excel'],
   ])('%s: el admin la abre', async (ruta, titulo) => {
     controlSimulado.conSesion('admin')
     renderizarApp(ruta)
@@ -192,6 +192,7 @@ describe('Respaldos y Limpieza (solo admin)', () => {
   it.each([
     ['director', '/direccion/respaldos', 'Respaldo completo'],
     ['director', '/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+    ['director', '/direccion/aerocivil/importar', '1. Archivo de Excel'],
     ['piloto', '/direccion/respaldos', 'Respaldo completo'],
     ['piloto', '/direccion/limpieza', 'Limpieza de archivos huérfanos'],
   ] as const)('%s en %s: no tiene acceso, ni escribiendo la URL', async (rol, ruta, titulo) => {
