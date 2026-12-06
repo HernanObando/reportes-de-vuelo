@@ -9,14 +9,16 @@ import {
   errorDelPeriodo,
   estadisticaDelMes,
   horasCertificadas,
+  horasPorAeronave,
   nombreDeArchivoDeCertificacion,
   nombreDeArchivoDeEstadistica,
+  type AeronaveDeLaCarta,
   type CargoCertificado,
   type CompaniaDeLaCarta,
   type ContenidoDeCarta,
   type EstadisticaDelMes,
+  type VueloCertificado,
 } from '@/domain/cartas'
-import type { VueloParaHoras } from '@/domain/horas'
 import { fechaEnBogota } from '@/domain/tiempos'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
 import type { FuentesCarta } from '@/lib/pdf'
@@ -102,15 +104,16 @@ async function leerCompania(): Promise<
   }
 }
 
-/** Vuelos del periodo en los que el tripulante fue piloto o copiloto. */
+/** Vuelos del periodo en los que el tripulante fue piloto o copiloto (con su aeronave). */
 async function vuelosDelTripulante(
   tripulanteId: string,
   desde: string,
   hasta: string,
-): Promise<VueloParaHoras[]> {
+): Promise<VueloCertificado[]> {
   const leer = async (columna: 'piloto_id' | 'copiloto_id') => {
     const filas: {
       fecha: string
+      aeronave_id: string
       piloto_id: string
       copiloto_id: string | null
       tiempo_total_min: number
@@ -118,7 +121,7 @@ async function vuelosDelTripulante(
     for (let primera = 0; ; primera += TAMANO_PAGINA_API) {
       const { data, error } = await supabase
         .from('vuelos')
-        .select('id, fecha, piloto_id, copiloto_id, tiempo_total_min')
+        .select('id, fecha, aeronave_id, piloto_id, copiloto_id, tiempo_total_min')
         .eq(columna, tripulanteId)
         .gte('fecha', desde)
         .lte('fecha', hasta)
@@ -134,15 +137,23 @@ async function vuelosDelTripulante(
   const [comoPiloto, comoCopiloto] = await Promise.all([leer('piloto_id'), leer('copiloto_id')])
   return [...comoPiloto, ...comoCopiloto].map((v) => ({
     fecha: v.fecha,
+    aeronaveId: v.aeronave_id,
     pilotoId: v.piloto_id,
     copilotoId: v.copiloto_id,
     tiempoTotalMin: v.tiempo_total_min,
   }))
 }
 
+/** Matrícula y modelo de las aeronaves (activas e inactivas), por id. */
+async function leerAeronaves(): Promise<Map<string, AeronaveDeLaCarta>> {
+  const { data, error } = await supabase.from('aeronaves').select('id, matricula, modelo')
+  if (error) throw aErrorDeDatos(error)
+  return new Map((data ?? []).map((a) => [a.id, { matricula: a.matricula, modelo: a.modelo }]))
+}
+
 /**
  * Certificación de horas del tripulante en el periodo (tiempo total como piloto, como copiloto
- * y total). `ahora` da la fecha de expedición (hoy en Colombia).
+ * y total, y las mismas horas por aeronave). `ahora` da la fecha de expedición (hoy en Colombia).
  */
 export async function generarCertificacion(
   pedido: PedidoDeCertificacion,
@@ -153,9 +164,10 @@ export async function generarCertificacion(
   if (problema) throw new ErrorDeDatos('datos_invalidos', problema)
   const tripulante = tripulantes.find((t) => t.id === pedido.tripulanteId)
   if (!tripulante) throw new ErrorDeDatos('datos_invalidos', 'Elige el piloto o copiloto.')
-  const [compania, vuelos] = await Promise.all([
+  const [compania, vuelos, aeronaves] = await Promise.all([
     leerCompania(),
     vuelosDelTripulante(tripulante.id, pedido.desde, pedido.hasta),
+    leerAeronaves(),
   ])
   const hoy = fechaEnBogota(ahora)
   const horas = horasCertificadas(vuelos, tripulante.id, pedido)
@@ -170,6 +182,7 @@ export async function generarCertificacion(
       hasta: pedido.hasta,
     },
     horas,
+    horasPorAeronave(vuelos, tripulante.id, pedido, aeronaves),
     { hoy, destinatario: pedido.destinatario },
   )
   const nombre = nombreDeArchivoDeCertificacion(tripulante.nombre, pedido)

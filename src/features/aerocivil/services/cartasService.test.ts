@@ -69,22 +69,28 @@ function sembrar() {
     { id: 'l1', tripulante_id: 'p1', tipo: 'PCA', numero: '1234', created_at: '2026-01-01' },
     { id: 'l2', tripulante_id: 'o1', tipo: 'X', numero: '9', created_at: '2026-01-01' },
   ])
+  controlSimulado.sembrar('aeronaves', [
+    { id: 'a1', matricula: 'HK901', modelo: 'C208B', activa: true },
+    { id: 'a2', matricula: 'HK900', modelo: 'B200', activa: false },
+  ])
   const vuelo = (
     id: string,
     fecha: string,
     piloto: string,
     copiloto: string | null,
     min: number,
+    aeronave = 'a1',
   ) => ({
     id,
     fecha,
+    aeronave_id: aeronave,
     piloto_id: piloto,
     copiloto_id: copiloto,
     tiempo_total_min: min,
   })
   controlSimulado.sembrar('vuelos', [
     vuelo('v1', '2026-12-01', 'p1', 'p2', 104),
-    vuelo('v2', '2026-12-15', 'p2', 'p1', 61),
+    vuelo('v2', '2026-12-15', 'p2', 'p1', 61, 'a2'),
     vuelo('v3', '2026-11-30', 'p1', null, 500), // fuera del periodo
   ])
 }
@@ -143,12 +149,18 @@ describe('certificación de horas', () => {
       'Como piloto 1:44',
       'Como copiloto 1:01',
       'Total 2:45',
+      'Las horas registradas se discriminan por aeronave así:',
+      'Aeronave Como piloto Como copiloto Total',
+      'HK900 · B200 0:00 1:01 1:01',
+      'HK901 · C208B 1:44 0:00 1:44',
+      'Total 1:44 1:01 2:45',
       'La presente certificación se expide el 5 de diciembre de 2026.',
       'CAPT. JUAN DIRECTOR',
       'www.prueba.com.co',
     ]) {
       expect(texto.replace(/\s+/g, ' ')).toContain(parte)
     }
+    expect(texto).not.toMatch(/vuelo\(s\)|incluye/)
   }, 60_000)
 
   it('periodo inválido, sin tripulante o sin configuración: error en español', async () => {
@@ -180,6 +192,10 @@ describe('certificación de horas', () => {
     ).rejects.toThrow()
     controlSimulado.sembrar('compania', [compania])
     controlSimulado.fallar('vuelos', 'select', errorPostgrest('08006', 'x'))
+    await expect(
+      generarCertificacion({ ...pedido, desde: '2026-12-01' }, tripulantes, new Date()),
+    ).rejects.toThrow()
+    controlSimulado.fallar('aeronaves', 'select', errorPostgrest('08006', 'x'))
     await expect(
       generarCertificacion({ ...pedido, desde: '2026-12-01' }, tripulantes, new Date()),
     ).rejects.toThrow()

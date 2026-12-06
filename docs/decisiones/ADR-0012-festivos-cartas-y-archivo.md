@@ -83,10 +83,12 @@ definitivos llegan en la Fase 9.
      va para pilotos y copilotos, como en los Excel (decisión de Darío, revisión).
    - **Destinatario:** «A quien corresponda» por defecto; se puede editar.
    - **Párrafo:** nombre, documento de identidad y licencias del tablero de tripulación.
-   - **Una sola tabla:** tiempo **total** (encendido a apagado) como piloto, como copiloto y total, en H:MM.
-   - **Sin** tabla por aeronave ni línea de «N vuelo(s)».
+   - **Cuadro de horas:** tiempo **total** (encendido a apagado) como piloto, como copiloto y total, en H:MM.
+   - **Cuadro «Horas por aeronave»** (cambio de Darío después de la aprobación; ver «Cambio: horas por
+     aeronave»). Va debajo del primero, con la frase «Las horas registradas se discriminan por aeronave así:».
+   - **Sin** cantidad de vuelos ni línea de «N vuelo(s)».
    - Se elige el piloto o copiloto (activos e inactivos) y el periodo desde/hasta; por defecto, el mes anterior.
-   - Las horas se calculan en `src/domain` (`horasCertificadas`).
+   - Las horas se calculan en `src/domain` (`horasCertificadas` y `horasPorAeronave`).
 7. **Carta de estadística del mes.**
    - **Asunto:** «INFORME ESTADÍSTICO MENSUAL DE OPERACIONES DE VUELO - [MES AÑO]».
    - **Destinatario:** el de Configuración (`destinatario_estadistica`); si está vacío, «Unidad Administrativa
@@ -200,6 +202,34 @@ $env:SALIDA_PRUEBAS='1'; npx.cmd vitest run src/features/aerocivil/services/sali
   2. Regenerar un PDF del mes reemplaza al anterior; las certificaciones son siempre un documento nuevo.
   3. «Otro» agrupado sin el texto libre en la estadística.
   4. Carlito en lugar de Avenir; se revisa con los formatos definitivos en la Fase 9.
+
+## Cambio: horas por aeronave (después de la aprobación)
+
+Darío revierte en parte la decisión de quitar el cuadro por aeronave:
+
+- **Cuadro «Horas por aeronave»** debajo del cuadro de horas, con las aeronaves en las que el tripulante voló en
+  el periodo:
+  - columnas: Aeronave («matrícula · modelo»; solo la matrícula si no tiene modelo), Como piloto, Como copiloto
+    y Total, en H:MM de tiempo total (encendido a apagado), igual que el primer cuadro;
+  - fila «Total» en negrita, que coincide con el primer cuadro (hay una prueba que lo comprueba con varios
+    tripulantes y periodos);
+  - solo aeronaves con horas en el periodo, ordenadas por matrícula;
+  - sin cantidad de vuelos ni la frase «El periodo certificado incluye N vuelo(s)…».
+- **Frase de entrada:** «Las horas registradas se discriminan por aeronave así:».
+- **Sin horas** en el periodo no hay aeronaves: el cuadro y su frase no van.
+- **Cálculos** en `src/domain/cartas.ts`: `horasPorAeronave` usa el mismo criterio que `horasCertificadas`;
+  `totalPorAeronave` y `tablaPorAeronave` arman la fila Total y el cuadro. El servicio lee la aeronave de cada
+  vuelo y la matrícula y el modelo de `aeronaves` (activas e inactivas). Una aeronave que no aparezca se muestra
+  con su id: no se inventa la matrícula.
+- **Una página (decisión de Darío): firma compacta solo si hace falta.**
+  - Con las medidas de Word, la carta cabe en una página con 1 aeronave.
+  - Si el cierre no cabe, la certificación primero acorta dos espacios de la firma:
+    - «Cordialmente,» a 26,8 pt del texto de atención, en vez de 39,6;
+    - 56,7 pt (2 cm) para firmar, en vez de 84,6.
+  - Con la firma compacta caben **hasta 3 aeronaves** en una página, incluso con dos licencias en el párrafo.
+    Medido con las letras reales.
+  - Con 4 o más aeronaves, el cierre y la firma pasan juntos a la página 2 con las medidas normales.
+  - La carta de estadística no se compacta: sigue como se aprobó.
 
 ## Observaciones
 
