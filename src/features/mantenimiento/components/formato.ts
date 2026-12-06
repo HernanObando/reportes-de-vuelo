@@ -26,3 +26,16 @@ export function textoEstado(s: SituacionMantenimiento): string {
   const faltan = duracionParaMostrar(s.restanteMin)
   return s.estado === 'ambar' ? `Servicio próximo · faltan ${faltan}` : `Al día · faltan ${faltan}`
 }
+
+/** Nombre de cada tipo de fila del historial de servicios. */
+export const NOMBRE_DEL_TIPO_DE_SERVICIO = {
+  servicio: 'Servicio',
+  ajuste: 'Ajuste manual',
+} as const
+
+/** Opciones del filtro del historial ('' = todos). */
+export const OPCIONES_FILTRO_DE_TIPO: readonly OpcionSeleccion[] = [
+  { valor: '', etiqueta: 'Todos' },
+  { valor: 'servicio', etiqueta: 'Servicios' },
+  { valor: 'ajuste', etiqueta: 'Ajustes manuales' },
+]

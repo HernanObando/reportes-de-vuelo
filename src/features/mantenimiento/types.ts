@@ -36,6 +36,9 @@ export interface DatosAeronave {
 /** Bucket privado de Storage con los documentos de los servicios (ADR-0002). */
 export const BUCKET_MANTENIMIENTO = 'mantenimiento-adjuntos'
 
+/** 'servicio' = servicio realizado; 'ajuste' = ajuste manual de «faltan para el próximo servicio». */
+export type TipoDeServicio = 'servicio' | 'ajuste'
+
 /** Servicio de mantenimiento realizado (tabla servicios_mantenimiento). Horas en minutos. */
 export interface ServicioMantenimiento {
   id: string
@@ -45,6 +48,7 @@ export interface ServicioMantenimiento {
   /** Horas totales de la aeronave cuando se hizo el servicio. */
   horasAeronaveMin: number
   notas: string | null
+  tipo: TipoDeServicio
   /** Momento de creación (ISO): desempata servicios de la misma fecha. */
   creadoEn: string
 }
@@ -54,6 +58,8 @@ export interface DatosServicio {
   fecha: string
   horasAeronaveMin: number
   notas: string | null
+  /** Solo al registrar un ajuste manual; sin él, un registro nuevo es 'servicio' y al editar no cambia. */
+  tipo?: TipoDeServicio
 }
 
 /** Documento de un servicio (tabla adjuntos). */

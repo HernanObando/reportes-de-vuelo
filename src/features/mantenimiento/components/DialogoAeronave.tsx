@@ -179,6 +179,7 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
                 fecha: hoy,
                 horasAeronaveMin: r.baseMin,
                 notas: notaDeAjusteManual(faltan, intervalo),
+                tipo: 'ajuste',
               },
               archivos: [],
             })

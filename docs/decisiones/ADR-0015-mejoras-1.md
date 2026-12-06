@@ -100,5 +100,17 @@ Con la cuenta de piloto de prueba, `anon` y un usuario sin rol, en un bloque que
 - La prueba manual de Darío.
 - El `<datalist>` nativo se ve distinto en cada navegador; en iPhone/iPad se despliega como lista del sistema. Si no
   gusta, se cambia por una lista propia.
-- El servicio «Ajuste manual» no tiene una marca propia en la base (se distingue por su nota); si se necesita
-  filtrarlo, habría que agregar una columna «tipo» (migración).
+
+## Revisión de Darío (6 de diciembre de 2026)
+
+- El ajuste de «faltan para el próximo servicio» quedó **aprobado**.
+- Las sugerencias nativas de aeropuerto (`datalist`) **se mantienen**.
+- **Tipo de servicio**: `servicios_mantenimiento` tiene la columna `tipo` (`servicio` | `ajuste`, por defecto
+  `servicio`), migración `20261206180000_tipo_de_servicio.sql`, aplicada con aprobación. La migración marca como
+  `ajuste` las filas cuya nota empieza por «Ajuste manual:» (al aplicarla la tabla estaba vacía: no marcó ninguna). El
+  historial muestra el tipo y permite filtrar (Todos, Servicios, Ajustes manuales). El filtro no cambia la regla de
+  la base de servicio (manda la fila más reciente, sea del tipo que sea). Un servicio nuevo es `servicio`; editar una
+  fila no cambia su tipo.
+- **npm audit**: la app publicada no tiene avisos (`npm audit --omit=dev`: 0). Todos eran de desarrollo: `minimatch`
+  (de eslint) se corrigió a 11.0.10; quedan 7 «moderate» bajo `exceljs` (`glob` y `uuid`), que solo usan las pruebas y
+  cuyo arreglo exige `--force` y bajar `exceljs` a 3.4.0 (no se hizo).

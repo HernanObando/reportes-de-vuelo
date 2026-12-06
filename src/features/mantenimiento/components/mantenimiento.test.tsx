@@ -379,6 +379,7 @@ describe('Crear, editar y eliminar', () => {
         aeronave_id: 'av-5094',
         fecha: fechaEnBogota(new Date()),
         horas_aeronave_min: 78730,
+        tipo: 'ajuste',
         notas: 'Ajuste manual: faltaban 70:00 para el próximo servicio (servicio cada 100 h).',
       })
     })

@@ -126,3 +126,9 @@
   text-decoration: line-through;
   color: var(--color-texto-suave);
 }
+
+/* Filtro del historial de servicios por tipo. */
+.filtro {
+  max-width: 240px;
+  margin-bottom: var(--espacio-3);
+}

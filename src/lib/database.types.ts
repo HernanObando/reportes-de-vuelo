@@ -653,6 +653,7 @@ export type Database = {
           id: string
           id_legado: string | null
           notas: string | null
+          tipo: string
           updated_at: string
           updated_by: string | null
         }
@@ -666,6 +667,7 @@ export type Database = {
           id?: string
           id_legado?: string | null
           notas?: string | null
+          tipo?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -678,6 +680,7 @@ export type Database = {
           id?: string
           id_legado?: string | null
           notas?: string | null
+          tipo?: string
           updated_at?: string
           updated_by?: string | null
         }

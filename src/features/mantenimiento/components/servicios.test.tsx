@@ -44,6 +44,7 @@ function sembrar() {
       fecha: '2026-01-10',
       horas_aeronave_min: 3000,
       notas: 'Servicio de 50 h',
+      tipo: 'servicio',
       created_at: '2026-01-10T10:00:00Z',
     },
     {
@@ -52,6 +53,7 @@ function sembrar() {
       fecha: '2026-06-10',
       horas_aeronave_min: 6000,
       notas: null,
+      tipo: 'ajuste',
       created_at: '2026-06-10T10:00:00Z',
     },
   ])
@@ -119,6 +121,30 @@ describe('Historial de servicios: lo que ve cada rol', () => {
     expect(screen.getByRole('button', { name: 'Registrar servicio realizado' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Editar el servicio/ })).toHaveLength(2)
     expect(screen.getAllByRole('button', { name: /^Eliminar el servicio/ })).toHaveLength(2)
+  })
+
+  it('muestra el tipo de cada fila y permite filtrar servicios y ajustes manuales', async () => {
+    renderizar('director')
+    const filas = async () =>
+      within(await historial())
+        .getAllByRole('row')
+        .slice(1)
+    expect((await filas())[0]).toHaveTextContent('Ajuste manual')
+    expect((await filas())[1]).toHaveTextContent('Servicio')
+
+    const filtro = screen.getByLabelText('Mostrar')
+    fireEvent.change(filtro, { target: { value: 'ajuste' } })
+    expect(await filas()).toHaveLength(1)
+    expect((await filas())[0]).toHaveTextContent('100:00')
+    fireEvent.change(filtro, { target: { value: 'servicio' } })
+    expect(await filas()).toHaveLength(1)
+    expect((await filas())[0]).toHaveTextContent('50:00')
+    // Filtrar no cambia cuál es el más reciente: eliminar el de 50 h no toca la base de servicio.
+    fireEvent.click(screen.getByRole('button', { name: /^Eliminar el servicio/ }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('No es el más reciente')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    fireEvent.change(filtro, { target: { value: '' } })
+    expect(await filas()).toHaveLength(2)
   })
 
   it('piloto: solo lectura, sin acciones ni documentos', async () => {

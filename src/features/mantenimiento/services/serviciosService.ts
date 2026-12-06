@@ -22,7 +22,7 @@ import {
   type ServicioMantenimiento,
 } from '../types'
 
-const COLUMNAS_SERVICIO = 'id, aeronave_id, fecha, horas_aeronave_min, notas, created_at'
+const COLUMNAS_SERVICIO = 'id, aeronave_id, fecha, horas_aeronave_min, notas, tipo, created_at'
 const MENSAJE_SIN_PERMISO_ADJUNTAR =
   'Solo el director y el administrador pueden adjuntar documentos.'
 
@@ -32,6 +32,7 @@ interface FilaServicio {
   fecha: string
   horas_aeronave_min: number
   notas: string | null
+  tipo: string
   created_at: string
 }
 
@@ -41,11 +42,17 @@ const deFilaServicio = (f: FilaServicio): ServicioMantenimiento => ({
   fecha: f.fecha,
   horasAeronaveMin: f.horas_aeronave_min,
   notas: f.notas,
+  tipo: f.tipo === 'ajuste' ? 'ajuste' : 'servicio',
   creadoEn: f.created_at,
 })
 
 function aFilaServicio(datos: DatosServicio) {
-  return { fecha: datos.fecha, horas_aeronave_min: datos.horasAeronaveMin, notas: datos.notas }
+  return {
+    fecha: datos.fecha,
+    horas_aeronave_min: datos.horasAeronaveMin,
+    notas: datos.notas,
+    ...(datos.tipo && { tipo: datos.tipo }),
+  }
 }
 
 /**

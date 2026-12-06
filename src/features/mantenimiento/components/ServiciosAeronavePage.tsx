@@ -5,6 +5,7 @@ import { useSesion } from '@/features/sesion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import {
   Boton,
+  CampoSeleccion,
   Cargando,
   DialogoConfirmacion,
   EncabezadoPagina,
@@ -21,7 +22,13 @@ import { useEliminarServicio, useUrlDeAdjuntoDeServicio } from '../hooks/useMuta
 import { useServicios } from '../hooks/useServicios'
 import type { AdjuntoDeServicio, Aeronave, ServicioMantenimiento } from '../types'
 import { DialogoServicio } from './DialogoServicio'
-import { duracionParaMostrar, textoEstado, textoIntervalo } from './formato'
+import {
+  duracionParaMostrar,
+  NOMBRE_DEL_TIPO_DE_SERVICIO,
+  OPCIONES_FILTRO_DE_TIPO,
+  textoEstado,
+  textoIntervalo,
+} from './formato'
 import estilos from './mantenimiento.module.css'
 
 const SIN_AERONAVES: Aeronave[] = []
@@ -47,11 +54,14 @@ export function ServiciosAeronavePage() {
   const [registrando, setRegistrando] = useState(false)
   const [editando, setEditando] = useState<ServicioMantenimiento | null>(null)
   const [porEliminar, setPorEliminar] = useState<ServicioMantenimiento | null>(null)
+  const [filtroDeTipo, setFiltroDeTipo] = useState('')
 
   const aeronave = aeronaves.find((a) => a.id === aeronaveId)
   const situacion = aeronave ? situaciones.get(aeronave.id) : undefined
   const servicios = useMemo(() => historial.data?.servicios ?? [], [historial.data])
   const masReciente = servicioMasReciente(servicios)
+  // El filtro solo cambia lo que se ve: la base de servicio y los avisos usan todo el historial.
+  const visibles = servicios.filter((s) => filtroDeTipo === '' || s.tipo === filtroDeTipo)
 
   const volver = (
     <Link to="/mantenimiento" className={estilos.volver}>
@@ -187,89 +197,114 @@ export function ServiciosAeronavePage() {
             accion={registrar}
           />
         ) : (
-          <Tabla etiqueta="Servicios realizados">
-            <thead>
-              <tr>
-                <th scope="col">Fecha</th>
-                <th scope="col">Horas de la aeronave</th>
-                <th scope="col">Notas</th>
-                <th scope="col">Documentos</th>
-                {puedeGestionar && <th scope="col">Acciones</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {servicios.map((s) => {
-                const docs = historial.data?.adjuntos.get(s.id) ?? []
-                return (
-                  <tr key={s.id}>
-                    <td className={estilos.numero}>{fechaParaMostrar(s.fecha)}</td>
-                    <td className={estilos.numero}>{duracionParaMostrar(s.horasAeronaveMin)}</td>
-                    <td className={estilos.notasCelda}>
-                      {s.notas ?? <span className={estilos.sinDato}>—</span>}
-                    </td>
-                    <td>
-                      {!puedeGestionar ? (
-                        <span className={estilos.sinDato}>Solo director y administrador</span>
-                      ) : docs.length === 0 ? (
-                        <span className={estilos.sinDato}>—</span>
-                      ) : (
-                        <ul
-                          className={estilos.documentos}
-                          aria-label={`Documentos del ${fechaParaMostrar(s.fecha)}`}
-                        >
-                          {docs.map((a) => (
-                            <li key={a.id}>
-                              <span>{a.nombreArchivo}</span>
-                              <span>
-                                <Boton
-                                  variante="texto"
-                                  tamano="pequeno"
-                                  aria-label={`Ver ${a.nombreArchivo}`}
-                                  onClick={() => void ver(a)}
-                                >
-                                  Ver
-                                </Boton>
-                                <Boton
-                                  variante="texto"
-                                  tamano="pequeno"
-                                  aria-label={`Descargar ${a.nombreArchivo}`}
-                                  onClick={() => void descargar(a)}
-                                >
-                                  Descargar
-                                </Boton>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                    {puedeGestionar && (
-                      <td>
-                        <div className={estilos.acciones}>
-                          <Boton
-                            variante="secundario"
-                            tamano="pequeno"
-                            aria-label={`Editar el servicio del ${fechaParaMostrar(s.fecha)}`}
-                            onClick={() => setEditando(s)}
-                          >
-                            Editar
-                          </Boton>
-                          <Boton
-                            variante="texto"
-                            tamano="pequeno"
-                            aria-label={`Eliminar el servicio del ${fechaParaMostrar(s.fecha)}`}
-                            onClick={() => setPorEliminar(s)}
-                          >
-                            Eliminar
-                          </Boton>
-                        </div>
-                      </td>
-                    )}
+          <>
+            <CampoSeleccion
+              className={estilos.filtro}
+              etiqueta="Mostrar"
+              opciones={OPCIONES_FILTRO_DE_TIPO}
+              value={filtroDeTipo}
+              onChange={(e) => setFiltroDeTipo(e.target.value)}
+            />
+            {visibles.length === 0 ? (
+              <p className={estilos.nota}>No hay registros de ese tipo en el historial.</p>
+            ) : (
+              <Tabla etiqueta="Servicios realizados">
+                <thead>
+                  <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Horas de la aeronave</th>
+                    <th scope="col">Notas</th>
+                    <th scope="col">Documentos</th>
+                    {puedeGestionar && <th scope="col">Acciones</th>}
                   </tr>
-                )
-              })}
-            </tbody>
-          </Tabla>
+                </thead>
+                <tbody>
+                  {visibles.map((s) => {
+                    const docs = historial.data?.adjuntos.get(s.id) ?? []
+                    return (
+                      <tr key={s.id}>
+                        <td className={estilos.numero}>{fechaParaMostrar(s.fecha)}</td>
+                        <td>
+                          {s.tipo === 'ajuste' ? (
+                            <InsigniaAlerta nivel="neutro">
+                              {NOMBRE_DEL_TIPO_DE_SERVICIO.ajuste}
+                            </InsigniaAlerta>
+                          ) : (
+                            NOMBRE_DEL_TIPO_DE_SERVICIO.servicio
+                          )}
+                        </td>
+                        <td className={estilos.numero}>
+                          {duracionParaMostrar(s.horasAeronaveMin)}
+                        </td>
+                        <td className={estilos.notasCelda}>
+                          {s.notas ?? <span className={estilos.sinDato}>—</span>}
+                        </td>
+                        <td>
+                          {!puedeGestionar ? (
+                            <span className={estilos.sinDato}>Solo director y administrador</span>
+                          ) : docs.length === 0 ? (
+                            <span className={estilos.sinDato}>—</span>
+                          ) : (
+                            <ul
+                              className={estilos.documentos}
+                              aria-label={`Documentos del ${fechaParaMostrar(s.fecha)}`}
+                            >
+                              {docs.map((a) => (
+                                <li key={a.id}>
+                                  <span>{a.nombreArchivo}</span>
+                                  <span>
+                                    <Boton
+                                      variante="texto"
+                                      tamano="pequeno"
+                                      aria-label={`Ver ${a.nombreArchivo}`}
+                                      onClick={() => void ver(a)}
+                                    >
+                                      Ver
+                                    </Boton>
+                                    <Boton
+                                      variante="texto"
+                                      tamano="pequeno"
+                                      aria-label={`Descargar ${a.nombreArchivo}`}
+                                      onClick={() => void descargar(a)}
+                                    >
+                                      Descargar
+                                    </Boton>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                        {puedeGestionar && (
+                          <td>
+                            <div className={estilos.acciones}>
+                              <Boton
+                                variante="secundario"
+                                tamano="pequeno"
+                                aria-label={`Editar el servicio del ${fechaParaMostrar(s.fecha)}`}
+                                onClick={() => setEditando(s)}
+                              >
+                                Editar
+                              </Boton>
+                              <Boton
+                                variante="texto"
+                                tamano="pequeno"
+                                aria-label={`Eliminar el servicio del ${fechaParaMostrar(s.fecha)}`}
+                                onClick={() => setPorEliminar(s)}
+                              >
+                                Eliminar
+                              </Boton>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </Tabla>
+            )}
+          </>
         )}
       </Tarjeta>
 
