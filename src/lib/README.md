@@ -31,3 +31,5 @@ Contenido actual:
   de festivos. `huellas.test.ts` comprueba que el mapa no cambió los libros.
   `libroDeTablas.ts` (Fase 8.1, ADR-0013) escribe un libro nuevo con una hoja por tabla (encabezado en negrita y
   fijo, anchos según el contenido) con jszip, para «Bases de datos → Exportar a Excel»; no usa plantilla.
+  `lectorExcel.ts` (Fase 8.2, ADR-0014) lee un .xlsx (jszip y DOMParser, sin dependencia nueva) y devuelve las celdas
+  de cada hoja con el último valor calculado de las fórmulas; límite de 20 000 filas y 100 columnas por hoja.

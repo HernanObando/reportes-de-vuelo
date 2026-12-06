@@ -20,6 +20,7 @@ import {
   AerocivilLayout,
   BasesDeDatosPage,
   EstadisticasPage,
+  ImportarExcelPage,
   LimpiezaPage,
   RespaldosPage,
 } from '@/features/reportes'
@@ -151,6 +152,7 @@ export const rutas: RouteObject[] = [
                   { path: 'reportes', element: <ReportesAerocivilPage /> },
                   { path: 'estadisticas', element: <EstadisticasPage /> },
                   { path: 'bases-de-datos', element: <BasesDeDatosPage /> },
+                  { path: 'importar', element: <ImportarExcelPage /> },
                 ],
               },
               { path: 'certificaciones', element: <CertificacionesPage /> },

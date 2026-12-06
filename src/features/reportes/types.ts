@@ -2,6 +2,8 @@
 import type { DatosCombustible } from '@/domain/combustible'
 import type { VueloParaEstadistica } from '@/domain/cartas'
 import type { HorasImportadasDia } from '@/domain/horas'
+import type { ArchivoLeido, CatalogosDeImportacion } from '@/domain/importacion'
+import type { TipoDeArchivo } from '@/domain/importacionLectura'
 import type { ObjetoDeStorage } from '@/domain/respaldos'
 
 /** Filas por página al leer de la base (el máximo de la API de Supabase es 1000). */
@@ -58,4 +60,29 @@ export type ArchivoHuerfano = ObjetoDeStorage
 export interface ResultadoDeLimpieza {
   borrados: number
   sinBorrar: number
+}
+
+// --- Importación de los Excel anteriores (Fase 8.2, ADR-0014) --------------------------------
+
+/** Una importación del registro (fila de la tabla importaciones). */
+export interface Importacion {
+  id: string
+  archivo: string
+  tipo: TipoDeArchivo
+  estado: 'aplicada' | 'deshecha'
+  creadaEn: string
+  /** Nombre de quien importó (null si el usuario ya no existe). */
+  creadaPor: string | null
+  deshechaEn: string | null
+  deshechaPor: string | null
+  meses: string[]
+  /** Lo que realmente creó la base. */
+  creados: { tripulantes: number; vuelos: number; horas: number; programacion: number }
+}
+
+/** Lo que se lee de un archivo y de la base para armar la vista previa. */
+export interface DatosDeLectura {
+  archivo: ArchivoLeido
+  /** null si el archivo no se reconoció (no hay nada que comparar). */
+  catalogos: CatalogosDeImportacion | null
 }

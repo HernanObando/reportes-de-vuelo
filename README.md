@@ -79,6 +79,12 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - Dirección → Respaldos y Limpieza, **solo admin**: respaldo completo en JSON (se descarga y se guarda) y
     borrado de archivos sin fila. La restauración queda a decisión de Duvan.
 
+- Importar los Excel anteriores (Fase 8.2, [ADR-0014](docs/decisiones/ADR-0014-importacion-de-excel.md)):
+  - Dirección → Aerocivil → Importar Excel (director y admin): sube CONTROL VUELOS, HORAS o PROGRAMACIÓN, muestra
+    una vista previa con los problemas por fila y solo después de confirmar carga todo en una transacción;
+  - no duplica lo ya cargado, no crea aeronaves, pide decidir los tripulantes que no encuentra y permite deshacer
+    la última importación.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -194,6 +200,8 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     (Fase 7.3), con la guía de la prueba manual;
   - [ADR-0013](docs/decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md): estadísticas, bases de
     datos, respaldos y limpieza (Fase 8.1), con las opciones para restaurar y la guía de la prueba manual.
+  - [ADR-0014](docs/decisiones/ADR-0014-importacion-de-excel.md): importación de los Excel anteriores (Fase 8.2),
+    con las reglas de cruce, el deshacer y la guía de la prueba manual.
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

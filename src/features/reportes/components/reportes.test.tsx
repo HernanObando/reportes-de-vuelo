@@ -73,7 +73,7 @@ afterEach(() => {
 })
 
 describe('AerocivilLayout', () => {
-  it('muestra Reportes, Estadísticas y Bases de datos y marca la actual', async () => {
+  it('muestra Reportes, Estadísticas, Bases de datos e Importar Excel y marca la actual', async () => {
     const router = createMemoryRouter(
       [
         {
@@ -94,6 +94,7 @@ describe('AerocivilLayout', () => {
       ['Reportes', '/direccion/aerocivil/reportes'],
       ['Estadísticas', '/direccion/aerocivil/estadisticas'],
       ['Bases de datos', '/direccion/aerocivil/bases-de-datos'],
+      ['Importar Excel', '/direccion/aerocivil/importar'],
     ])
     expect(within(nav).getByRole('link', { name: 'Estadísticas' })).toHaveAttribute(
       'aria-current',

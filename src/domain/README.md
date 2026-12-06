@@ -74,3 +74,10 @@ Fase 8.1 (ver `docs/decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-lim
 - `respaldos.ts`: tablas y contenido del respaldo, nombre del archivo, tamaño legible y archivos de Storage sin
   fila (huérfanos).
 - `exportacion.ts`: las seis tablas de «Bases de datos» y los nombres de hoja válidos en Excel.
+
+Fase 8.2 (ver `docs/decisiones/ADR-0014-importacion-de-excel.md`):
+
+- `importacionLectura.ts`: de las celdas de un libro a vuelos, horas y días de programación; detección del tipo de
+  libro y de las hojas; nombres normalizados (sin «Capt.», tildes ni mayúsculas).
+- `importacion.ts`: la vista previa de la importación (cruce con aeronaves, tripulantes y aeropuertos, duplicados,
+  combustible sin tipo, conflictos) y la carga que recibe la base.

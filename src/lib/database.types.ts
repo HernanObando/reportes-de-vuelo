@@ -385,6 +385,55 @@ export type Database = {
           },
         ]
       }
+      importaciones: {
+        Row: {
+          archivo: string
+          creados: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          deshecha_en: string | null
+          deshecha_por: string | null
+          estado: string
+          id: string
+          previos: NonNullable<Json>
+          resumen: NonNullable<Json>
+          tipo: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archivo: string
+          creados?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          deshecha_en?: string | null
+          deshecha_por?: string | null
+          estado?: string
+          id?: string
+          previos?: NonNullable<Json>
+          resumen?: NonNullable<Json>
+          tipo: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          archivo?: string
+          creados?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          deshecha_en?: string | null
+          deshecha_por?: string | null
+          estado?: string
+          id?: string
+          previos?: NonNullable<Json>
+          resumen?: NonNullable<Json>
+          tipo?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       perfiles: {
         Row: {
           activo: boolean
@@ -951,6 +1000,7 @@ export type Database = {
       }
     }
     Functions: {
+      deshacer_importacion: { Args: { p_id: string }; Returns: undefined }
       estado_programado_del_dia: {
         Args: { p_fecha: string; p_tripulantes: string[] }
         Returns: {
@@ -967,6 +1017,7 @@ export type Database = {
           tripulante_id: string
         }[]
       }
+      importar_libro: { Args: { p: Json }; Returns: string }
     }
     Enums: {
       [_ in never]: never

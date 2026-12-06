@@ -13,3 +13,5 @@ export { generarLibroProgramacion, type DatosLibroProgramacion } from './program
 export { ErrorDePlantilla, type ResultadoLibro } from './libroExcel'
 // Libro con una hoja por tabla: «Bases de datos» → Exportar a Excel (Fase 8.1, ADR-0013).
 export { generarLibroDeTablas, letraDeColumna } from './libroDeTablas'
+// Lectura de libros anteriores de la compañía: «Aerocivil → Importar» (Fase 8.2, ADR-0014).
+export { ErrorDeLectura, leerLibro } from './lectorExcel'
