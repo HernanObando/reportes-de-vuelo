@@ -9,6 +9,9 @@
 }
 
 .seccion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: var(--espacio-1) var(--espacio-3);
   border: 1px solid var(--color-borde-control);
   border-radius: var(--radio);

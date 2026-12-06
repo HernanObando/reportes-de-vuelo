@@ -106,10 +106,24 @@ const MENSAJES_REGISTRO: Partial<Record<MotivoError, string>> = {
 }
 
 /**
+ * Función segura asegurar_aeropuerto: el origen y el destino se escriben a mano y, si el aeropuerto no
+ * existe, se crea (activo, «Sin descripción») para respetar la clave foránea del vuelo. El piloto no
+ * puede insertar en aeropuertos (RLS): por eso es una función de la base que solo inserta si no existe.
+ */
+async function asegurarAeropuertos(datos: Pick<DatosVuelo, 'origen' | 'destino'>): Promise<void> {
+  const codigos = new Set([datos.origen, datos.destino].map((c) => c.trim().toUpperCase()))
+  for (const codigo of codigos) {
+    const { error } = await supabase.rpc('asegurar_aeropuerto', { p_codigo: codigo })
+    if (error) throw aErrorDeDatos(error, MENSAJES_REGISTRO)
+  }
+}
+
+/**
  * Guarda el vuelo y devuelve su id. El trigger de la base marca VUELO en la programación de
  * piloto y copiloto (P10) y el tiempo de vuelo suma a las horas de la aeronave.
  */
 export async function registrarVuelo(datos: DatosVuelo): Promise<string> {
+  await asegurarAeropuertos(datos)
   const { data, error } = await supabase
     .from('vuelos')
     .insert(aFilaVuelo(datos))
@@ -285,6 +299,7 @@ export async function listarAdjuntosDeVuelo(vueloId: string): Promise<AdjuntoDeV
 
 /** Guarda los cambios de un vuelo. Solo el director y el admin pueden (RLS). */
 export async function actualizarVuelo(id: string, datos: DatosVuelo): Promise<void> {
+  await asegurarAeropuertos(datos)
   const { data, error } = await supabase
     .from('vuelos')
     .update(aFilaVuelo(datos))

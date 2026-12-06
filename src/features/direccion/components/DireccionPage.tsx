@@ -1,3 +1,14 @@
+import {
+  Award,
+  DatabaseBackup,
+  Eraser,
+  Fuel,
+  LayoutDashboard,
+  Landmark,
+  MapPin,
+  CalendarRange,
+  Timer,
+} from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSesion } from '@/features/sesion'
 import { EncabezadoPagina } from '@/shared/ui'
@@ -14,19 +25,19 @@ const RUTA_RESPALDOS = '/direccion/respaldos'
 const RUTA_LIMPIEZA = '/direccion/limpieza'
 
 const SECCIONES = [
-  { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones' },
-  { ruta: RUTA_HORAS, etiqueta: 'Control de horas' },
-  { ruta: RUTA_PROGRAMACION, etiqueta: 'Programación' },
-  { ruta: RUTA_COMBUSTIBLE, etiqueta: 'Combustible' },
-  { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos' },
-  { ruta: RUTA_AEROCIVIL, etiqueta: 'Aerocivil' },
-  { ruta: RUTA_CERTIFICACIONES, etiqueta: 'Certificaciones' },
+  { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones', icono: LayoutDashboard },
+  { ruta: RUTA_HORAS, etiqueta: 'Control de horas', icono: Timer },
+  { ruta: RUTA_PROGRAMACION, etiqueta: 'Programación', icono: CalendarRange },
+  { ruta: RUTA_COMBUSTIBLE, etiqueta: 'Combustible', icono: Fuel },
+  { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos', icono: MapPin },
+  { ruta: RUTA_AEROCIVIL, etiqueta: 'Aerocivil', icono: Landmark },
+  { ruta: RUTA_CERTIFICACIONES, etiqueta: 'Certificaciones', icono: Award },
 ] as const
 
 /** Secciones solo del admin (Fase 8.1): el director no las ve ni las abre. */
 const SECCIONES_DEL_ADMIN = [
-  { ruta: RUTA_RESPALDOS, etiqueta: 'Respaldos' },
-  { ruta: RUTA_LIMPIEZA, etiqueta: 'Limpieza' },
+  { ruta: RUTA_RESPALDOS, etiqueta: 'Respaldos', icono: DatabaseBackup },
+  { ruta: RUTA_LIMPIEZA, etiqueta: 'Limpieza', icono: Eraser },
 ] as const
 
 /**
@@ -60,6 +71,7 @@ export function DireccionPage() {
             className={estilos.seccion}
             aria-current={actual === s.ruta ? 'page' : undefined}
           >
+            <s.icono className={estilos.icono} size={16} aria-hidden="true" />
             {s.etiqueta}
           </Link>
         ))}

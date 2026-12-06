@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { fechaEnBogota } from '@/domain/tiempos'
 import { ProveedorSesion, useSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
@@ -269,6 +270,150 @@ describe('Crear, editar y eliminar', () => {
       screen.getByRole('dialog', { name: 'Editar aeronave HK1111' }),
     ).getByLabelText('Horas al último servicio (H:MM)')
     await waitFor(() => expect(otro).not.toHaveAttribute('readonly'))
+  })
+
+  describe('«Faltan para el próximo servicio»', () => {
+    const ETIQUETA_FALTAN = 'Faltan para el próximo servicio (H:MM)'
+    const ETIQUETA_BASE = 'Horas al último servicio (H:MM)'
+
+    async function abrirHK5094() {
+      renderizar('director')
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
+      const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
+      // HK5094: 1342:10 en total, servicio cada 100 h y 91:40 desde el servicio → faltan 8:20.
+      await waitFor(() =>
+        expect(within(dialogo).getByLabelText(ETIQUETA_FALTAN)).toHaveValue('8:20'),
+      )
+      return dialogo
+    }
+
+    it('sin servicios: cambiar «Horas al último servicio» actualiza «Faltan» y al revés', async () => {
+      sembrarFlota()
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
+      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
+
+      fireEvent.change(base, { target: { value: '1340:00' } })
+      expect(faltan).toHaveValue('97:50')
+
+      fireEvent.change(faltan, { target: { value: '70:00' } })
+      // 1342:10 − (100:00 − 70:00) = 1312:10
+      expect(base).toHaveValue('1312:10')
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
+      expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
+        servicio_base_min: 78730,
+      })
+      expect(controlSimulado.filas('servicios_mantenimiento')).toHaveLength(0)
+    })
+
+    it('si cambia el intervalo o las horas iniciales, «Faltan» se recalcula con la misma base', async () => {
+      sembrarFlota()
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      fireEvent.change(within(dialogo).getByLabelText('Servicio cada'), {
+        target: { value: '3000' },
+      })
+      // Intervalo de 50 h con 91:40 desde el servicio: ya está vencido → no hay «faltan» que mostrar.
+      expect(faltan).toHaveValue('')
+      fireEvent.change(within(dialogo).getByLabelText('Servicio cada'), {
+        target: { value: '6000' },
+      })
+      expect(faltan).toHaveValue('8:20')
+      fireEvent.change(within(dialogo).getByLabelText('Horas iniciales (H:MM)'), {
+        target: { value: '1260:30' },
+      })
+      // 10:00 más de horas totales con la misma base: faltan 10:00 menos.
+      expect(faltan).toHaveValue('')
+    })
+
+    it('valida el rango, el formato y que la base no quede negativa', async () => {
+      sembrarFlota()
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
+      const guardar = () =>
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+
+      fireEvent.change(faltan, { target: { value: '100:01' } })
+      guardar()
+      expect(
+        await within(dialogo).findByText(
+          'Debe estar entre 0:00 y 100:00 (el intervalo de servicio).',
+        ),
+      ).toBeInTheDocument()
+      expect(base).toHaveValue('1250:30')
+
+      fireEvent.change(faltan, { target: { value: 'abc' } })
+      guardar()
+      expect(
+        await within(dialogo).findByText('Escribe las horas en formato H:MM (ej. 1250:30).'),
+      ).toBeInTheDocument()
+      expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
+        servicio_base_min: 75030,
+      })
+    })
+
+    it('con servicios registrados, la base no se edita: un «Faltan» nuevo registra un servicio de ajuste', async () => {
+      sembrarFlota()
+      controlSimulado.sembrar('servicios_mantenimiento', [
+        { id: 's-1', aeronave_id: 'av-5094', fecha: '2026-06-01', horas_aeronave_min: 75030 },
+      ])
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      await waitFor(() =>
+        expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveAttribute('readonly'),
+      )
+      expect(faltan).toHaveAccessibleDescription(/ajuste manual de hoy/)
+
+      fireEvent.change(faltan, { target: { value: '70:00' } })
+      // La base queda como está: la fija el servicio más reciente (trigger de la base).
+      expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveValue('1250:30')
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
+      const servicios = controlSimulado.filas('servicios_mantenimiento')
+      expect(servicios).toHaveLength(2)
+      expect(servicios.find((s) => s.id !== 's-1')).toMatchObject({
+        aeronave_id: 'av-5094',
+        fecha: fechaEnBogota(new Date()),
+        horas_aeronave_min: 78730,
+        notas: 'Ajuste manual: faltaban 70:00 para el próximo servicio (servicio cada 100 h).',
+      })
+    })
+
+    it('con servicios y «Faltan» sin cambios, no se registra ningún ajuste', async () => {
+      sembrarFlota()
+      controlSimulado.sembrar('servicios_mantenimiento', [
+        { id: 's-1', aeronave_id: 'av-5094', fecha: '2026-06-01', horas_aeronave_min: 75030 },
+      ])
+      const dialogo = await abrirHK5094()
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
+      expect(controlSimulado.filas('servicios_mantenimiento')).toHaveLength(1)
+    })
+
+    it('si el ajuste no se puede registrar, avisa que la aeronave sí se guardó', async () => {
+      sembrarFlota()
+      controlSimulado.sembrar('servicios_mantenimiento', [
+        { id: 's-1', aeronave_id: 'av-5094', fecha: '2026-06-01', horas_aeronave_min: 75030 },
+      ])
+      const dialogo = await abrirHK5094()
+      await waitFor(() =>
+        expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveAttribute('readonly'),
+      )
+      controlSimulado.fallar('servicios_mantenimiento', 'insert', errorPostgrest('42501'))
+      fireEvent.change(within(dialogo).getByLabelText(ETIQUETA_FALTAN), {
+        target: { value: '70:00' },
+      })
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(
+        await screen.findByText(
+          /Se guardó la aeronave, pero no se pudo registrar el ajuste de servicio/,
+        ),
+      ).toBeInTheDocument()
+    })
   })
 
   it('desmarcar «Activa» la deja como inactiva', async () => {

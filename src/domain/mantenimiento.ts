@@ -169,3 +169,55 @@ export function validarServicio(entrada: EntradaServicio): ResultadoServicio {
     datos: { fecha: entrada.fecha, horasAeronaveMin: horas, notas: notas === '' ? null : notas },
   }
 }
+
+// --- «Faltan para el próximo servicio» (Mejoras 1) ---
+
+/**
+ * Minutos que faltan para el próximo servicio si la base de servicio es `baseMin`:
+ * intervalo − (total − base). null si queda fuera de 0..intervalo (servicio vencido o base mayor
+ * que las horas totales): no se puede mostrar como «faltan».
+ */
+export function faltanDesdeBase(
+  totalMin: number,
+  baseMin: number,
+  intervaloMin: number,
+): number | null {
+  const faltan = intervaloMin - (totalMin - baseMin)
+  return faltan >= 0 && faltan <= intervaloMin ? faltan : null
+}
+
+export type ResultadoBaseDesdeFaltan = { ok: true; baseMin: number } | { ok: false; error: string }
+
+/**
+ * Base de servicio a partir de lo que falta: total − (intervalo − faltan). Ejemplo: HK900 con
+ * 1250:00 h, servicio cada 100 h y 70:00 por volar hasta el servicio → ya voló 30:00 desde el
+ * último servicio y la base es 1220:00. `faltan` debe estar entre 0:00 y el intervalo, y la base
+ * resultante no puede ser negativa (la aeronave no ha volado lo suficiente para que haya pasado
+ * ese tiempo desde su servicio).
+ */
+export function baseDesdeFaltan(
+  totalMin: number,
+  intervaloMin: number,
+  faltanMin: number,
+): ResultadoBaseDesdeFaltan {
+  if (faltanMin < 0 || faltanMin > intervaloMin) {
+    return {
+      ok: false,
+      error: `Debe estar entre 0:00 y ${formatearDuracion(intervaloMin)} (el intervalo de servicio).`,
+    }
+  }
+  const desdeServicio = intervaloMin - faltanMin
+  const baseMin = totalMin - desdeServicio
+  if (baseMin < 0) {
+    return {
+      ok: false,
+      error: `No cuadra con las horas totales: la aeronave tiene ${formatearDuracion(totalMin)} y con ese valor ya habría volado ${formatearDuracion(desdeServicio)} desde el último servicio.`,
+    }
+  }
+  return { ok: true, baseMin }
+}
+
+/** Nota del servicio que se registra al ajustar «Faltan» con servicios ya registrados. */
+export function notaDeAjusteManual(faltanMin: number, intervaloMin: number): string {
+  return `Ajuste manual: faltaban ${formatearDuracion(faltanMin)} para el próximo servicio (servicio cada ${intervaloMin / 60} h).`
+}

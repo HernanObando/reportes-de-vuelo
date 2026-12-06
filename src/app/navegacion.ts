@@ -1,3 +1,15 @@
+import {
+  CalendarDays,
+  ClipboardList,
+  Clock,
+  History,
+  IdCard,
+  Landmark,
+  type LucideIcon,
+  Plane,
+  Settings,
+  Wrench,
+} from 'lucide-react'
 import type { Rol } from '@/features/sesion'
 
 export interface ItemMenu {
@@ -5,21 +17,23 @@ export interface ItemMenu {
   etiqueta: string
   /** Roles que ven la opción. Solo comodidad de interfaz: la seguridad real es RLS (ADR-0002). */
   roles: readonly Rol[]
+  /** Ícono que acompaña al texto (no lo reemplaza). */
+  icono: LucideIcon
 }
 
 const TODOS: readonly Rol[] = ['piloto', 'director', 'admin']
 const DIRECCION: readonly Rol[] = ['director', 'admin']
 
 export const MENU: ItemMenu[] = [
-  { ruta: '/vuelo', etiqueta: 'Vuelo', roles: TODOS },
-  { ruta: '/mis-vuelos', etiqueta: 'Mis vuelos', roles: ['piloto'] },
-  { ruta: '/mi-programacion', etiqueta: 'Mi programación', roles: ['piloto'] },
-  { ruta: '/horas', etiqueta: 'Horas', roles: TODOS },
-  { ruta: '/mantenimiento', etiqueta: 'Mantenimiento', roles: TODOS },
-  { ruta: '/mi-ficha', etiqueta: 'Mi ficha', roles: ['piloto'] },
-  { ruta: '/historial', etiqueta: 'Historial', roles: DIRECCION },
-  { ruta: '/direccion', etiqueta: 'Dirección', roles: DIRECCION },
-  { ruta: '/configuracion', etiqueta: 'Configuración', roles: ['admin'] },
+  { ruta: '/vuelo', etiqueta: 'Vuelo', roles: TODOS, icono: Plane },
+  { ruta: '/mis-vuelos', etiqueta: 'Mis vuelos', roles: ['piloto'], icono: ClipboardList },
+  { ruta: '/mi-programacion', etiqueta: 'Mi programación', roles: ['piloto'], icono: CalendarDays },
+  { ruta: '/horas', etiqueta: 'Horas', roles: TODOS, icono: Clock },
+  { ruta: '/mantenimiento', etiqueta: 'Mantenimiento', roles: TODOS, icono: Wrench },
+  { ruta: '/mi-ficha', etiqueta: 'Mi ficha', roles: ['piloto'], icono: IdCard },
+  { ruta: '/historial', etiqueta: 'Historial', roles: DIRECCION, icono: History },
+  { ruta: '/direccion', etiqueta: 'Dirección', roles: DIRECCION, icono: Landmark },
+  { ruta: '/configuracion', etiqueta: 'Configuración', roles: ['admin'], icono: Settings },
 ]
 
 export function menuDelRol(rol: Rol): ItemMenu[] {

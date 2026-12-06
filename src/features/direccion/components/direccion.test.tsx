@@ -152,6 +152,39 @@ describe('Secciones de Dirección', () => {
 })
 
 describe('Aeropuertos', () => {
+  it('resalta los que se crearon al registrar un vuelo y no tienen descripción', async () => {
+    sembrarAeropuertos()
+    controlSimulado.sembrar('aeropuertos', [
+      { id: 'ap-skbo', codigo_oaci: 'SKBO', descripcion: 'El Dorado, Bogotá', activo: true },
+      { id: 'ap-zzqa', codigo_oaci: 'ZZQA', descripcion: 'Sin descripción', activo: true },
+      { id: 'ap-zzqb', codigo_oaci: 'ZZQB', descripcion: 'Sin descripción', activo: true },
+    ])
+    renderizar()
+    expect(
+      await screen.findByText(
+        /Hay 2 aeropuertos sin descripción: se crearon al registrar vuelos. Usa «Editar»/,
+      ),
+    ).toBeInTheDocument()
+    expect(fila('ZZQA')).toHaveTextContent('Sin descripción')
+    expect(fila('ZZQA').className).toMatch(/filaSinDescripcion/)
+    expect(fila('SKBO').className).not.toMatch(/filaSinDescripcion/)
+
+    // Al ponerle nombre deja de resaltarse.
+    fireEvent.click(within(fila('ZZQA')).getByRole('button', { name: 'Editar ZZQA' }))
+    fireEvent.change(await screen.findByLabelText('Descripción'), {
+      target: { value: 'Aeródromo de prueba' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText(/Hay 1 aeropuerto sin descripción/)).toBeInTheDocument()
+  })
+
+  it('sin aeropuertos sin descripción no hay aviso', async () => {
+    sembrarAeropuertos()
+    renderizar()
+    await screen.findByRole('region', { name: 'Aeropuertos (3)' })
+    expect(screen.queryByText(/sin descripción:/)).not.toBeInTheDocument()
+  })
+
   it('lista por código con su estado; busca por código o nombre sin tildes', async () => {
     sembrarAeropuertos()
     renderizar()

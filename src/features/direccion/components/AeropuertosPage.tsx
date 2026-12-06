@@ -19,7 +19,7 @@ import {
 } from '../hooks/useAeropuertos'
 import type { Aeropuerto } from '../types'
 import { DialogoAeropuerto } from './DialogoAeropuerto'
-import { coincideBusqueda } from './formato'
+import { coincideBusqueda, estaSinDescripcion } from './formato'
 import estilos from './direccion.module.css'
 
 const SIN_AEROPUERTOS: Aeropuerto[] = []
@@ -39,6 +39,7 @@ export function AeropuertosPage() {
   const [porEliminar, setPorEliminar] = useState<Aeropuerto | null>(null)
 
   const todos = consulta.data ?? SIN_AEROPUERTOS
+  const sinDescripcion = todos.filter(estaSinDescripcion).length
   const visibles = useMemo(
     () => todos.filter((a) => coincideBusqueda(a, busqueda)),
     [todos, busqueda],
@@ -86,8 +87,17 @@ export function AeropuertosPage() {
           <p className={estilos.nota}>
             Aeropuertos que se sugieren como origen y destino al registrar un vuelo. Los inactivos
             no se sugieren. Un aeropuerto que ya usan los vuelos no se puede eliminar ni cambiar de
-            código: desactívalo.
+            código: desactívalo. Si al registrar un vuelo se escribe un código que no está aquí, se
+            crea solo con la descripción «Sin descripción».
           </p>
+          {sinDescripcion > 0 && (
+            <p className={estilos.avisoSinDescripcion} role="status">
+              {sinDescripcion === 1
+                ? 'Hay 1 aeropuerto sin descripción'
+                : `Hay ${sinDescripcion} aeropuertos sin descripción`}
+              : se crearon al registrar vuelos. Usa «Editar» para ponerles el nombre.
+            </p>
+          )}
           {todos.length === 0 ? (
             <EstadoVacio titulo="Aún no hay aeropuertos registrados." accion={nuevo} />
           ) : (
@@ -115,9 +125,18 @@ export function AeropuertosPage() {
                   </thead>
                   <tbody>
                     {visibles.map((a) => (
-                      <tr key={a.id}>
+                      <tr
+                        key={a.id}
+                        className={estaSinDescripcion(a) ? estilos.filaSinDescripcion : undefined}
+                      >
                         <td className={estilos.codigo}>{a.codigoOaci}</td>
-                        <td>{a.descripcion}</td>
+                        <td>
+                          {estaSinDescripcion(a) ? (
+                            <InsigniaAlerta nivel="ambar">Sin descripción</InsigniaAlerta>
+                          ) : (
+                            a.descripcion
+                          )}
+                        </td>
                         <td>
                           {a.activo ? (
                             'Activo'

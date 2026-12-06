@@ -1,8 +1,11 @@
 import {
   baseDeServicioTrasCambio,
+  baseDesdeFaltan,
+  faltanDesdeBase,
   horasTotalesMin,
   INTERVALOS_SERVICIO_MIN,
   leerHorasYMinutos,
+  notaDeAjusteManual,
   ordenarServicios,
   servicioMasReciente,
   situacionDeMantenimiento,
@@ -149,5 +152,59 @@ describe('validarServicio', () => {
       errores: { notas: expect.stringContaining('1000') },
     })
     expect(validarServicio({ ...base, notas: 'x'.repeat(1000) }).ok).toBe(true)
+  })
+})
+
+describe('faltan para el próximo servicio (Mejoras 1)', () => {
+  const h = (horas: number, minutos = 0) => horas * 60 + minutos
+
+  it('ejemplo de Darío: HK900, servicio cada 100 h, faltan 70:00 → la base queda 30:00 horas atrás', () => {
+    // Con 1250:00 h en total: desde el servicio ya van 30:00 → base 1220:00.
+    expect(baseDesdeFaltan(h(1250), h(100), h(70))).toEqual({ ok: true, baseMin: h(1220) })
+    // Y de vuelta: con esa base faltan 70:00.
+    expect(faltanDesdeBase(h(1250), h(1220), h(100))).toBe(h(70))
+  })
+
+  it('son operaciones inversas (con minutos)', () => {
+    const total = h(873, 25)
+    const r = baseDesdeFaltan(total, h(50), h(12, 40))
+    expect(r).toEqual({ ok: true, baseMin: total - (h(50) - h(12, 40)) })
+    if (r.ok) expect(faltanDesdeBase(total, r.baseMin, h(50))).toBe(h(12, 40))
+  })
+
+  it('los extremos son válidos: 0:00 (servicio ahora) y el intervalo completo (recién hecho)', () => {
+    expect(baseDesdeFaltan(h(500), h(100), 0)).toEqual({ ok: true, baseMin: h(400) })
+    expect(baseDesdeFaltan(h(500), h(100), h(100))).toEqual({ ok: true, baseMin: h(500) })
+  })
+
+  it('fuera de 0:00..intervalo no vale', () => {
+    for (const faltan of [-1, h(100) + 1]) {
+      const r = baseDesdeFaltan(h(500), h(100), faltan)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.error).toBe('Debe estar entre 0:00 y 100:00 (el intervalo de servicio).')
+    }
+  })
+
+  it('no vale si la base saldría negativa (la aeronave no ha volado tanto)', () => {
+    const r = baseDesdeFaltan(h(20), h(100), h(70))
+    expect(r.ok).toBe(false)
+    if (!r.ok) {
+      expect(r.error).toBe(
+        'No cuadra con las horas totales: la aeronave tiene 20:00 y con ese valor ya habría volado 30:00 desde el último servicio.',
+      )
+    }
+    expect(baseDesdeFaltan(h(30), h(100), h(70))).toEqual({ ok: true, baseMin: 0 })
+  })
+
+  it('faltanDesdeBase es null si el servicio está vencido o la base supera el total', () => {
+    expect(faltanDesdeBase(h(1120), h(1000), h(100))).toBeNull() // vencido por 20:00
+    expect(faltanDesdeBase(h(100), h(150), h(100))).toBeNull() // base mayor que el total
+    expect(faltanDesdeBase(h(1100), h(1000), h(100))).toBe(0)
+  })
+
+  it('notaDeAjusteManual', () => {
+    expect(notaDeAjusteManual(h(70), h(100))).toBe(
+      'Ajuste manual: faltaban 70:00 para el próximo servicio (servicio cada 100 h).',
+    )
   })
 })

@@ -9,3 +9,11 @@ export function coincideBusqueda(
 ): boolean {
   return coincideTexto(texto, aeropuerto.codigoOaci, aeropuerto.descripcion)
 }
+
+/** Descripción con la que la base crea los aeropuertos escritos en un vuelo (asegurar_aeropuerto). */
+export const SIN_DESCRIPCION = 'Sin descripción'
+
+/** true si el aeropuerto se creó al registrar un vuelo y aún no tiene nombre. */
+export function estaSinDescripcion(aeropuerto: Pick<Aeropuerto, 'descripcion'>): boolean {
+  return aeropuerto.descripcion.trim() === SIN_DESCRIPCION
+}

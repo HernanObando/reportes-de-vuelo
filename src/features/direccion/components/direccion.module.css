@@ -10,13 +10,19 @@
 }
 
 .seccion {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: var(--espacio-2) 0;
   border-bottom: 3px solid transparent;
   margin-bottom: -1px;
   color: var(--color-texto-suave);
   font-weight: 600;
   text-decoration: none;
+}
+
+.icono {
+  flex: none;
 }
 
 .seccion:hover {
@@ -64,4 +70,19 @@
   border-radius: var(--radio);
   background: var(--color-rojo-fondo);
   color: var(--color-rojo-texto);
+}
+
+/* Aeropuertos creados al registrar un vuelo y todavía sin nombre (Mejoras 1). */
+.filaSinDescripcion td {
+  background: var(--color-ambar-fondo);
+}
+
+.avisoSinDescripcion {
+  margin: 0 0 var(--espacio-3);
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-ambar-borde);
+  border-radius: 6px;
+  background: var(--color-ambar-fondo);
+  color: var(--color-ambar-texto);
+  font-size: 0.9rem;
 }

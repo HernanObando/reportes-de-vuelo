@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ETIQUETA_ROL, useSesion } from '@/features/sesion'
 import { menuDelRol } from './navegacion'
+import { RelojEncabezado } from './RelojEncabezado'
 import estilos from './Layout.module.css'
 
 export function Layout() {
@@ -56,7 +57,8 @@ export function Layout() {
                   isActive ? `${estilos.enlace} ${estilos.activo}` : estilos.enlace
                 }
               >
-                {item.etiqueta}
+                <item.icono className={estilos.icono} size={20} aria-hidden="true" />
+                <span>{item.etiqueta}</span>
               </NavLink>
             </li>
           ))}
@@ -76,6 +78,7 @@ export function Layout() {
           >
             <span aria-hidden="true">☰</span> Menú
           </button>
+          <RelojEncabezado />
           <div className={estilos.usuario}>
             <span className={estilos.usuarioNombre}>{nombre}</span>
             {perfil?.nombre && usuario?.correo && (

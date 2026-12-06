@@ -10,7 +10,8 @@ conversión de combustible, vigencias de certificados, etc.
 
 Implementado (Fase 2.1, ver `docs/decisiones/ADR-0003-reglas-horas.md`):
 
-- `tiempos.ts`: horas `HH:MM`, cruce de medianoche, formatos y validación de tiempos del vuelo.
+- `tiempos.ts`: horas `HH:MM`, cruce de medianoche, formatos y validación de tiempos del vuelo; `relojDeVuelo`
+  (fecha y hora de Colombia y hora UTC en 24 h, encabezado de la app).
 - `horas.ts`: horas por tripulante y periodo, minutos por día, quincenas y semanas.
 - `limites.ts`: límites, estado verde/ámbar/rojo y nivel de fatiga.
 - `__legacy__/prototipo.ts`: copia literal de funciones del prototipo, solo para las pruebas de
@@ -20,7 +21,8 @@ Implementado (Fase 2.2, ver `docs/decisiones/ADR-0004-reglas-operativas.md`):
 
 - `programacion.ts`: estados, descanso, asignaciones consecutivas, cumplida y propuesta automática.
 - `combustible.ts`: densidades, conversión, consumo, validaciones y tanqueado del mes.
-- `mantenimiento.ts`: horas de la aeronave, próximo servicio y alerta; lectura de "1250:30".
+- `mantenimiento.ts`: horas de la aeronave, próximo servicio y alerta; lectura de "1250:30"; «faltan para el
+  próximo servicio» (`faltanDesdeBase`, `baseDesdeFaltan`, Mejoras 1).
 - `vencimientos.ts`: suma de meses, vencimientos por tipo, alertas de tripulación.
 
 Implementado (Fase 4.1, ver `docs/decisiones/ADR-0006-registro-de-vuelo.md`):

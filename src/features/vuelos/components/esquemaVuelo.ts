@@ -78,14 +78,14 @@ export const VALORES_VUELO_VACIOS: ValoresVuelo = {
 export interface ContextoValidacion {
   /** Aeronaves activas (ids). */
   aeronaves: readonly string[]
-  /** Códigos OACI de los aeropuertos activos. */
-  aeropuertos: readonly string[]
 }
 
 export type ResultadoValidacion =
   { ok: true; datos: DatosVuelo } | { ok: false; errores: ErroresVuelo }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
+const OACI = new RegExp('^[A-Z]{4}$')
+const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
 const MENSAJE_HORA = 'Escribe la hora como HH:MM, en formato de 24 horas.'
 const MENSAJE_DURACION = 'Escribe la duración como H:MM (por ejemplo 1:30).'
 
@@ -124,14 +124,10 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
 
   const origen = v.origen.trim().toUpperCase()
   const destino = v.destino.trim().toUpperCase()
-  if (origen === '') e.origen = 'Elige el aeropuerto de origen.'
-  else if (!contexto.aeropuertos.includes(origen)) {
-    e.origen = 'Ese aeropuerto no está en la lista de activos. Elige uno de la lista.'
-  }
-  if (destino === '') e.destino = 'Elige el aeropuerto de destino.'
-  else if (!contexto.aeropuertos.includes(destino)) {
-    e.destino = 'Ese aeropuerto no está en la lista de activos. Elige uno de la lista.'
-  }
+  if (origen === '') e.origen = 'Escribe el código OACI de origen (4 letras, ej. SKAR).'
+  else if (!OACI.test(origen)) e.origen = MENSAJE_OACI
+  if (destino === '') e.destino = 'Escribe el código OACI de destino (4 letras, ej. SKAR).'
+  else if (!OACI.test(destino)) e.destino = MENSAJE_OACI
 
   if (v.pilotoId === '') e.pilotoId = 'Elige el piloto.'
   if (v.copilotoId !== '' && v.copilotoId === v.pilotoId) {

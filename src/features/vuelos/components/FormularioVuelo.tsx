@@ -110,7 +110,6 @@ export function FormularioVuelo({
     resolver: ((valores) => {
       const r = validarVuelo(valores, {
         aeronaves: aeronavesActivas.map((a) => a.id),
-        aeropuertos: aeropuertosActivos.map((a) => a.codigoOaci),
       })
       if (r.ok) return { values: valores, errors: {} }
       const errors: Record<string, { type: string; message: string }> = {}
@@ -227,7 +226,6 @@ export function FormularioVuelo({
   const alEnviar = handleSubmit(async () => {
     const r = validarVuelo(v, {
       aeronaves: aeronavesActivas.map((a) => a.id),
-      aeropuertos: aeropuertosActivos.map((a) => a.codigoOaci),
     })
     if (!r.ok) return
     setErrorGuardar(null)

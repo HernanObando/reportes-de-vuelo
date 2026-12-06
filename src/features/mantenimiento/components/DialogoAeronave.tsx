@@ -2,17 +2,43 @@ import { useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { horasTotalesMin, leerHorasYMinutos } from '@/domain/mantenimiento'
+import {
+  baseDesdeFaltan,
+  faltanDesdeBase,
+  horasTotalesMin,
+  leerHorasYMinutos,
+  notaDeAjusteManual,
+} from '@/domain/mantenimiento'
 import { formatearDuracion } from '@/domain/tiempos'
 import { useAvisos } from '@/shared/hooks/useAvisos'
+import { useHoy } from '@/shared/hooks/useHoy'
 import { Boton, CampoSeleccion, CampoTexto, Casilla, Dialogo } from '@/shared/ui'
 import { useGuardarAeronave } from '../hooks/useMutacionesAeronaves'
+import { useRegistrarServicio } from '../hooks/useMutacionesServicios'
 import { useTieneServicios } from '../hooks/useServicios'
 import type { Aeronave } from '../types'
 import { OPCIONES_INTERVALO } from './formato'
 import estilos from './mantenimiento.module.css'
 
 const FORMATO_HORAS = 'Escribe las horas en formato H:MM (ej. 1250:30).'
+
+/** «Faltan» de una aeronave guardada, en H:MM; vacío si está vencida o no se puede calcular. */
+function textoFaltan(aeronave: Aeronave | undefined, minutosVuelo: number): string {
+  if (!aeronave) return ''
+  const total = horasTotalesMin(aeronave, minutosVuelo)
+  const faltan = faltanDesdeBase(total, aeronave.servicioBaseMin, aeronave.intervaloServicioMin)
+  return faltan === null ? '' : formatearDuracion(faltan)
+}
+
+/** Horas totales y base de lo escrito en el formulario (null si algo no se puede leer). */
+function totalYBase(v: Pick<ValoresAeronave, 'horasIniciales' | 'servicioBase'>, vuelo: number) {
+  const iniciales = leerHorasYMinutos(v.horasIniciales)
+  const base = leerHorasYMinutos(v.servicioBase)
+  return {
+    total: iniciales === null ? null : horasTotalesMin({ horasInicialesMin: iniciales }, vuelo),
+    base,
+  }
+}
 
 /**
  * Validación: matrícula, intervalo (CHECK de la tabla), horas en H:MM (como hmIn del
@@ -27,6 +53,7 @@ function esquemaPara(minutosVuelo: number) {
       intervalo: z.string(),
       horasIniciales: z.string(),
       servicioBase: z.string(),
+      faltan: z.string(),
       activa: z.boolean(),
     })
     .superRefine((v, ctx) => {
@@ -48,6 +75,14 @@ function esquemaPara(minutosVuelo: number) {
             `No pueden ser más que las horas totales de la aeronave (${formatearDuracion(total)}).`,
           )
         }
+        // «Faltan para el próximo servicio»: 0:00 a intervalo, y la base que resulta no puede ser negativa.
+        const faltan = v.faltan.trim() === '' ? undefined : leerHorasYMinutos(v.faltan)
+        const intervalo = Number(v.intervalo)
+        if (faltan === null) error('faltan', FORMATO_HORAS)
+        else if (faltan !== undefined && intervalo > 0) {
+          const r = baseDesdeFaltan(total, intervalo, faltan)
+          if (!r.ok) error('faltan', r.error)
+        }
       }
     })
 }
@@ -64,6 +99,8 @@ interface DialogoAeronaveProps {
 export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
   const idFormulario = useId()
   const guardar = useGuardarAeronave()
+  const registrarServicio = useRegistrarServicio()
+  const hoy = useHoy()
   const { avisar } = useAvisos()
   const minutosVuelo = aeronave?.minutosVuelo ?? 0
   // Con servicios registrados, la base la fija el servicio más reciente (trigger de la base).
@@ -73,6 +110,8 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
   const {
     register,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<ValoresAeronave>({
     resolver: zodResolver(esquemaPara(minutosVuelo)),
@@ -82,9 +121,36 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
       intervalo: aeronave ? String(aeronave.intervaloServicioMin) : '',
       horasIniciales: formatearDuracion(aeronave?.horasInicialesMin ?? 0),
       servicioBase: formatearDuracion(aeronave?.servicioBaseMin ?? 0),
+      faltan: textoFaltan(aeronave, minutosVuelo),
       activa: aeronave?.activa ?? true,
     },
   })
+
+  /** Recalcula «Faltan» a partir de la base escrita (si cambia la base, las horas iniciales o el intervalo). */
+  function actualizarFaltan() {
+    const v = getValues()
+    const { total, base } = totalYBase(v, minutosVuelo)
+    const intervalo = Number(v.intervalo)
+    const faltan =
+      total === null || base === null || !(intervalo > 0)
+        ? null
+        : faltanDesdeBase(total, base, intervalo)
+    setValue('faltan', faltan === null ? '' : formatearDuracion(faltan))
+  }
+
+  /** Con una aeronave sin servicios, escribir «Faltan» calcula la base (total − (intervalo − faltan)). */
+  function actualizarBase(texto: string) {
+    if (baseBloqueada) return
+    const v = getValues()
+    const { total } = totalYBase(v, minutosVuelo)
+    const faltan = leerHorasYMinutos(texto)
+    const intervalo = Number(v.intervalo)
+    if (texto.trim() === '' || total === null || faltan === null || !(intervalo > 0)) return
+    const r = baseDesdeFaltan(total, intervalo, faltan)
+    if (r.ok) setValue('servicioBase', formatearDuracion(r.baseMin))
+  }
+
+  const totalActual = aeronave ? horasTotalesMin(aeronave, minutosVuelo) : null
 
   const enviar = handleSubmit(async (v) => {
     try {
@@ -99,14 +165,41 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
           activa: v.activa,
         },
       })
+      // Con servicios registrados la base sale del más reciente: un «Faltan» distinto se registra como
+      // servicio «Ajuste manual» de hoy, y el mismo trigger de la base recalcula la base.
+      const faltan = v.faltan.trim() === '' ? null : leerHorasYMinutos(v.faltan)
+      const intervalo = Number(v.intervalo)
+      if (aeronave && servicios.data === true && faltan !== null) {
+        const r = baseDesdeFaltan(totalActual ?? 0, intervalo, faltan)
+        if (r.ok && r.baseMin !== aeronave.servicioBaseMin) {
+          try {
+            await registrarServicio.mutateAsync({
+              aeronaveId: aeronave.id,
+              datos: {
+                fecha: hoy,
+                horasAeronaveMin: r.baseMin,
+                notas: notaDeAjusteManual(faltan, intervalo),
+              },
+              archivos: [],
+            })
+          } catch (error) {
+            avisar(
+              'error',
+              `Se guardó la aeronave, pero no se pudo registrar el ajuste de servicio: ${
+                error instanceof Error ? error.message : 'error desconocido'
+              }`,
+            )
+            alCerrar()
+            return
+          }
+        }
+      }
       avisar('exito', aeronave ? 'Aeronave actualizada.' : 'Aeronave agregada.')
       alCerrar()
     } catch {
       // El error se muestra en el diálogo (guardar.error).
     }
   })
-
-  const totalActual = aeronave ? horasTotalesMin(aeronave, minutosVuelo) : null
 
   return (
     <Dialogo
@@ -144,7 +237,7 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             etiqueta="Servicio cada"
             opciones={OPCIONES_INTERVALO}
             error={errors.intervalo?.message}
-            {...register('intervalo')}
+            {...register('intervalo', { onChange: actualizarFaltan })}
           />
           <CampoTexto
             etiqueta="Horas iniciales (H:MM)"
@@ -152,7 +245,7 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             placeholder="H:MM"
             ayuda="Ej. 1250:30"
             error={errors.horasIniciales?.message}
-            {...register('horasIniciales')}
+            {...register('horasIniciales', { onChange: actualizarFaltan })}
           />
           <CampoTexto
             etiqueta="Horas al último servicio (H:MM)"
@@ -169,7 +262,20 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
                   : `Horas totales actuales: ${formatearDuracion(totalActual)}`
             }
             error={errors.servicioBase?.message}
-            {...register('servicioBase')}
+            {...register('servicioBase', { onChange: actualizarFaltan })}
+          />
+          <CampoTexto
+            etiqueta="Faltan para el próximo servicio (H:MM)"
+            autoComplete="off"
+            placeholder="H:MM"
+            readOnly={servicios.isPending && aeronave !== undefined}
+            ayuda={
+              baseBloqueada
+                ? 'Si lo cambias, se registra en «Servicios» un ajuste manual de hoy (la base sale del servicio más reciente).'
+                : 'Entre 0:00 y el intervalo. Se calcula con la base de servicio y al revés: escribirlo cambia «Horas al último servicio».'
+            }
+            error={errors.faltan?.message}
+            {...register('faltan', { onChange: (e) => actualizarBase(e.target.value) })}
           />
         </div>
         <Casilla

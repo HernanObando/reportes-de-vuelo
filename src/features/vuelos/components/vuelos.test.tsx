@@ -3,7 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fechaEnBogota } from '@/domain/tiempos'
 import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
-import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
+import {
+  controlSimulado,
+  errorPostgrest,
+  supabaseSimulado,
+  type RolPrueba,
+} from '@/test/supabaseSimulado'
 import { BUCKET_VUELOS } from '../types'
 import { VueloPage } from './VueloPage'
 
@@ -63,8 +68,7 @@ const escribir = (etiqueta: string, valor: string) =>
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
 
 function elegirAeropuerto(campo: 'Origen' | 'Destino', codigo: string) {
-  const lista = screen.getByRole('list', { name: `Opciones de ${campo}` })
-  fireEvent.click(within(lista).getByRole('button', { name: new RegExp(codigo) }))
+  escribir(campo, codigo)
 }
 
 /** Llena un vuelo válido que cruza la medianoche (total 1:30, vuelo 1:20). */
@@ -87,7 +91,7 @@ const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guarda
 beforeEach(() => controlSimulado.reiniciar())
 
 describe('Registrar vuelo: pantalla', () => {
-  it('ofrece solo aeronaves activas, busca aeropuertos activos y deja Observaciones al final', async () => {
+  it('ofrece solo aeronaves activas, sugiere aeropuertos activos y deja Observaciones al final', async () => {
     renderizar()
     const aeronave = await screen.findByLabelText('Aeronave')
     const matriculas = within(aeronave)
@@ -96,11 +100,16 @@ describe('Registrar vuelo: pantalla', () => {
     expect(matriculas).toEqual(['(Elige)', 'HK900', 'HK901'])
     expect(screen.getByLabelText('Fecha')).toHaveValue(hoy)
 
-    const lista = screen.getByRole('list', { name: 'Opciones de Origen' })
-    expect(within(lista).queryByText(/SKCL/)).not.toBeInTheDocument()
-    fireEvent.change(screen.getAllByLabelText('Origen')[0], { target: { value: 'armenia' } })
-    expect(within(lista).getAllByRole('button')).toHaveLength(1)
-    expect(within(lista).getByRole('button')).toHaveTextContent('SKAR')
+    // Origen y Destino son casillas de texto con sugerencias (datalist) de los aeropuertos activos.
+    const origen = screen.getByLabelText('Origen')
+    expect(origen.tagName).toBe('INPUT')
+    const sugerencias = Array.from(
+      document.querySelectorAll(`datalist[id="${origen.getAttribute('list')}"] option`),
+    ).map((o) => (o as HTMLOptionElement).value)
+    expect(sugerencias).toContain('SKAR')
+    expect(sugerencias).not.toContain('SKCL')
+    fireEvent.change(origen, { target: { value: 'skcl' } })
+    expect(origen).toHaveValue('SKCL')
 
     const obs = screen.getByPlaceholderText('Escriba aquí cualquier información relevante al vuelo')
     const botones = screen.getAllByRole('textbox')
@@ -210,6 +219,33 @@ describe('Registrar vuelo: guardado', () => {
     })
     await waitFor(() => expect(screen.getByLabelText('Hora encendido')).toHaveValue(''))
     expect(screen.getByLabelText('Piloto')).toHaveValue('')
+  })
+
+  it('asegura el origen y el destino escritos (aunque no existan) antes de guardar el vuelo', async () => {
+    renderizar('piloto')
+    await llenarVuelo()
+    escribir('Origen', 'skzz')
+    escribir('Destino', 'SKZZ')
+    vi.mocked(supabaseSimulado.rpc).mockClear()
+    guardar()
+    await screen.findByText('Vuelo registrado correctamente.')
+    const llamadas = vi
+      .mocked(supabaseSimulado.rpc)
+      .mock.calls.filter(([nombre]) => nombre === 'asegurar_aeropuerto')
+    // Mismo código en origen y destino: se asegura una sola vez.
+    expect(llamadas).toEqual([['asegurar_aeropuerto', { p_codigo: 'SKZZ' }]])
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({ origen: 'SKZZ', destino: 'SKZZ' })
+  })
+
+  it('si no se puede asegurar el aeropuerto, no se guarda el vuelo y se explica', async () => {
+    renderizar()
+    await llenarVuelo()
+    controlSimulado.fallarFuncion('asegurar_aeropuerto', errorPostgrest('42501'))
+    guardar()
+    expect(
+      await screen.findByText(/No tienes permiso para registrar este vuelo/),
+    ).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
   })
 
   it('guarda combustible en galones', async () => {

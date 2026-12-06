@@ -5,6 +5,7 @@ import {
   formatearDuracion,
   formatearHora,
   parsearHora,
+  relojDeVuelo,
 } from './tiempos'
 
 describe('parsearHora', () => {
@@ -159,5 +160,37 @@ describe('calcularTiemposVuelo', () => {
   it('respeta el orden de validación del prototipo: hora inválida antes que lo demás', () => {
     const r = calcularTiemposVuelo({ ...base, encendido: 'x', visual: 'y' })
     expect(r).toEqual({ ok: false, error: 'hora_invalida' })
+  })
+})
+
+describe('relojDeVuelo', () => {
+  it('hora de Colombia (UTC−5) y hora UTC en 24 h', () => {
+    expect(relojDeVuelo(new Date('2026-12-06T19:35:20Z'))).toEqual({
+      fechaLocal: '06/12/2026',
+      horaLocal: '14:35',
+      fechaUtc: '06/12/2026',
+      horaUtc: '19:35',
+    })
+  })
+
+  it('la medianoche es 00:00 (no 24:00) y la fecha puede diferir entre Colombia y UTC', () => {
+    expect(relojDeVuelo(new Date('2026-12-07T05:00:00Z'))).toEqual({
+      fechaLocal: '07/12/2026',
+      horaLocal: '00:00',
+      fechaUtc: '07/12/2026',
+      horaUtc: '05:00',
+    })
+    expect(relojDeVuelo(new Date('2026-12-31T23:59:59Z'))).toEqual({
+      fechaLocal: '31/12/2026',
+      horaLocal: '18:59',
+      fechaUtc: '31/12/2026',
+      horaUtc: '23:59',
+    })
+    expect(relojDeVuelo(new Date('2027-01-01T02:30:00Z'))).toEqual({
+      fechaLocal: '31/12/2026',
+      horaLocal: '21:30',
+      fechaUtc: '01/01/2027',
+      horaUtc: '02:30',
+    })
   })
 })

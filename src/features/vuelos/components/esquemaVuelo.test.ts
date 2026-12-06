@@ -1,6 +1,6 @@
 import { validarVuelo, VALORES_VUELO_VACIOS, type ValoresVuelo } from './esquemaVuelo'
 
-const contexto = { aeronaves: ['av-1'], aeropuertos: ['SKAR', 'SKBO'] }
+const contexto = { aeronaves: ['av-1'] }
 
 const valido: ValoresVuelo = {
   ...VALORES_VUELO_VACIOS,
@@ -55,10 +55,23 @@ describe('validarVuelo', () => {
     }
   })
 
-  it('aeronave o aeropuerto que no están activos', () => {
+  it('aeronave que no está activa', () => {
     expect(errores({ aeronaveId: 'otra' }).aeronaveId).toMatch(/no está activa/)
-    expect(errores({ origen: 'SKCL' }).origen).toMatch(/lista de activos/)
-    expect(errores({ destino: 'ZZZZ' }).destino).toMatch(/lista de activos/)
+  })
+
+  it('origen y destino: cualquier código OACI de 4 letras, pasado a mayúsculas', () => {
+    const r = validarVuelo({ ...valido, origen: ' skcl ', destino: 'zzzz' }, contexto)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.datos).toMatchObject({ origen: 'SKCL', destino: 'ZZZZ' })
+  })
+
+  it('origen y destino: vacío o con formato inválido', () => {
+    expect(errores({ origen: '' }).origen).toMatch(/Escribe el código OACI de origen/)
+    expect(errores({ destino: '  ' }).destino).toMatch(/Escribe el código OACI de destino/)
+    for (const malo of ['SKA', 'SKARX', 'SK4R', 'SK R', 'ÁBCD']) {
+      expect(errores({ origen: malo }).origen).toMatch(/4 letras de la A a la Z/)
+      expect(errores({ destino: malo }).destino).toMatch(/4 letras de la A a la Z/)
+    }
   })
 
   it('tipo "Otro" pide el texto', () => {

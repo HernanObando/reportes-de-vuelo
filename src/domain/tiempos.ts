@@ -117,3 +117,44 @@ export function calcularTiemposVuelo(entrada: EntradaTiemposVuelo): ResultadoTie
     tiempoInstrumentosMin: instrumentos,
   }
 }
+
+/** Fecha y hora de un instante en Colombia y en UTC, en 24 h (encabezado de la app). */
+export interface RelojDeVuelo {
+  /** "dd/mm/aaaa" en Colombia. */
+  fechaLocal: string
+  /** "HH:MM" en Colombia (America/Bogota, UTC−5 todo el año). */
+  horaLocal: string
+  /** "dd/mm/aaaa" en UTC. */
+  fechaUtc: string
+  /** "HH:MM" en UTC. */
+  horaUtc: string
+}
+
+function partesDelInstante(instante: Date, zona: 'America/Bogota' | 'UTC') {
+  const formato = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  const partes = Object.fromEntries(formato.formatToParts(instante).map((p) => [p.type, p.value]))
+  return {
+    fecha: `${partes.day}/${partes.month}/${partes.year}`,
+    hora: `${partes.hour}:${partes.minute}`,
+  }
+}
+
+/** Fecha y hora local de Colombia y hora UTC de un instante, siempre en formato de 24 horas. */
+export function relojDeVuelo(instante: Date): RelojDeVuelo {
+  const local = partesDelInstante(instante, 'America/Bogota')
+  const utc = partesDelInstante(instante, 'UTC')
+  return {
+    fechaLocal: local.fecha,
+    horaLocal: local.hora,
+    fechaUtc: utc.fecha,
+    horaUtc: utc.hora,
+  }
+}

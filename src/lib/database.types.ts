@@ -1000,6 +1000,7 @@ export type Database = {
       }
     }
     Functions: {
+      asegurar_aeropuerto: { Args: { p_codigo: string }; Returns: undefined }
       deshacer_importacion: { Args: { p_id: string }; Returns: undefined }
       estado_programado_del_dia: {
         Args: { p_fecha: string; p_tripulantes: string[] }

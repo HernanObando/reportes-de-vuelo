@@ -85,9 +85,15 @@
   list-style: none;
 }
 
+/* Ícono de cada opción: acompaña al texto. */
+.icono {
+  flex: none;
+}
+
 .enlace {
   display: flex;
   align-items: center;
+  gap: 12px;
   min-height: var(--alto-control);
   padding: 10px 12px;
   border-left: 3px solid transparent;
@@ -146,6 +152,39 @@
   color: var(--color-texto);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* Fecha y hora de Colombia y hora UTC (24 h). */
+.reloj {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-4);
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.relojBloque {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.relojEtiqueta {
+  color: var(--color-texto-suave);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.relojValor {
+  font-size: 0.95rem;
+}
+
+.relojFecha {
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
 }
 
 .usuario {
@@ -243,7 +282,17 @@
   }
 
   .encabezado {
+    flex-wrap: wrap;
     padding-inline: var(--espacio-3);
+  }
+
+  .reloj {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin-right: 0;
+    padding-top: var(--espacio-2);
+    border-top: 1px solid var(--color-borde);
   }
 
   .usuarioCorreo {

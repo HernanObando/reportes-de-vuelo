@@ -1,12 +1,18 @@
+import { ChartColumn, Database, FileText, FileUp } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSesion } from '@/features/sesion'
 import estilos from './reportes.module.css'
 
 const SECCIONES = [
-  { ruta: '/direccion/aerocivil/reportes', etiqueta: 'Reportes' },
-  { ruta: '/direccion/aerocivil/estadisticas', etiqueta: 'Estadísticas' },
-  { ruta: '/direccion/aerocivil/bases-de-datos', etiqueta: 'Bases de datos' },
-  { ruta: '/direccion/aerocivil/importar', etiqueta: 'Importar Excel', soloAdmin: true },
+  { ruta: '/direccion/aerocivil/reportes', etiqueta: 'Reportes', icono: FileText },
+  { ruta: '/direccion/aerocivil/estadisticas', etiqueta: 'Estadísticas', icono: ChartColumn },
+  { ruta: '/direccion/aerocivil/bases-de-datos', etiqueta: 'Bases de datos', icono: Database },
+  {
+    ruta: '/direccion/aerocivil/importar',
+    etiqueta: 'Importar Excel',
+    icono: FileUp,
+    soloAdmin: true,
+  },
 ] as const
 
 /**
@@ -22,6 +28,7 @@ export function AerocivilLayout() {
       <nav aria-label="Secciones de Aerocivil" className={estilos.secciones}>
         {secciones.map((s) => (
           <NavLink key={s.ruta} to={s.ruta} className={estilos.seccion}>
+            <s.icono size={16} aria-hidden="true" />
             {s.etiqueta}
           </NavLink>
         ))}

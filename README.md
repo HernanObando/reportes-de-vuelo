@@ -202,6 +202,8 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     datos, respaldos y limpieza (Fase 8.1), con las opciones para restaurar y la guía de la prueba manual.
   - [ADR-0014](docs/decisiones/ADR-0014-importacion-de-excel.md): importación de los Excel anteriores (Fase 8.2),
     con las reglas de cruce, el deshacer y la guía de la prueba manual.
+  - [ADR-0015](docs/decisiones/ADR-0015-mejoras-1.md): Mejoras 1 (hora en el encabezado, íconos, aeropuertos
+    escritos al registrar un vuelo y «faltan para el próximo servicio»).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e
