@@ -28,7 +28,7 @@ type Escuchador = (evento: string, sesion: SesionSimulada | null) => void
 
 export type FilaSimulada = Record<string, unknown>
 type Operacion = 'select' | 'insert' | 'upsert' | 'update' | 'delete'
-type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl'
+type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl' | 'list'
 interface Resultado {
   data: unknown
   error: unknown
@@ -74,6 +74,8 @@ const estado = {
   sesion: null as SesionSimulada | null,
   tablas: new Map<string, FilaSimulada[]>(),
   archivos: new Map<string, Set<string>>(),
+  /** Tamaño y fecha de creación de los archivos (clave "bucket/ruta"), para `list`. */
+  detalles: new Map<string, { tamano: number; creado: string }>(),
   errores: new Map<string, unknown[]>(),
   funciones: new Map<string, (argumentos: unknown) => unknown>(),
   secuencia: 0,
@@ -102,6 +104,14 @@ function archivosDe(bucket: string): Set<string> {
     estado.archivos.set(bucket, archivos)
   }
   return archivos
+}
+
+const FECHA_POR_DEFECTO = '2026-12-01T00:00:00.000Z'
+
+function tamanoDe(archivo: unknown): number {
+  if (archivo instanceof Blob) return archivo.size
+  if (typeof archivo === 'string') return archivo.length
+  return 0
 }
 
 /** Saca el siguiente error inyectado para esa operación, si hay. */
@@ -299,13 +309,64 @@ function almacenSimulado(bucket: string) {
         return { data: null, error: errorStorage(409, 'The resource already exists') }
       }
       archivos.add(ruta)
+      estado.detalles.set(`${bucket}/${ruta}`, {
+        tamano: tamanoDe(_archivo),
+        creado: new Date().toISOString(),
+      })
       return { data: { path: ruta, id: `obj-${ruta}`, fullPath: `${bucket}/${ruta}` }, error: null }
     }),
     remove: vi.fn(async (rutas: string[]) => {
       const error = fallo('remove')
       if (error) return { data: null, error }
       const borradas = rutas.filter((r) => archivos.delete(r))
+      for (const r of borradas) estado.detalles.delete(`${bucket}/${r}`)
       return { data: borradas.map((name) => ({ name, bucket_id: bucket })), error: null }
+    }),
+    /**
+     * Lista UN nivel del bucket, como Storage: las carpetas salen con id null y los archivos con
+     * su tamaño y fecha. Admite limit y offset.
+     */
+    list: vi.fn(async (carpeta = '', opciones?: { limit?: number; offset?: number }) => {
+      const error = fallo('list')
+      if (error) return { data: null, error }
+      const prefijo = carpeta === '' || carpeta.endsWith('/') ? carpeta : `${carpeta}/`
+      const nivel = new Map<
+        string,
+        {
+          name: string
+          id: string | null
+          created_at: string | null
+          updated_at: string | null
+          metadata: { size: number } | null
+        }
+      >()
+      for (const ruta of [...archivos].sort()) {
+        if (!ruta.startsWith(prefijo)) continue
+        const resto = ruta.slice(prefijo.length)
+        const [nombre, ...mas] = resto.split('/')
+        if (mas.length > 0) {
+          nivel.set(nombre, {
+            name: nombre,
+            id: null,
+            created_at: null,
+            updated_at: null,
+            metadata: null,
+          })
+        } else {
+          const d = estado.detalles.get(`${bucket}/${ruta}`)
+          const fecha = d?.creado ?? FECHA_POR_DEFECTO
+          nivel.set(nombre, {
+            name: nombre,
+            id: `obj-${ruta}`,
+            created_at: fecha,
+            updated_at: fecha,
+            metadata: { size: d?.tamano ?? 0 },
+          })
+        }
+      }
+      const desde = opciones?.offset ?? 0
+      const hasta = opciones?.limit === undefined ? undefined : desde + opciones.limit
+      return { data: [...nivel.values()].slice(desde, hasta), error: null }
     }),
     createSignedUrl: vi.fn(
       async (ruta: string, segundos: number, opciones?: { download?: string | boolean }) => {
@@ -379,6 +440,7 @@ export const controlSimulado = {
     estado.sesion = null
     estado.tablas.clear()
     estado.archivos.clear()
+    estado.detalles.clear()
     estado.errores.clear()
     estado.funciones.clear()
     estado.secuencia = 0
@@ -400,8 +462,11 @@ export const controlSimulado = {
     estado.tablas.set(tabla, [])
   },
   /** Agrega archivos a un bucket. */
-  sembrarArchivos(bucket: string, rutas: string[]) {
-    for (const ruta of rutas) archivosDe(bucket).add(ruta)
+  sembrarArchivos(bucket: string, rutas: string[], detalle?: { tamano: number; creado: string }) {
+    for (const ruta of rutas) {
+      archivosDe(bucket).add(ruta)
+      if (detalle) estado.detalles.set(`${bucket}/${ruta}`, detalle)
+    }
   },
   /** Rutas guardadas en un bucket. */
   archivos(bucket: string): string[] {

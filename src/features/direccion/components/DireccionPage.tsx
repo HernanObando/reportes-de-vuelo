@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useSesion } from '@/features/sesion'
 import { EncabezadoPagina } from '@/shared/ui'
 import estilos from './direccion.module.css'
 
@@ -9,6 +10,8 @@ const RUTA_COMBUSTIBLE = '/direccion/combustible'
 const RUTA_AEROPUERTOS = '/direccion/aeropuertos'
 const RUTA_AEROCIVIL = '/direccion/aerocivil'
 const RUTA_CERTIFICACIONES = '/direccion/certificaciones'
+const RUTA_RESPALDOS = '/direccion/respaldos'
+const RUTA_LIMPIEZA = '/direccion/limpieza'
 
 const SECCIONES = [
   { ruta: RUTA_TABLERO, etiqueta: 'Tablero de operaciones' },
@@ -20,27 +23,37 @@ const SECCIONES = [
   { ruta: RUTA_CERTIFICACIONES, etiqueta: 'Certificaciones' },
 ] as const
 
+/** Secciones solo del admin (Fase 8.1): el director no las ve ni las abre. */
+const SECCIONES_DEL_ADMIN = [
+  { ruta: RUTA_RESPALDOS, etiqueta: 'Respaldos' },
+  { ruta: RUTA_LIMPIEZA, etiqueta: 'Limpieza' },
+] as const
+
 /**
  * Dirección (director y admin). Contenedor de sus secciones: tablero de operaciones de la
  * tripulación (Fase 3.1; incluye la ficha y el alta de tripulantes), aeropuertos (Fase 3.2),
  * control de horas (Fase 5.1, módulo horas), combustible del mes (Fase 5.2, módulo vuelos),
  * programación de tripulaciones (Fase 6, módulo programacion), reportes para la Aerocivil
- * (Fase 7.1, módulo aerocivil) y certificaciones de horas (Fase 7.3, módulo aerocivil).
+ * (Fase 7.1, módulo aerocivil), certificaciones de horas (Fase 7.3, módulo aerocivil), estadísticas
+ * y bases de datos de Aerocivil (Fase 8.1, módulo reportes) y, solo para el admin, respaldos y
+ * limpieza de archivos (Fase 8.1, módulo reportes).
  */
 export function DireccionPage() {
   const { pathname } = useLocation()
+  const { perfil } = useSesion()
+  const secciones = perfil?.rol === 'admin' ? [...SECCIONES, ...SECCIONES_DEL_ADMIN] : SECCIONES
   // El tablero es la sección por defecto: también cubre las fichas de tripulantes.
   const actual =
-    SECCIONES.find((s) => s.ruta !== RUTA_TABLERO && pathname.startsWith(s.ruta))?.ruta ??
+    secciones.find((s) => s.ruta !== RUTA_TABLERO && pathname.startsWith(s.ruta))?.ruta ??
     RUTA_TABLERO
   return (
     <section>
       <EncabezadoPagina
         titulo="Dirección"
-        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos; reportes para la Aerocivil; certificaciones de horas."
+        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos; reportes, estadísticas y bases de datos para la Aerocivil; certificaciones de horas."
       />
       <nav aria-label="Secciones de Dirección" className={estilos.secciones}>
-        {SECCIONES.map((s) => (
+        {secciones.map((s) => (
           <Link
             key={s.ruta}
             to={s.ruta}

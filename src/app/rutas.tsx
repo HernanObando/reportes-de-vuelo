@@ -1,6 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router-dom'
 import { Layout } from './Layout'
-import { RequiereRol, RequiereSesion } from './RutasProtegidas'
+import { RequiereAdmin, RequiereRol, RequiereSesion } from './RutasProtegidas'
 import { LoginPage } from '@/features/sesion'
 import {
   CombustiblePage,
@@ -16,6 +16,13 @@ import { MantenimientoPage, ServiciosAeronavePage } from '@/features/mantenimien
 import { AeropuertosPage, DireccionPage } from '@/features/direccion'
 import { CertificacionesPage, ReportesAerocivilPage } from '@/features/aerocivil'
 import { ConfiguracionPage } from '@/features/configuracion'
+import {
+  AerocivilLayout,
+  BasesDeDatosPage,
+  EstadisticasPage,
+  LimpiezaPage,
+  RespaldosPage,
+} from '@/features/reportes'
 import {
   FichaTripulantePage,
   MiFichaPage,
@@ -136,9 +143,33 @@ export const rutas: RouteObject[] = [
               { path: 'programacion', element: <ProgramacionPage /> },
               { path: 'combustible', element: <CombustiblePage /> },
               { path: 'aeropuertos', element: <AeropuertosPage /> },
-              { path: 'aerocivil', element: <Navigate to="reportes" replace /> },
-              { path: 'aerocivil/reportes', element: <ReportesAerocivilPage /> },
+              {
+                path: 'aerocivil',
+                element: <AerocivilLayout />,
+                children: [
+                  { index: true, element: <Navigate to="reportes" replace /> },
+                  { path: 'reportes', element: <ReportesAerocivilPage /> },
+                  { path: 'estadisticas', element: <EstadisticasPage /> },
+                  { path: 'bases-de-datos', element: <BasesDeDatosPage /> },
+                ],
+              },
               { path: 'certificaciones', element: <CertificacionesPage /> },
+              {
+                path: 'respaldos',
+                element: (
+                  <RequiereAdmin>
+                    <RespaldosPage />
+                  </RequiereAdmin>
+                ),
+              },
+              {
+                path: 'limpieza',
+                element: (
+                  <RequiereAdmin>
+                    <LimpiezaPage />
+                  </RequiereAdmin>
+                ),
+              },
             ],
           },
           {

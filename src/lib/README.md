@@ -29,3 +29,5 @@ Contenido actual:
 - `excel/` (Fase 7.3): las hojas y celdas de las plantillas salen del mapa `src/domain/plantillas.ts`;
   `hojaDelMes.ts` además quita los rojos escritos a mano, llena la lista de festivos del año y amplía la regla
   de festivos. `huellas.test.ts` comprueba que el mapa no cambió los libros.
+  `libroDeTablas.ts` (Fase 8.1, ADR-0013) escribe un libro nuevo con una hoja por tabla (encabezado en negrita y
+  fijo, anchos según el contenido) con jszip, para «Bases de datos → Exportar a Excel»; no usa plantilla.

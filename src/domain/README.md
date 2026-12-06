@@ -66,3 +66,11 @@ Fase 7.3 (ver `docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md`):
 - `cartas.ts`: texto de las cartas (fecha larga, destinatario, asunto, párrafos, tablas), horas certificadas de
   un piloto o copiloto en un periodo (horas voladas por aeronave) y estadística del mes (indicadores y tablas por aeronave, por tipo de vuelo
   y por tripulante).
+
+Fase 8.1 (ver `docs/decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md`):
+
+- `estadisticas.ts`: los últimos 12 meses, la comparación mes a mes y «Detalle · mes» por tripulante (quincenas,
+  mes, vuelos y días de vuelo). Usa `estadisticaDelMes` de `cartas.ts` para las cifras del mes.
+- `respaldos.ts`: tablas y contenido del respaldo, nombre del archivo, tamaño legible y archivos de Storage sin
+  fila (huérfanos).
+- `exportacion.ts`: las seis tablas de «Bases de datos» y los nombres de hoja válidos en Excel.

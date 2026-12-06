@@ -11,3 +11,5 @@ export {
 export { generarLibroHoras, ULTIMA_FILA_DEL_REPORTE, type DatosLibroHoras } from './horasPilotos'
 export { generarLibroProgramacion, type DatosLibroProgramacion } from './programacionPilotos'
 export { ErrorDePlantilla, type ResultadoLibro } from './libroExcel'
+// Libro con una hoja por tabla: «Bases de datos» → Exportar a Excel (Fase 8.1, ADR-0013).
+export { generarLibroDeTablas, letraDeColumna } from './libroDeTablas'

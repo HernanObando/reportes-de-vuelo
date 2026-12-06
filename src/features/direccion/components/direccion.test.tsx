@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
-import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
+import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { AeropuertosPage } from './AeropuertosPage'
 import { DireccionPage } from './DireccionPage'
 import { coincideBusqueda } from './formato'
@@ -12,7 +13,8 @@ vi.mock('@/lib/supabase', async () => ({
 }))
 
 // Quién entra a Dirección (director y admin) se prueba en src/app/acceso.test.tsx.
-function renderizar(ruta = '/direccion/aeropuertos') {
+function renderizar(ruta = '/direccion/aeropuertos', rol: RolPrueba = 'director') {
+  controlSimulado.conSesion(rol)
   const router = createMemoryRouter(
     [
       {
@@ -26,6 +28,9 @@ function renderizar(ruta = '/direccion/aeropuertos') {
           { path: 'combustible', element: <p>Combustible del mes</p> },
           { path: 'aeropuertos', element: <AeropuertosPage /> },
           { path: 'aerocivil/reportes', element: <p>Reportes Aerocivil</p> },
+          { path: 'aerocivil/estadisticas', element: <p>Estadísticas Aerocivil</p> },
+          { path: 'respaldos', element: <p>Respaldos</p> },
+          { path: 'limpieza', element: <p>Limpieza</p> },
           { path: 'certificaciones', element: <p>Certificaciones de horas</p> },
         ],
       },
@@ -37,9 +42,11 @@ function renderizar(ruta = '/direccion/aeropuertos') {
   })
   render(
     <QueryClientProvider client={cliente}>
-      <ProveedorAvisos>
-        <RouterProvider router={router} />
-      </ProveedorAvisos>
+      <ProveedorSesion>
+        <ProveedorAvisos>
+          <RouterProvider router={router} />
+        </ProveedorAvisos>
+      </ProveedorSesion>
     </QueryClientProvider>,
   )
   return router
@@ -80,6 +87,7 @@ describe('Secciones de Dirección', () => {
     ['/direccion/combustible', 'Combustible'],
     ['/direccion/aeropuertos', 'Aeropuertos'],
     ['/direccion/aerocivil/reportes', 'Aerocivil'],
+    ['/direccion/aerocivil/estadisticas', 'Aerocivil'],
     ['/direccion/certificaciones', 'Certificaciones'],
   ])('en %s la sección actual es «%s»', async (ruta, actual) => {
     renderizar(ruta)
@@ -101,6 +109,39 @@ describe('Secciones de Dirección', () => {
       '/direccion/aerocivil',
       '/direccion/certificaciones',
     ])
+  })
+
+  it('el admin ve además Respaldos y Limpieza; el director no', async () => {
+    renderizar('/direccion/respaldos', 'admin')
+    const secciones = await screen.findByRole('navigation', { name: 'Secciones de Dirección' })
+    await waitFor(() =>
+      expect(
+        within(secciones)
+          .getAllByRole('link')
+          .map((l) => l.getAttribute('href')),
+      ).toEqual([
+        '/direccion',
+        '/direccion/horas',
+        '/direccion/programacion',
+        '/direccion/combustible',
+        '/direccion/aeropuertos',
+        '/direccion/aerocivil',
+        '/direccion/certificaciones',
+        '/direccion/respaldos',
+        '/direccion/limpieza',
+      ]),
+    )
+    expect(within(secciones).getByRole('link', { name: 'Respaldos' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('el director no ve Respaldos ni Limpieza en el menú de Dirección', async () => {
+    renderizar('/direccion')
+    const secciones = await screen.findByRole('navigation', { name: 'Secciones de Dirección' })
+    expect(within(secciones).queryByRole('link', { name: 'Respaldos' })).not.toBeInTheDocument()
+    expect(within(secciones).queryByRole('link', { name: 'Limpieza' })).not.toBeInTheDocument()
   })
 
   it('el enlace Aeropuertos lleva a la lista', async () => {

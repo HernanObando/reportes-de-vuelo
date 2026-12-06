@@ -17,6 +17,16 @@ export function RequiereSesion() {
   return <Outlet />
 }
 
+/**
+ * Muestra la página solo al admin (Respaldos y Limpieza de Dirección, Fase 8.1: el director ni las
+ * ve ni las abre por la URL); al resto, "No tienes acceso". La base también lo impide por RLS.
+ */
+export function RequiereAdmin({ children }: { children: ReactNode }) {
+  const { perfil } = useSesion()
+  if (perfil?.rol !== 'admin') return <SinAccesoPage />
+  return children
+}
+
 /** Muestra la página solo a los roles de esa ruta del menú; al resto, "No tienes acceso". */
 export function RequiereRol({ ruta, children }: { ruta: string; children: ReactNode }) {
   const { perfil } = useSesion()

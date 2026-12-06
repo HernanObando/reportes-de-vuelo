@@ -71,6 +71,14 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - Dirección → Certificaciones: carta de certificación de horas de vuelo en PDF;
   - Dirección → Aerocivil: carta de estadística del mes en PDF y archivo por mes de todos los PDF.
 
+- Estadísticas, exportación, respaldos y limpieza (Fase 8.1, [ADR-0013](docs/decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md)):
+  - Dirección → Aerocivil → Estadísticas (director y admin): indicadores del mes, por aeronave y tipo de vuelo,
+    «Detalle · mes» por tripulante y comparación de 12 meses;
+  - Dirección → Aerocivil → Bases de datos (director y admin): seis tablas en solo lectura y exportación a un
+    libro de Excel con una hoja por tabla;
+  - Dirección → Respaldos y Limpieza, **solo admin**: respaldo completo en JSON (se descarga y se guarda) y
+    borrado de archivos sin fila. La restauración queda a decisión de Duvan.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -183,7 +191,9 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     con la guía de la prueba manual.
   - [ADR-0011](docs/decisiones/ADR-0011-reportes-aerocivil-pdf.md): reportes Aerocivil en PDF (Fase 7.2);
   - [ADR-0012](docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md): festivos, cartas y archivo de reportes
-    (Fase 7.3), con la guía de la prueba manual.
+    (Fase 7.3), con la guía de la prueba manual;
+  - [ADR-0013](docs/decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md): estadísticas, bases de
+    datos, respaldos y limpieza (Fase 8.1), con las opciones para restaurar y la guía de la prueba manual.
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

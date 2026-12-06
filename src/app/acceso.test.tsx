@@ -40,6 +40,8 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/direccion/combustible': 'Dirección',
   '/direccion/programacion': 'Dirección',
   '/direccion/certificaciones': 'Dirección',
+  '/direccion/aerocivil/estadisticas': 'Dirección',
+  '/direccion/aerocivil/bases-de-datos': 'Dirección',
   '/mi-programacion': 'Mi programación',
   '/mantenimiento/av-1': 'Servicios · HK1',
   '/configuracion': 'Configuración',
@@ -121,6 +123,8 @@ describe('Rutas por rol', () => {
     ['piloto', '/direccion/combustible', false],
     ['piloto', '/direccion/programacion', false],
     ['piloto', '/direccion/certificaciones', false],
+    ['piloto', '/direccion/aerocivil/estadisticas', false],
+    ['piloto', '/direccion/aerocivil/bases-de-datos', false],
     ['piloto', '/mi-programacion', true],
     ['piloto', '/configuracion', false],
     ['director', '/vuelo', true],
@@ -135,6 +139,8 @@ describe('Rutas por rol', () => {
     ['director', '/direccion/combustible', true],
     ['director', '/direccion/programacion', true],
     ['director', '/direccion/certificaciones', true],
+    ['director', '/direccion/aerocivil/estadisticas', true],
+    ['director', '/direccion/aerocivil/bases-de-datos', true],
     ['director', '/mi-programacion', false],
     ['director', '/mantenimiento/av-1', true],
     ['director', '/configuracion', false],
@@ -150,6 +156,8 @@ describe('Rutas por rol', () => {
     ['admin', '/direccion/combustible', true],
     ['admin', '/direccion/programacion', true],
     ['admin', '/direccion/certificaciones', true],
+    ['admin', '/direccion/aerocivil/estadisticas', true],
+    ['admin', '/direccion/aerocivil/bases-de-datos', true],
     ['admin', '/mi-programacion', false],
     ['admin', '/configuracion', true],
     ['admin', '/mi-ficha', false],
@@ -163,6 +171,30 @@ describe('Rutas por rol', () => {
       expect(await screen.findByRole('heading', { name: 'No tienes acceso' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: TITULO_DE_RUTA[ruta] })).not.toBeInTheDocument()
     }
+  })
+})
+
+describe('Respaldos y Limpieza (solo admin)', () => {
+  it.each([
+    ['/direccion/respaldos', 'Respaldo completo'],
+    ['/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+  ])('%s: el admin la abre', async (ruta, titulo) => {
+    controlSimulado.conSesion('admin')
+    renderizarApp(ruta)
+    expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No tienes acceso' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['director', '/direccion/respaldos', 'Respaldo completo'],
+    ['director', '/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+    ['piloto', '/direccion/respaldos', 'Respaldo completo'],
+    ['piloto', '/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+  ] as const)('%s en %s: no tiene acceso, ni escribiendo la URL', async (rol, ruta, titulo) => {
+    controlSimulado.conSesion(rol)
+    renderizarApp(ruta)
+    expect(await screen.findByRole('heading', { name: 'No tienes acceso' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: titulo })).not.toBeInTheDocument()
   })
 })
 

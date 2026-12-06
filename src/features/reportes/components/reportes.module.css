@@ -1,0 +1,117 @@
+/* Estilos del módulo reportes: estadísticas, bases de datos, respaldos y limpieza. */
+
+/* Secciones de Aerocivil (Reportes · Estadísticas · Bases de datos). */
+.secciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  margin-bottom: var(--espacio-4);
+}
+
+.seccion {
+  padding: var(--espacio-1) var(--espacio-3);
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.seccion[aria-current='page'] {
+  background: var(--color-marino);
+  border-color: var(--color-marino);
+  color: var(--color-texto-sobre-primario);
+}
+
+.mes {
+  max-width: 220px;
+  margin-bottom: var(--espacio-3);
+}
+
+.nota {
+  margin: 0 0 var(--espacio-3);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Indicadores del mes. */
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--espacio-3);
+  margin: 0;
+}
+
+.indicador {
+  padding: var(--espacio-3);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+}
+
+.indicador dt {
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
+}
+
+.indicador dd {
+  margin: var(--espacio-1) 0 0;
+  color: var(--color-marino);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.barra {
+  min-width: 140px;
+}
+
+/* Pestañas de las bases de datos. */
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  margin-bottom: var(--espacio-3);
+}
+
+.pestana {
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pestana[aria-selected='true'] {
+  background: var(--color-marino);
+  border-color: var(--color-marino);
+  color: var(--color-texto-sobre-primario);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  align-items: flex-end;
+  margin-bottom: var(--espacio-3);
+}
+
+.campoNota {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+
+.ruta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  word-break: break-all;
+}
