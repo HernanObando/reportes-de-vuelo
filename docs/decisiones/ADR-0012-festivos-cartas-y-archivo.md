@@ -1,6 +1,7 @@
 # ADR-0012 — Festivos, cartas y archivo de reportes (Fase 7.3)
 
-Estado: propuesta, pendiente de la revisión de Darío. Sigue [ADR-0010](ADR-0010-reportes-aerocivil-excel.md) y
+Estado: aceptada y **aprobada por Darío** tras su prueba manual (5 de diciembre de 2026; ver «Revisión de Darío»).
+Sigue [ADR-0010](ADR-0010-reportes-aerocivil-excel.md) y
 [ADR-0011](ADR-0011-reportes-aerocivil-pdf.md). Las plantillas actuales son **de prueba**: los formatos
 definitivos llegan en la Fase 9.
 
@@ -70,14 +71,16 @@ definitivos llegan en la Fase 9.
      - las dos tienen licencia SIL OFL 1.1. Liberation Sans sale del paquete oficial
        `liberation-fonts-ttf-2.1.5.tar.gz` del proyecto liberationfonts (publicado el 30 de septiembre de 2021),
        y su licencia está en `src/assets/fuentes/LiberationSans-LICENSE.txt`;
-     - Word usa Avenir (no es libre) en la fecha y el pie: aquí van en Carlito.
+     - Word usa Avenir (no es libre) en la fecha y el pie: aquí van en Carlito (**aprobado por Darío**; se revisa
+       con los formatos definitivos en la Fase 9).
    - **Tablas** (la carta de Word no trae): como el prototipo, con encabezado gris azulado, bordes finos y filas
      de 16 pt.
      - Si el cuerpo no cabe, sigue en otra página con el mismo pie y repite el encabezado de la tabla.
      - La despedida y la firma pasan juntas a la página siguiente.
    - **Peso:** ~1 MB por carta, porque las letras van completas (ADR-0011 decisión 3).
 6. **Certificación de horas** (decisión de Darío: «el prompt»).
-   - **Asunto:** «CERTIFICACIÓN DE HORAS DE VUELO - CAPT. [NOMBRE] - PERIODO DEL [fecha] AL [fecha]».
+   - **Asunto:** «CERTIFICACIÓN DE HORAS DE VUELO - CAPT. [NOMBRE] - PERIODO DEL [fecha] AL [fecha]». «CAPT.»
+     va para pilotos y copilotos, como en los Excel (decisión de Darío, revisión).
    - **Destinatario:** «A quien corresponda» por defecto; se puede editar.
    - **Párrafo:** nombre, documento de identidad y licencias del tablero de tripulación.
    - **Una sola tabla:** tiempo **total** (encendido a apagado) como piloto, como copiloto y total, en H:MM.
@@ -92,8 +95,8 @@ definitivos llegan en la Fase 9.
    - **Tablas:** por aeronave, por tipo de vuelo y por tripulante, cada una con vuelos, tiempo total y tiempo de
      vuelo.
    - Las cuentas están en `src/domain` (`estadisticaDelMes`).
-   - El tipo «Otro» sale como «Otro»; el texto libre de `tipo_vuelo_otro` no se usa. Un vuelo sin tipo sale como
-     «Sin tipo».
+   - El tipo «Otro» sale agrupado como «Otro»; el texto libre de `tipo_vuelo_otro` no se usa (**aprobado por
+     Darío**). Un vuelo sin tipo sale como «Sin tipo».
 8. **Archivo** (`archivoService.ts`). Usa tablas y bucket que ya existían en el esquema inicial: no hubo
    migración.
    - **PDF del mes** (control, horas, programación cumplida y carta de estadística):
@@ -102,7 +105,7 @@ definitivos llegan en la Fase 9.
        (`estadisticas`, `estadisticas_generadas_en`);
      - se crea o actualiza una fila por tipo en `reportes_mensuales_archivos` (restricción única `reporte_id` +
        `tipo`).
-   - **Propuesta: regenerar reemplaza.**
+   - **Regenerar reemplaza (aprobado por Darío).**
      - Un mes tiene un solo PDF de cada tipo: el último. La foto de la estadística se actualiza.
      - Si el nombre cambia, el archivo viejo se borra del bucket.
      - Motivo: el esquema ya define un archivo por tipo y mes, y para la Aerocivil vale el último reporte. Llevar
@@ -186,10 +189,20 @@ Para regenerarlas:
 $env:SALIDA_PRUEBAS='1'; npx.cmd vitest run src/features/aerocivil/services/salidaPruebas.test.ts
 ```
 
-## Observaciones para revisar
+## Revisión de Darío (5 de diciembre de 2026)
 
-- **Prefijo del copiloto:** el prompt muestra «CAPT. [NOMBRE]» en el asunto. Para un copiloto se usa «COPILOTO
-  [NOMBRE]», como el prototipo. Falta que Darío confirme.
+- Prueba manual bien: programación con domingos y festivos en rojo, PDF archivados con «Ver» y «Descargar», carta
+  de estadística y certificación correctas. Lista de festivos de 2027 verificada (Chiquinquirá por la Ley 2578 de
+  2026, trasladada al lunes 12 de julio). **Fase 7.3 aprobada.**
+- Decisiones:
+  1. En el asunto de la certificación, «CAPT.» para todos, pilotos y copilotos (como en los Excel). El párrafo
+     sigue diciendo «Capitán» o «Copiloto» según el cargo.
+  2. Regenerar un PDF del mes reemplaza al anterior; las certificaciones son siempre un documento nuevo.
+  3. «Otro» agrupado sin el texto libre en la estadística.
+  4. Carlito en lugar de Avenir; se revisa con los formatos definitivos en la Fase 9.
+
+## Observaciones
+
 - **Renglones distintos de Word:** Word redondea el ancho de las letras un poco hacia abajo. Por eso un renglón
   del cierre puede partirse en otro sitio (482,1 pt contra 481,9 pt disponibles). El texto es el mismo.
 - **Datos de prueba:** PRUEBA Piloto no tiene licencias cargadas, así que el párrafo no las menciona. Los vuelos

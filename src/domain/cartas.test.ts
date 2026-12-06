@@ -103,13 +103,13 @@ describe('certificación de horas', () => {
     expect(textoDeLicencias([])).toBe('')
   })
 
-  it('asunto: CAPT. para piloto y COPILOTO para copiloto, con las fechas largas', () => {
+  it('asunto: CAPT. para pilotos y copilotos (como en los Excel), con las fechas largas', () => {
     expect(asuntoDeCertificacion({ nombre: 'PRUEBA Piloto', cargo: 'piloto', ...diciembre })).toBe(
       'CERTIFICACIÓN DE HORAS DE VUELO - CAPT. PRUEBA PILOTO - PERIODO DEL 1 DE DICIEMBRE DE 2026 AL 31 DE DICIEMBRE DE 2026',
     )
     expect(
       asuntoDeCertificacion({ nombre: 'Ana', cargo: 'copiloto', ...diciembre }).split(' - ')[1],
-    ).toBe('COPILOTO ANA')
+    ).toBe('CAPT. ANA')
   })
 
   it('párrafo con documento y licencia; sin ellos no se inventa nada', () => {

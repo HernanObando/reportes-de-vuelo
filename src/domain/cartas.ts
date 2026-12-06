@@ -78,11 +78,12 @@ function paraArchivo(texto: string): string {
 
 export type CargoCertificado = 'piloto' | 'copiloto'
 
-/** Prefijo del nombre en el asunto y cargo en el texto (prototipo: CAPT./COPILOTO). */
-const PREFIJO_DEL_ASUNTO: Record<CargoCertificado, string> = {
-  piloto: 'CAPT.',
-  copiloto: 'COPILOTO',
-}
+/**
+ * Prefijo del nombre en el asunto: «CAPT.» para pilotos y copilotos, como «Capt.» en los libros de
+ * Excel (decisión de Darío, revisión de la 7.3).
+ */
+const PREFIJO_DEL_ASUNTO = 'CAPT.'
+/** Cargo en el párrafo de la certificación. */
 const CARGO_EN_EL_TEXTO: Record<CargoCertificado, string> = {
   piloto: 'Capitán',
   copiloto: 'Copiloto',
@@ -157,7 +158,7 @@ export function textoDeLicencias(licencias: readonly Licencia[]): string {
 export function asuntoDeCertificacion(d: Pick<DatosDeCertificacion, 'nombre' | 'cargo'> & Periodo) {
   return [
     'CERTIFICACIÓN DE HORAS DE VUELO',
-    `${PREFIJO_DEL_ASUNTO[d.cargo]} ${d.nombre.trim().toUpperCase()}`,
+    `${PREFIJO_DEL_ASUNTO} ${d.nombre.trim().toUpperCase()}`,
     `PERIODO DEL ${fechaLarga(d.desde).toUpperCase()} AL ${fechaLarga(d.hasta).toUpperCase()}`,
   ].join(' - ')
 }
