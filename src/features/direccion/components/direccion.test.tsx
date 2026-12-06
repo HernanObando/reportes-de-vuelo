@@ -26,6 +26,7 @@ function renderizar(ruta = '/direccion/aeropuertos') {
           { path: 'combustible', element: <p>Combustible del mes</p> },
           { path: 'aeropuertos', element: <AeropuertosPage /> },
           { path: 'aerocivil/reportes', element: <p>Reportes Aerocivil</p> },
+          { path: 'certificaciones', element: <p>Certificaciones de horas</p> },
         ],
       },
     ],
@@ -79,6 +80,7 @@ describe('Secciones de Dirección', () => {
     ['/direccion/combustible', 'Combustible'],
     ['/direccion/aeropuertos', 'Aeropuertos'],
     ['/direccion/aerocivil/reportes', 'Aerocivil'],
+    ['/direccion/certificaciones', 'Certificaciones'],
   ])('en %s la sección actual es «%s»', async (ruta, actual) => {
     renderizar(ruta)
     const secciones = await screen.findByRole('navigation', { name: 'Secciones de Dirección' })
@@ -97,6 +99,7 @@ describe('Secciones de Dirección', () => {
       '/direccion/combustible',
       '/direccion/aeropuertos',
       '/direccion/aerocivil',
+      '/direccion/certificaciones',
     ])
   })
 

@@ -24,3 +24,8 @@ Contenido actual:
   español); `condiciones.ts` evalúa el formato condicional; `planDeHoja.ts` arma cada página (sin pdf-lib) y
   `escritorPdf.ts` la dibuja con pdf-lib y la letra Carlito. Se carga solo al descargar (`import('@/lib/pdf')`).
   `paraPruebas.ts` es solo para las pruebas (lee la letra del disco y abre los PDF con pdfjs-dist).
+  `carta.ts` (Fase 7.3, ADR-0012) dibuja las cartas de la Dirección de Operaciones (certificación de horas y
+  estadística del mes) con la estructura de la carta de Word de la compañía, en Carlito y Liberation Sans.
+- `excel/` (Fase 7.3): las hojas y celdas de las plantillas salen del mapa `src/domain/plantillas.ts`;
+  `hojaDelMes.ts` además quita los rojos escritos a mano, llena la lista de festivos del año y amplía la regla
+  de festivos. `huellas.test.ts` comprueba que el mapa no cambió los libros.

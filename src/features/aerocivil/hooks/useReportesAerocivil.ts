@@ -1,10 +1,11 @@
 /**
- * Controlador de Aerocivil → Reportes (Fases 7.1 y 7.2): datos del año, vista previa del mes y
- * descarga de cada libro en Excel o en PDF. Las cuentas son las mismas funciones de src/domain que llenan el
- * Excel, para que la vista previa y el archivo coincidan.
+ * Controlador de Aerocivil → Reportes (Fases 7.1 a 7.3): datos del año, vista previa del mes,
+ * descarga de cada libro en Excel o en PDF, carta de estadística y archivo de los PDF del mes.
+ * Las cuentas son las mismas funciones de src/domain que llenan el Excel, para que la vista
+ * previa y el archivo coincidan. Cada PDF descargado se archiva (ADR-0012).
  */
 import { useMemo } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   filasDeControl,
   horasDePilotosDelMes,
@@ -14,16 +15,46 @@ import {
   type PilotoDeProgramacion,
 } from '@/domain/reportesAerocivil'
 import { descargarArchivo, TIPO_PDF, TIPO_XLSX } from '@/shared/utils/descargas'
+import { mensajeDeError } from '@/shared/utils/mensajeDeError'
+import {
+  archivarPdfDelMes,
+  consultarArchivoMensual,
+  consultarCertificaciones,
+  urlDeArchivo,
+} from '../services/archivoService'
+import { estadisticaDeLosDatos, generarCartaDeEstadistica } from '../services/cartasService'
 import {
   consultarDatosDeReportes,
   generarArchivo,
   generarPdf,
   type ResultadoDePdf,
 } from '../services/reportesService'
-import type { ArchivoGenerado, DatosDeReportes, LibroAerocivil, LibroPdf } from '../types'
+import {
+  TIPO_DE_ARCHIVO,
+  type ArchivoGenerado,
+  type DatosDeReportes,
+  type LibroAerocivil,
+  type LibroPdf,
+  type ResultadoDeArchivo,
+} from '../types'
 
 export const CLAVES_AEROCIVIL = {
   datos: (anio: number) => ['aerocivil', 'reportes', anio] as const,
+  archivoMensual: ['aerocivil', 'archivo', 'mensual'] as const,
+  certificaciones: ['aerocivil', 'archivo', 'certificaciones'] as const,
+}
+
+/**
+ * Archiva el PDF ya descargado. Si falla, no se pierde el archivo (ya está en el equipo): se
+ * devuelve el motivo para avisar.
+ */
+export async function archivarSinPerder(archivar: () => Promise<void>): Promise<string | null> {
+  try {
+    await archivar()
+    return null
+  } catch (error) {
+    return `El PDF se descargó, pero no se pudo guardar en el archivo: ${mensajeDeError(error)}`
+  }
 }
 
 /** Datos de los reportes del año del mes elegido. */
@@ -90,18 +121,87 @@ interface PedidoDePdf {
   datos: DatosDeReportes
 }
 
+export type ResultadoDePdfArchivado =
+  | (Extract<ResultadoDePdf, { tipo: 'archivo' }> & { errorAlArchivar: string | null })
+  | Extract<ResultadoDePdf, { tipo: 'sin_datos' }>
+
 /**
- * Genera el PDF del libro y lo descarga. Si el mes no tiene datos para ese PDF, no descarga
- * nada y devuelve el mensaje para mostrar.
+ * Genera el PDF del libro, lo descarga y lo archiva (reemplaza el del mismo mes y tipo). Si el
+ * mes no tiene datos para ese PDF, no descarga nada y devuelve el mensaje para mostrar.
  */
 export function useDescargarPdf() {
+  const cliente = useQueryClient()
   return useMutation({
-    mutationFn: async ({ libro, anioMes, datos }: PedidoDePdf): Promise<ResultadoDePdf> => {
-      const resultado = await generarPdf(libro, anioMes, datos, new Date())
-      if (resultado.tipo === 'archivo') {
-        descargarArchivo(resultado.archivo.nombre, resultado.archivo.datos, TIPO_PDF)
-      }
-      return resultado
+    mutationFn: async ({
+      libro,
+      anioMes,
+      datos,
+    }: PedidoDePdf): Promise<ResultadoDePdfArchivado> => {
+      const ahora = new Date()
+      const resultado = await generarPdf(libro, anioMes, datos, ahora)
+      if (resultado.tipo === 'sin_datos') return resultado
+      descargarArchivo(resultado.archivo.nombre, resultado.archivo.datos, TIPO_PDF)
+      const errorAlArchivar = await archivarSinPerder(() =>
+        archivarPdfDelMes(
+          TIPO_DE_ARCHIVO[libro],
+          anioMes,
+          resultado.archivo,
+          estadisticaDeLosDatos(datos, anioMes),
+          ahora,
+        ),
+      )
+      return { ...resultado, errorAlArchivar }
     },
+    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual }),
+  })
+}
+
+interface PedidoDeCarta {
+  anioMes: string
+  datos: DatosDeReportes
+  destinatario: string
+}
+
+/** Genera la carta de estadística del mes, la descarga y la archiva. */
+export function useCartaDeEstadistica() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      anioMes,
+      datos,
+      destinatario,
+    }: PedidoDeCarta): Promise<ResultadoDeArchivo> => {
+      const ahora = new Date()
+      const { estadistica, ...archivo } = await generarCartaDeEstadistica(
+        anioMes,
+        datos,
+        destinatario,
+        ahora,
+      )
+      descargarArchivo(archivo.nombre, archivo.datos, TIPO_PDF)
+      const errorAlArchivar = await archivarSinPerder(() =>
+        archivarPdfDelMes(TIPO_DE_ARCHIVO.estadistica, anioMes, archivo, estadistica, ahora),
+      )
+      return { archivo, errorAlArchivar }
+    },
+    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual }),
+  })
+}
+
+/** Meses archivados con sus PDF. */
+export function useArchivoMensual() {
+  return useQuery({ queryKey: CLAVES_AEROCIVIL.archivoMensual, queryFn: consultarArchivoMensual })
+}
+
+/** Certificaciones archivadas. */
+export function useCertificacionesArchivadas() {
+  return useQuery({ queryKey: CLAVES_AEROCIVIL.certificaciones, queryFn: consultarCertificaciones })
+}
+
+/** URL temporal para ver (sin nombre) o descargar (con nombre) un archivo archivado. */
+export function useUrlDeArchivo() {
+  return useMutation({
+    mutationFn: ({ ruta, nombreDescarga }: { ruta: string; nombreDescarga?: string }) =>
+      urlDeArchivo(ruta, nombreDescarga),
   })
 }

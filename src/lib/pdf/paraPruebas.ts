@@ -1,13 +1,14 @@
 /// <reference types="node" />
 /**
  * Utilidades SOLO para las pruebas de src/lib/pdf (no se importan desde la aplicación): leer la
- * letra Carlito del disco y abrir el PDF generado con una segunda librería (pdfjs-dist, solo
+ * letra (Carlito y Liberation Sans) del disco y abrir el PDF generado con una segunda librería (pdfjs-dist, solo
  * lectura) para leer sus páginas, textos y fuentes incrustadas.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { FuentesCarta } from './carta'
 import type { FuentesPdf } from './escritorPdf'
 
 const leer = (archivo: string) =>
@@ -19,6 +20,16 @@ export function leerFuentes(): FuentesPdf {
     negrita: leer('Carlito-Bold.ttf'),
     cursiva: leer('Carlito-Italic.ttf'),
     negritaCursiva: leer('Carlito-BoldItalic.ttf'),
+  }
+}
+
+/** Letras de las cartas: Carlito (cuerpo) y Liberation Sans (firma). */
+export function leerFuentesCarta(): FuentesCarta {
+  return {
+    cuerpo: leer('Carlito-Regular.ttf'),
+    cuerpoNegrita: leer('Carlito-Bold.ttf'),
+    firma: leer('LiberationSans-Regular.ttf'),
+    firmaNegrita: leer('LiberationSans-Bold.ttf'),
   }
 }
 

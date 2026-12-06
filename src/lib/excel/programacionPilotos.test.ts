@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { VueloParaHoras } from '@/domain/horas'
+import { festivosDeColombia } from '@/domain/festivos'
 import type { EstadoProgramacion } from '@/domain/programacion'
 import {
   HOJAS_DE_PROGRAMACION,
   mesesDeProgramacion,
+  serialDeFecha,
   type DiaDeProgramacion,
   type VarianteProgramacion,
 } from '@/domain/reportesAerocivil'
@@ -11,6 +13,7 @@ import { parsearXml } from './libroExcel'
 import { generarLibroProgramacion } from './programacionPilotos'
 import {
   abrirConExcelJs,
+  diasConRojoFijo,
   estructuraDeHoja,
   leerPlantilla,
   numeroDe,
@@ -127,14 +130,65 @@ describe('libro PROGRAMACIÓN PILOTOS', () => {
     const original = await partesXml(leerPlantilla('programacion-pilotos'))
     const { partes } = await generar('cumplida')
     for (const [ruta, xml] of partes) expect(() => parsearXml(xml, ruta)).not.toThrow()
+    // Único cambio de estructura: la regla de festivos llega hasta la fila 20 de la lista.
+    const conReglaAmpliada = (xml: string) =>
+      estructuraDeHoja(xml).replace(
+        /('LISTA FESTIVOS '!\$B\$2:\$B\$)18/g,
+        (_, rango: string) => `${rango}20`,
+      )
     for (const nombre of HOJAS_DE_PROGRAMACION) {
       expect(estructuraDeHoja(partes.get(rutaDeHoja(partes, nombre))!)).toBe(
-        estructuraDeHoja(original.get(rutaDeHoja(original, nombre))!),
+        conReglaAmpliada(original.get(rutaDeHoja(original, nombre))!),
       )
     }
     expect(estructuraDeHoja(partes.get(rutaDeHoja(partes, 'DIC (2)'))!)).toBe(
-      estructuraDeHoja(original.get(rutaDeHoja(original, 'DIC'))!),
+      conReglaAmpliada(original.get(rutaDeHoja(original, 'DIC'))!),
     )
+    // Los formatos de celda existentes no cambian (los días sin rojo usan gemelos que ya están).
     expect(partes.get('xl/styles.xml')).toBe(original.get('xl/styles.xml'))
+  })
+
+  it('domingos y festivos: lista del año, sin rojo fijo y tabla «FESTIVOS» del mes', async () => {
+    const plantilla = await abrirConExcelJs(leerPlantilla('programacion-pilotos'))
+    const { excel, avisos } = await generar('cumplida')
+    expect(avisos).toEqual([])
+    expect(
+      HOJAS_DE_PROGRAMACION.some((n) => diasConRojoFijo(plantilla.getWorksheet(n)!).length > 0),
+    ).toBe(true)
+    for (const nombre of [...HOJAS_DE_PROGRAMACION, 'DIC (2)']) {
+      expect(diasConRojoFijo(excel.getWorksheet(nombre)!)).toEqual([])
+    }
+    const lista = excel.getWorksheet('LISTA FESTIVOS ')!
+    festivosDeColombia(2026).forEach((f, i) =>
+      expect(numeroDe(lista.getCell(`B${i + 2}`).value)).toBe(serialDeFecha(f.fecha)),
+    )
+
+    const tabla = (hoja: string) =>
+      [18, 19, 20, 21].map((fila) => {
+        const h = excel.getWorksheet(hoja)!
+        return [h.getCell(`B${fila}`).value, h.getCell(`C${fila}`).value]
+      })
+    expect(tabla('DIC')).toEqual([
+      [8, 'Día de la Inmaculada Concepción'],
+      [25, 'Navidad'],
+      [null, null],
+      [null, null],
+    ])
+    expect(tabla('DIC (2)')).toEqual(tabla('DIC'))
+    expect(tabla('JUN')).toEqual([
+      [8, 'Corpus Christi'],
+      [15, 'Sagrado Corazón de Jesús'],
+      [29, 'San Pedro y San Pablo'],
+      [null, null],
+    ])
+    expect(tabla('SEP')).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+      [null, null],
+    ])
+    // El día de la tercera fila toma el formato (con borde) de la primera.
+    const jun = excel.getWorksheet('JUN')!
+    expect(jun.getCell('B20').border).toEqual(jun.getCell('B18').border)
   })
 })

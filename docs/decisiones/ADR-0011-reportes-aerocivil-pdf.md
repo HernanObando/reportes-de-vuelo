@@ -1,6 +1,7 @@
 # ADR-0011 — Reportes Aerocivil en PDF (Fase 7.2)
 
-Estado: propuesta, pendiente de la revisión de Darío. Sigue [ADR-0005](ADR-0005-patron-pantallas.md) y
+Estado: aceptada y **aprobada por Darío** (5 de diciembre de 2026; peso de 0,6–0,9 MB por PDF y fecha larga en
+la celda «Hoy» aprobados). Sigue [ADR-0005](ADR-0005-patron-pantallas.md) y
 [ADR-0010](ADR-0010-reportes-aerocivil-excel.md). El PDF se dibuja **a partir del libro de Excel ya llenado en la
 Fase 7.1**: misma estructura, colores, bordes, nombres, letra y tamaño. El dibujo vive en `src/lib/pdf/`.
 Referencia del prototipo: el dibujante `XP` (pasado a TypeScript y ampliado, sin copiar código).
@@ -100,9 +101,10 @@ $env:SALIDA_PRUEBAS='1'; npx.cmd vitest run src/features/aerocivil/services/sali
 - En HORAS, las filas 8 y 9 de las columnas B, I, P, W y AD tienen letra roja escrita en la plantilla; el PDF la
   respeta, igual que Excel.
 - La lista de festivos de HORAS (hoja «LISTA ») tiene fechas de 2021 y 2022: en 2026 no colorea ningún día. La
-  de PROGRAMACIÓN sí marca el 8 y el 25 de diciembre.
+  de PROGRAMACIÓN sí marca el 8 y el 25 de diciembre. **Corregido en la Fase 7.3**
+  ([ADR-0012](ADR-0012-festivos-cartas-y-archivo.md)): las listas se llenan con los festivos del año.
 - La fecha larga de «Hoy» depende del equipo en Excel (decisión 12).
 
 ## Pendiente
 
-- Archivo en la base y estadísticas: Fase 7.3.
+- Archivo en la base y estadísticas: hecho en la Fase 7.3 ([ADR-0012](ADR-0012-festivos-cartas-y-archivo.md)).

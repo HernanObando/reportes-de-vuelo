@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DESTINATARIO_DE_ESTADISTICA } from '@/domain/cartas'
 import { diasDelMes } from '@/domain/horas'
 import { NOMBRES_DE_MES } from '@/domain/reportesAerocivil'
 import { formatearDuracion, MINUTOS_POR_DIA } from '@/domain/tiempos'
@@ -17,14 +18,24 @@ import {
   Tarjeta,
 } from '@/shared/ui'
 import {
+  useArchivoMensual,
+  useCartaDeEstadistica,
   useDatosDeReportes,
   useDescargarPdf,
   useDescargarReporte,
   useVistaPrevia,
   type VistaPrevia,
 } from '../hooks/useReportesAerocivil'
-import type { LibroAerocivil, LibroPdf } from '../types'
+import {
+  ETIQUETA_DE_ARCHIVO,
+  type LibroAerocivil,
+  type LibroPdf,
+  type MesArchivado,
+} from '../types'
 import estilos from './aerocivil.module.css'
+import { CampoDestinatario } from './CampoDestinatario'
+import { momentoParaMostrar, tituloDelMes } from './formato'
+import { ListaDeArchivados, type GrupoDeArchivos } from './ListaDeArchivados'
 
 const MES_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -219,10 +230,55 @@ function BotonPdf({
   )
 }
 
+/** Meses archivados → grupos de la lista (un PDF por tipo). */
+function gruposDelArchivo(meses: readonly MesArchivado[]): GrupoDeArchivos[] {
+  return meses
+    .filter((m) => m.archivos.length > 0)
+    .map((m) => ({
+      titulo: tituloDelMes(m.anioMes),
+      archivos: m.archivos.map((a) => ({
+        clave: a.ruta,
+        etiqueta: ETIQUETA_DE_ARCHIVO[a.tipo],
+        detalle: `generado el ${momentoParaMostrar(a.generadoEn)}`,
+        nombre: a.nombre,
+        ruta: a.ruta,
+      })),
+    }))
+}
+
+function ArchivoDeReportes() {
+  const archivo = useArchivoMensual()
+  return (
+    <Tarjeta titulo="Archivo de reportes">
+      <p className={estilos.nota}>
+        Cada PDF que se descarga aquí queda guardado por mes. Si se vuelve a generar, reemplaza al
+        anterior del mismo tipo y mes, y se actualiza la foto de la estadística del mes.
+      </p>
+      {archivo.isPending && <Cargando texto="Cargando el archivo…" />}
+      {archivo.isError && (
+        <MensajeError
+          titulo="No se pudo cargar el archivo"
+          mensaje={mensajeDeError(archivo.error)}
+          alReintentar={() => void archivo.refetch()}
+        />
+      )}
+      {archivo.isSuccess &&
+        (gruposDelArchivo(archivo.data).length === 0 ? (
+          <EstadoVacio titulo="Todavía no hay reportes archivados." />
+        ) : (
+          <ListaDeArchivados
+            etiqueta="Reportes archivados por mes"
+            grupos={gruposDelArchivo(archivo.data)}
+          />
+        ))}
+    </Tarjeta>
+  )
+}
+
 /**
- * Dirección → Aerocivil → Reportes (Fases 7.1 y 7.2, director y admin): los libros mensuales
- * para la Aerocivil llenando las plantillas de la compañía, en Excel y en PDF, y la vista previa
- * del mes.
+ * Dirección → Aerocivil → Reportes (Fases 7.1 a 7.3, director y admin): los libros mensuales
+ * para la Aerocivil llenando las plantillas de la compañía, en Excel y en PDF, la carta de
+ * estadística del mes, el archivo de los PDF y la vista previa del mes.
  */
 export function ReportesAerocivilPage() {
   const hoy = useHoy()
@@ -234,7 +290,12 @@ export function ReportesAerocivilPage() {
   const vista = useVistaPrevia(consulta.data, mes)
   const descargar = useDescargarReporte()
   const descargarPdf = useDescargarPdf()
-  /** Descarga en curso: "control" (Excel) o "control-pdf". */
+  const carta = useCartaDeEstadistica()
+  /** Destinatario de la carta; null: el de Configuración (sin editar). */
+  const [destinatario, setDestinatario] = useState<string | null>(null)
+  const destinatarioPorDefecto =
+    consulta.data?.compania.destinatarioEstadistica?.trim() || DESTINATARIO_DE_ESTADISTICA
+  /** Descarga en curso: "control" (Excel), "control-pdf" o "carta". */
   const [enCurso, setEnCurso] = useState<string | null>(null)
   const { avisar } = useAvisos()
 
@@ -265,8 +326,27 @@ export function ReportesAerocivilPage() {
         avisar('info', resultado.mensaje)
         return
       }
-      avisar('exito', `Se descargó ${resultado.archivo.nombre}.`)
+      if (resultado.errorAlArchivar) avisar('error', resultado.errorAlArchivar)
+      else avisar('exito', `Se descargó ${resultado.archivo.nombre} y quedó en el archivo.`)
       for (const aviso of resultado.archivo.avisos) avisar('info', aviso)
+    } catch (error) {
+      avisar('error', mensajeDeError(error))
+    } finally {
+      setEnCurso(null)
+    }
+  }
+
+  async function bajarCarta() {
+    if (!consulta.data) return
+    setEnCurso('carta')
+    try {
+      const { archivo, errorAlArchivar } = await carta.mutateAsync({
+        anioMes: mes,
+        datos: consulta.data,
+        destinatario: destinatario ?? destinatarioPorDefecto,
+      })
+      if (errorAlArchivar) avisar('error', errorAlArchivar)
+      else avisar('exito', `Se descargó ${archivo.nombre} y quedó en el archivo.`)
     } catch (error) {
       avisar('error', mensajeDeError(error))
     } finally {
@@ -319,6 +399,29 @@ export function ReportesAerocivilPage() {
           ))}
         </ul>
       </Tarjeta>
+
+      <Tarjeta titulo={`Carta de estadística · ${nombreDelMes(mes)}`}>
+        <p className={estilos.nota}>
+          Informe estadístico mensual de operaciones de vuelo en PDF, con la carta de la compañía:
+          vuelos, tiempo total, tiempo de vuelo, visual e instrumentos, y tablas por aeronave, por
+          tipo de vuelo y por tripulante.
+        </p>
+        <CampoDestinatario
+          valor={destinatario ?? destinatarioPorDefecto}
+          alCambiar={setDestinatario}
+          ayuda="Un renglón por línea. Por defecto, el destinatario de Configuración."
+        />
+        <Boton
+          onClick={() => void bajarCarta()}
+          disabled={!consulta.isSuccess || (enCurso !== null && enCurso !== 'carta')}
+          cargando={enCurso === 'carta'}
+          textoCargando="Generando carta…"
+        >
+          Descargar carta de estadística (PDF)
+        </Boton>
+      </Tarjeta>
+
+      <ArchivoDeReportes />
 
       {consulta.isPending && <Cargando texto="Cargando los datos del año…" />}
       {consulta.isError && (

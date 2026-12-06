@@ -12,6 +12,7 @@
  *   primera hoja de aeronave de la plantilla, con su tabla y formato, llamada "<modelo>
  *   <matrícula>" y ubicada después de las demás (decisión de Darío). Se avisa cuáles.
  */
+import { PLANTILLA_CONTROL } from '@/domain/plantillas'
 import {
   matriculaDeHoja,
   nombreDeHojaDeAeronave,
@@ -28,13 +29,12 @@ import {
   type ResultadoLibro,
 } from './libroExcel'
 
-const HOJA_RESUMEN = 'Resumen Vuelos'
-const TABLA_RESUMEN = 'DatosConsolidados'
-const HOJA_TABLERO = 'DASHBOARD'
+/** Celdas de la plantilla (mapa de plantillas, ADR-0012). */
+const MAPA = PLANTILLA_CONTROL
 /** Fila de encabezados de la tabla de cada aeronave; los vuelos van desde la siguiente. */
-export const FILA_ENCABEZADO_AERONAVE = 11
+export const FILA_ENCABEZADO_AERONAVE = MAPA.aeronave.filaEncabezado
 /** Columnas A (1) a R (18) de la tabla de vuelos. */
-export const COLUMNAS_DE_VUELOS = 18
+export const COLUMNAS_DE_VUELOS = MAPA.aeronave.columnas
 
 export interface DatosLibroControl {
   encabezado: EncabezadoPlantilla
@@ -127,13 +127,14 @@ async function llenarAeronave(
   datos: DatosLibroControl,
 ): Promise<void> {
   const primera = FILA_ENCABEZADO_AERONAVE + 1
-  hoja.numero('I2', datos.generadoSerial)
-  hoja.texto('I5', datos.encabezado.codigo)
-  hoja.texto('I6', textoDeRevision(datos.encabezado))
+  const celdas = MAPA.aeronave
+  hoja.numero(celdas.celdaFechaDeGeneracion, datos.generadoSerial)
+  hoja.texto(celdas.celdaCodigo, datos.encabezado.codigo)
+  hoja.texto(celdas.celdaRevision, textoDeRevision(datos.encabezado))
   const formulas = {
-    mes: hoja.formula(`D${primera}`) || null,
-    total: hoja.formula(`K${primera}`) || null,
-    vuelo: hoja.formula(`N${primera}`) || null,
+    mes: hoja.formula(`${celdas.columnaMes}${primera}`) || null,
+    total: hoja.formula(`${celdas.columnaTiempoTotal}${primera}`) || null,
+    vuelo: hoja.formula(`${celdas.columnaTiempoDeVuelo}${primera}`) || null,
   }
   const estilos = hoja.estilosDeFila(primera)
   const modelo = hoja.modeloDeFila(primera)
@@ -150,20 +151,21 @@ async function llenarAeronave(
 }
 
 async function llenarResumen(libro: LibroExcel, filas: readonly FilaDeControl[]): Promise<void> {
-  const hoja = await libro.hoja(HOJA_RESUMEN)
-  const estilos = hoja.estilosDeFila(2)
-  const modelo = hoja.modeloDeFila(2)
-  hoja.borrarColumnasDesdeFila(2, COLUMNAS_DE_VUELOS)
+  const { hoja: nombre, tabla, filaModelo } = MAPA.resumen
+  const hoja = await libro.hoja(nombre)
+  const estilos = hoja.estilosDeFila(filaModelo)
+  const modelo = hoja.modeloDeFila(filaModelo)
+  hoja.borrarColumnasDesdeFila(filaModelo, COLUMNAS_DE_VUELOS)
   const sinFormulas = { mes: null, total: null, vuelo: null }
   const ultima = escribirFilas(
     hoja,
-    2,
+    filaModelo,
     filas.map((f, i) => celdasDelVuelo(f, i + 1, sinFormulas)),
     estilos,
     modelo,
   )
   hoja.ajustarDimension()
-  LibroExcel.ajustarTabla(await libro.tablaDeHoja(hoja, TABLA_RESUMEN), ultima)
+  LibroExcel.ajustarTabla(await libro.tablaDeHoja(hoja, tabla), ultima)
 }
 
 /**
@@ -226,10 +228,10 @@ export async function generarLibroControl(
   hojasDeAeronave.sort((a, b) => orden.indexOf(a.hoja) - orden.indexOf(b.hoja))
   const nombres = libro.nombresDeHojas()
   // Resumen con todos los vuelos, en su orden (fecha y encendido).
-  if (nombres.includes(HOJA_RESUMEN)) await llenarResumen(libro, datos.filas)
-  if (nombres.includes(HOJA_TABLERO)) {
-    const tablero = await libro.hoja(HOJA_TABLERO)
-    tablero.texto('B3', `Última actualización: ${datos.generadoTexto}`)
+  if (nombres.includes(MAPA.resumen.hoja)) await llenarResumen(libro, datos.filas)
+  if (nombres.includes(MAPA.tablero.hoja)) {
+    const tablero = await libro.hoja(MAPA.tablero.hoja)
+    tablero.texto(MAPA.tablero.celdaActualizacion, `Última actualización: ${datos.generadoTexto}`)
   }
 
   const conHoja = new Set(hojas.values())

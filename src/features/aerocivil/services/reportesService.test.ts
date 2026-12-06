@@ -12,9 +12,9 @@ vi.mock('@/lib/supabase', async () => ({
 
 const PLANTILLAS: NombrePlantilla[] = ['control-vuelos', 'horas-pilotos', 'programacion-pilotos']
 
-/** Letra Carlito de src/assets/fuentes según la URL (`…/Carlito-Bold.ttf`). */
+/** Letra (Carlito o Liberation Sans) de src/assets/fuentes según la URL (`…/Carlito-Bold.ttf`). */
 function leerLetra(url: string): Uint8Array | null {
-  const archivo = /Carlito-[A-Za-z]+\.ttf/.exec(url)?.[0]
+  const archivo = /(Carlito|LiberationSans)-[A-Za-z]+\.ttf/.exec(url)?.[0]
   return archivo
     ? new Uint8Array(readFileSync(resolve(process.cwd(), 'src/assets/fuentes', archivo)))
     : null
@@ -154,6 +154,53 @@ describe('consultarDatosDeReportes', () => {
     ])
   })
 
+  it('datos de la compañía para las cartas y vuelos para la estadística (tipo con su etiqueta)', async () => {
+    sembrar()
+    const [compania] = controlSimulado.filas('compania')
+    controlSimulado.vaciar('compania')
+    controlSimulado.sembrar('compania', [
+      {
+        ...compania,
+        nombre: 'Compañía S.A.S.',
+        ciudad: 'Bogotá D.C.',
+        destinatario_estadistica: 'Aerocivil',
+      },
+    ])
+    const [v0, v1, v2, v3] = controlSimulado.filas('vuelos')
+    controlSimulado.vaciar('vuelos')
+    controlSimulado.sembrar('vuelos', [
+      v0,
+      { ...v1, tipo_vuelo: 'ferry', tiempo_visual_min: 30, tiempo_instrumentos_min: 10 },
+      { ...v2, tipo_vuelo: 'nuevo_tipo' },
+      { ...v3, tipo_vuelo: null },
+    ])
+    const datos = await consultarDatosDeReportes(2026)
+    expect(datos.compania).toEqual({
+      nombre: 'Compañía S.A.S.',
+      direccion: '',
+      web: '',
+      ciudad: 'Bogotá D.C.',
+      directorOperaciones: '',
+      destinatarioEstadistica: 'Aerocivil',
+    })
+    expect(datos.vuelosParaEstadistica.map((v) => v.tipoVuelo)).toEqual([
+      'Ferry',
+      'nuevo_tipo',
+      null,
+    ])
+    expect(datos.vuelosParaEstadistica[0]).toEqual({
+      fecha: '2025-11-01',
+      aeronaveId: 'a1',
+      pilotoId: 't-ana',
+      copilotoId: 't-beto',
+      tiempoTotalMin: 60,
+      tiempoVueloMin: 40,
+      tiempoVisualMin: 30,
+      tiempoInstrumentosMin: 10,
+      tipoVuelo: 'Ferry',
+    })
+  })
+
   it('sin configuración de la compañía o con error de la base lanza un error en español', async () => {
     sembrar()
     controlSimulado.vaciar('compania')
@@ -258,52 +305,60 @@ describe('generarPdf (Fase 7.2)', () => {
   const ESPERA = 60_000
 
   // Va primero: la letra se guarda después de la primera descarga buena.
-  it('errores al descargar la letra: sin conexión o no encontrada', async () => {
-    sembrar()
-    servirPlantillas()
-    const datos = await consultarDatosDeReportes(2026)
-    const plantillas = vi.mocked(fetch).getMockImplementation()!
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) =>
-        url.includes('Carlito')
-          ? Promise.reject(new TypeError('Failed to fetch'))
-          : plantillas(url),
-      ),
-    )
-    await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
-      'No se pudo descargar la letra del PDF. Revisa la conexión e inténtalo de nuevo.',
-    )
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => (url.includes('Carlito') ? { ok: false } : plantillas(url))),
-    )
-    await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
-      'No se pudo descargar la letra del PDF.',
-    )
-  })
+  it(
+    'errores al descargar la letra: sin conexión o no encontrada',
+    async () => {
+      sembrar()
+      servirPlantillas()
+      const datos = await consultarDatosDeReportes(2026)
+      const plantillas = vi.mocked(fetch).getMockImplementation()!
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          url.includes('Carlito')
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : plantillas(url),
+        ),
+      )
+      await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
+        'No se pudo descargar la letra del PDF. Revisa la conexión e inténtalo de nuevo.',
+      )
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => (url.includes('Carlito') ? { ok: false } : plantillas(url))),
+      )
+      await expect(generarPdf('horas', '2026-12', datos, ahora)).rejects.toThrow(
+        'No se pudo descargar la letra del PDF.',
+      )
+    },
+    ESPERA,
+  )
 
-  it('sin datos del mes: mensaje claro y no descarga la letra', async () => {
-    sembrar()
-    const pedidas = servirPlantillas()
-    const datos = await consultarDatosDeReportes(2026)
-    expect(await generarPdf('control', '2026-06', datos, ahora)).toEqual({
-      tipo: 'sin_datos',
-      mensaje:
-        'No hay vuelos registrados de enero a junio de 2026 en ninguna aeronave: no se generó el PDF de control de vuelos.',
-    })
-    expect(await generarPdf('horas', '2026-06', datos, ahora)).toEqual({
-      tipo: 'sin_datos',
-      mensaje:
-        'Ningún piloto tiene horas en junio de 2026: no se generó el PDF de horas de pilotos.',
-    })
-    expect(await generarPdf('cumplida', '2026-06', datos, ahora)).toEqual({
-      tipo: 'sin_datos',
-      mensaje:
-        'No hay programación cumplida en junio de 2026: no se generó el PDF de programación cumplida.',
-    })
-    expect(pedidas.some((u) => u.includes('Carlito'))).toBe(false)
-  })
+  it(
+    'sin datos del mes: mensaje claro y no descarga la letra',
+    async () => {
+      sembrar()
+      const pedidas = servirPlantillas()
+      const datos = await consultarDatosDeReportes(2026)
+      expect(await generarPdf('control', '2026-06', datos, ahora)).toEqual({
+        tipo: 'sin_datos',
+        mensaje:
+          'No hay vuelos registrados de enero a junio de 2026 en ninguna aeronave: no se generó el PDF de control de vuelos.',
+      })
+      expect(await generarPdf('horas', '2026-06', datos, ahora)).toEqual({
+        tipo: 'sin_datos',
+        mensaje:
+          'Ningún piloto tiene horas en junio de 2026: no se generó el PDF de horas de pilotos.',
+      })
+      expect(await generarPdf('cumplida', '2026-06', datos, ahora)).toEqual({
+        tipo: 'sin_datos',
+        mensaje:
+          'No hay programación cumplida en junio de 2026: no se generó el PDF de programación cumplida.',
+      })
+      expect(pedidas.some((u) => u.includes('Carlito'))).toBe(false)
+    },
+    ESPERA,
+  )
 
   it(
     'CONTROL: una sección por aeronave con vuelos, en A3, con los avisos del Excel',

@@ -17,20 +17,27 @@
  *   5,3:1; la blanca sobre rojo no llega a 4,5:1).
  * - AG18:AG22: algunas hojas traen ahí un ejemplo («ALTO» en rojo); queda vacía y sin relleno
  *   (excepción aprobada por Darío).
+ * - Domingos y festivos del mes en rojo con las reglas de la plantilla (ver `hojaDelMes`); en
+ *   HORAS la regla de festivos también pinta las filas de los pilotos.
  */
 import type { EstadoLimite } from '@/domain/limites'
 import {
   fraccionDeMinutos,
   gruposDeHoja,
-  HOJAS_DE_HORAS,
   nombreDeHojaDelGrupo,
-  PILOTOS_POR_HOJA,
   type EncabezadoPlantilla,
   type MesDeHoras,
   type PilotoDeHoras,
 } from '@/domain/reportesAerocivil'
 import { diasDelMes } from '@/domain/horas'
-import { columnaDelDia, llenarFechasDelMes } from './hojaDelMes'
+import { festivosDeColombia } from '@/domain/festivos'
+import { PLANTILLA_HORAS } from '@/domain/plantillas'
+import {
+  ampliarReglaDeFestivos,
+  columnaDelDia,
+  escribirListaDeFestivos,
+  llenarFechasDelMes,
+} from './hojaDelMes'
 import { LibroExcel, type EstilosExcel, type HojaExcel, type ResultadoLibro } from './libroExcel'
 
 /** Formato de las horas: H:MM sin tope de 24 h (total del mes y semanas). */
@@ -53,15 +60,10 @@ export const RELLENO_FATIGA: Record<EstadoLimite, string> = {
  * Última fila del reporte en cada hoja de mes (notas y firma). Debajo, algunas hojas traen
  * imágenes de referencia que no van en el PDF (decisión de Darío, Fase 7.2).
  */
-export const ULTIMA_FILA_DEL_REPORTE = 30
+export const ULTIMA_FILA_DEL_REPORTE = PLANTILLA_HORAS.ultimaFilaDelReporte
 
-/** Primera fila de pilotos (horas por día) y de semanas. */
-const FILA_DIAS = 10
-const FILA_SEMANAS = 18
-/** Columnas de las semanas 1–4 (celdas combinadas B:G, H:N, O:U, V:AA) y del nivel de fatiga. */
-const COLUMNAS_SEMANA = ['B', 'H', 'O', 'V'] as const
-const COLUMNA_FATIGA = 'AB'
-const COLUMNA_TOTAL = 'AG'
+/** Celdas de la plantilla (mapa de plantillas, ADR-0012). */
+const MAPA = PLANTILLA_HORAS
 
 export interface DatosLibroHoras {
   encabezado: EncabezadoPlantilla
@@ -85,33 +87,33 @@ function llenarHoja(
   const enHoras = (ref: string) => f.estilos.variante(hoja.estilo(ref) ?? 0, { numFmtId: f.horas })
   const delDia = (ref: string) =>
     f.estilos.variante(hoja.estilo(ref) ?? 0, { numFmtId: FORMATO_HORAS_DEL_DIA, ajustar: true })
-  hoja.texto('X2', encabezado.revision)
-  hoja.texto('X3', encabezado.fechaRevision)
-  hoja.texto('X4', encabezado.codigo)
-  llenarFechasDelMes(hoja, anioMes)
+  hoja.texto(MAPA.encabezado.revision, encabezado.revision)
+  hoja.texto(MAPA.encabezado.fechaRevision, encabezado.fechaRevision)
+  hoja.texto(MAPA.encabezado.codigo, `${MAPA.encabezado.prefijoDelCodigo}${encabezado.codigo}`)
+  llenarFechasDelMes(hoja, anioMes, MAPA, f.estilos)
   const n = diasDelMes(anioMes)
 
-  for (let k = 0; k < PILOTOS_POR_HOJA; k++) {
+  for (let k = 0; k < MAPA.pilotosPorHoja; k++) {
     const p = pilotos[k]
-    const fila = FILA_DIAS + k
+    const fila = MAPA.filaPilotos + k
     hoja.texto(`A${fila}`, p?.nombre ?? '')
     for (let dia = 1; dia <= 31; dia++) {
-      const ref = `${columnaDelDia(dia)}${fila}`
+      const ref = `${columnaDelDia(MAPA, dia)}${fila}`
       const minutos = p && dia <= n ? p.minutosPorDia[dia - 1] : 0
       if (minutos > 0) hoja.numero(ref, fraccionDeMinutos(minutos), delDia(ref))
       else hoja.vaciar(ref)
     }
-    const total = `${COLUMNA_TOTAL}${fila}`
+    const total = `${MAPA.columnaTotal}${fila}`
     hoja.valorCalculado(total, fraccionDeMinutos(p?.totalMin ?? 0), enHoras(total))
 
-    const semana = FILA_SEMANAS + k
+    const semana = MAPA.filaSemanas + k
     hoja.texto(`A${semana}`, p?.nombre ?? '')
-    COLUMNAS_SEMANA.forEach((columna, j) => {
+    MAPA.columnasSemana.forEach((columna, j) => {
       const ref = `${columna}${semana}`
       if (p) hoja.numero(ref, fraccionDeMinutos(p.semanasMin[j]), enHoras(ref))
       else hoja.vaciar(ref)
     })
-    const fatiga = `${COLUMNA_FATIGA}${semana}`
+    const fatiga = `${MAPA.columnaFatiga}${semana}`
     if (p) {
       const estilo = f.estilos.variante(hoja.estilo(fatiga) ?? 0, {
         fillId: f.fatiga[p.nivel.estado],
@@ -122,7 +124,7 @@ function llenarHoja(
       hoja.vaciar(fatiga)
     }
     // Algunas hojas de la plantilla traen aquí un ejemplo ("ALTO" con relleno rojo).
-    const ejemplo = `${COLUMNA_TOTAL}${semana}`
+    const ejemplo = `${MAPA.columnaTotal}${semana}`
     const estiloEjemplo = hoja.estilo(ejemplo)
     hoja.vaciar(
       ejemplo,
@@ -149,16 +151,20 @@ export async function generarLibroHoras(
     },
   }
   for (const [i, mes] of datos.meses.entries()) {
-    const base = HOJAS_DE_HORAS[i]
-    const grupos = gruposDeHoja(mes.pilotos)
+    const base = MAPA.hojasDelMes[i]
+    const grupos = gruposDeHoja(mes.pilotos, MAPA.pilotosPorHoja)
     // Se copian antes de llenar la hoja del mes: las copias salen de la plantilla.
     for (let g = 1; g < grupos.length; g++) {
       await libro.clonarHoja(base, nombreDeHojaDelGrupo(base, g), nombreDeHojaDelGrupo(base, g - 1))
     }
     for (const [g, grupo] of grupos.entries()) {
-      const hoja = await libro.hoja(nombreDeHojaDelGrupo(base, g))
+      const nombre = nombreDeHojaDelGrupo(base, g)
+      const hoja = await libro.hoja(nombre)
       llenarHoja(hoja, mes.anioMes, grupo, datos.encabezado, formatos)
+      ampliarReglaDeFestivos(hoja, nombre, MAPA.festivos)
     }
   }
+  const anio = Number(datos.meses[0].anioMes.slice(0, 4))
+  await escribirListaDeFestivos(libro, MAPA.festivos, festivosDeColombia(anio))
   return { datos: await libro.generar(), avisos: [] }
 }

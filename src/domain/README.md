@@ -57,3 +57,12 @@ Fase 7.1 (ver `docs/decisiones/ADR-0010-reportes-aerocivil-excel.md`):
 Fase 7.2 (ver `docs/decisiones/ADR-0011-reportes-aerocivil-pdf.md`): en `reportesAerocivil.ts`, las hojas del
 mes que van al PDF (la del mes y sus hojas extra), el título del PDF, su nombre de archivo (`.pdf`) y el mensaje
 cuando no hay datos.
+
+Fase 7.3 (ver `docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md`):
+
+- `plantillas.ts`: mapa de las plantillas de Excel (hojas, celdas, filas y columnas). Solo datos.
+- `festivos.ts`: festivos de Colombia de cualquier año (Ley 51 de 1983 y Ley 2578 de 2026), festivos del mes y
+  domingo o festivo.
+- `cartas.ts`: texto de las cartas (fecha larga, destinatario, asunto, párrafos, tablas), horas certificadas de
+  un piloto o copiloto en un periodo y estadística del mes (indicadores y tablas por aeronave, por tipo de vuelo
+  y por tripulante).

@@ -9,3 +9,5 @@ export { CombustiblePage } from './components/CombustiblePage'
 export { useDirectorioTripulacion } from './hooks/useDirectorioTripulacion'
 export { CLAVE_VUELOS } from './hooks/claves'
 export type { CargoTripulacion, TripulanteDelDirectorio } from './types'
+// Etiquetas de los tipos de vuelo (estadística mensual de Aerocivil, Fase 7.3).
+export { TIPOS_VUELO } from './types'

@@ -180,3 +180,15 @@ export function resultadoDe(valor: ValorExcelJs): unknown {
   if (valor !== null && typeof valor === 'object' && 'result' in valor) return valor.result
   return valor
 }
+
+/** Celdas de la cabecera de días (filas 8 y 9, B a AF) con la letra roja escrita a mano. */
+export function diasConRojoFijo(hoja: ExcelJS.Worksheet): string[] {
+  const rojas: string[] = []
+  for (const fila of [8, 9]) {
+    for (let columna = 2; columna <= 32; columna++) {
+      const celda = hoja.getCell(fila, columna)
+      if (celda.font?.color?.argb?.toUpperCase() === 'FFFF0000') rojas.push(celda.address)
+    }
+  }
+  return rojas
+}

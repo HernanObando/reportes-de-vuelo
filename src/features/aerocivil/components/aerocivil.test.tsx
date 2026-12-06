@@ -13,12 +13,17 @@ vi.mock('@/lib/supabase', async () => ({
 const simulado = vi.hoisted(() => ({
   generarArchivo: vi.fn(),
   generarPdf: vi.fn(),
+  generarCartaDeEstadistica: vi.fn(),
   descargarArchivo: vi.fn(),
 }))
 vi.mock('../services/reportesService', async (original) => ({
   ...(await original<typeof import('../services/reportesService')>()),
   generarArchivo: simulado.generarArchivo,
   generarPdf: simulado.generarPdf,
+}))
+vi.mock('../services/cartasService', async (original) => ({
+  ...(await original<typeof import('../services/cartasService')>()),
+  generarCartaDeEstadistica: simulado.generarCartaDeEstadistica,
 }))
 vi.mock('@/shared/utils/descargas', async (original) => ({
   ...(await original<typeof import('@/shared/utils/descargas')>()),
@@ -102,6 +107,7 @@ beforeEach(() => {
   controlSimulado.reiniciar()
   simulado.generarArchivo.mockReset()
   simulado.generarPdf.mockReset()
+  simulado.generarCartaDeEstadistica.mockReset()
   simulado.descargarArchivo.mockReset()
 })
 
@@ -217,7 +223,7 @@ describe('Aerocivil → Reportes', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('descarga el PDF y muestra los avisos de la generación', async () => {
+  it('descarga el PDF, lo archiva (bucket, tablas y foto de la estadística) y muestra los avisos', async () => {
     sembrar()
     const datos = new Uint8Array([37, 80, 68, 70])
     simulado.generarPdf.mockResolvedValue({
@@ -235,12 +241,32 @@ describe('Aerocivil → Reportes', () => {
     fireEvent.click(boton)
     expect(
       await screen.findByText(
-        'Se descargó HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf.',
+        'Se descargó HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf y quedó en el archivo.',
         {},
         ESPERA,
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Aviso de prueba del PDF.')).toBeInTheDocument()
+    const ruta = 'mensuales/2026-12/HORAS_DIARIAS_QUINCENALES_MENSUALES_PILOTOS_2026-12.pdf'
+    expect(controlSimulado.archivos('reportes')).toEqual([ruta])
+    const [reporte] = controlSimulado.filas('reportes_mensuales')
+    expect(reporte.periodo).toBe('2026-12-01')
+    expect(reporte.estadisticas).toMatchObject({
+      anioMes: '2026-12',
+      vuelos: 1,
+      tiempoTotalMin: 300,
+    })
+    expect(controlSimulado.filas('reportes_mensuales_archivos')).toMatchObject([
+      { reporte_id: reporte.id, tipo: 'horas_tripulacion', ruta },
+    ])
+    // La lista del archivo muestra el PDF del mes.
+    const archivo = await screen.findByRole(
+      'region',
+      { name: 'Reportes archivados por mes' },
+      ESPERA,
+    )
+    expect(within(archivo).getByText('Diciembre de 2026')).toBeInTheDocument()
+    expect(within(archivo).getByText('Horas de pilotos')).toBeInTheDocument()
     const [libro, mes, datosDelAnio] = simulado.generarPdf.mock.calls[0]
     expect([libro, mes, datosDelAnio.anio]).toEqual(['horas', '2026-12', 2026])
     expect(simulado.descargarArchivo).toHaveBeenCalledWith(
@@ -280,6 +306,150 @@ describe('Aerocivil → Reportes', () => {
       await screen.findByText('No se pudo descargar la letra del PDF.', {}, ESPERA),
     ).toBeInTheDocument()
     expect(simulado.descargarArchivo).not.toHaveBeenCalled()
+  })
+
+  it('si el PDF no se puede archivar, avisa que sí se descargó', async () => {
+    sembrar()
+    simulado.generarPdf.mockResolvedValue({
+      tipo: 'archivo',
+      archivo: { nombre: 'CONTROL.pdf', datos: new Uint8Array([37]), avisos: [] },
+    })
+    controlSimulado.fallarStorage('reportes', 'upload', { statusCode: '403', message: 'denied' })
+    renderizar()
+    elegirMes('2026-12')
+    const boton = await screen.findByRole('button', { name: 'Descargar control de vuelos en PDF' })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(
+      await screen.findByText(
+        'El PDF se descargó, pero no se pudo guardar en el archivo: Solo el director y el admin pueden archivar reportes.',
+        {},
+        ESPERA,
+      ),
+    ).toBeInTheDocument()
+    expect(simulado.descargarArchivo).toHaveBeenCalled()
+    expect(controlSimulado.filas('reportes_mensuales_archivos')).toEqual([])
+  })
+
+  it('carta de estadística: destinatario por defecto, editable, descarga y archivo', async () => {
+    sembrar()
+    const datos = new Uint8Array([37, 80, 68, 70])
+    simulado.generarCartaDeEstadistica.mockImplementation(
+      async (anioMes: string, d: { vuelosParaEstadistica: unknown[] }) => ({
+        nombre: `ESTADISTICA_MENSUAL_${anioMes}.pdf`,
+        datos,
+        avisos: [],
+        estadistica: { anioMes, vuelos: d.vuelosParaEstadistica.length },
+      }),
+    )
+    renderizar()
+    elegirMes('2026-12')
+    expect(
+      await screen.findByText('Carta de estadística · diciembre de 2026', {}, ESPERA),
+    ).toBeInTheDocument()
+    const campo = screen.getByLabelText('Destinatario')
+    expect(campo).toHaveValue('Unidad Administrativa Especial de Aeronáutica Civil')
+    fireEvent.change(campo, { target: { value: 'Señores\nAerocivil Regional' } })
+    const boton = screen.getByRole('button', { name: 'Descargar carta de estadística (PDF)' })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(
+      await screen.findByText(
+        'Se descargó ESTADISTICA_MENSUAL_2026-12.pdf y quedó en el archivo.',
+        {},
+        ESPERA,
+      ),
+    ).toBeInTheDocument()
+    const [mes, , destinatario] = simulado.generarCartaDeEstadistica.mock.calls[0]
+    expect([mes, destinatario]).toEqual(['2026-12', 'Señores\nAerocivil Regional'])
+    expect(simulado.descargarArchivo).toHaveBeenCalledWith(
+      'ESTADISTICA_MENSUAL_2026-12.pdf',
+      datos,
+      'application/pdf',
+    )
+    expect(controlSimulado.filas('reportes_mensuales_archivos')).toMatchObject([
+      { tipo: 'carta_estadistica', ruta: 'mensuales/2026-12/ESTADISTICA_MENSUAL_2026-12.pdf' },
+    ])
+    expect(controlSimulado.filas('reportes_mensuales')[0].estadisticas).toMatchObject({
+      anioMes: '2026-12',
+      vuelos: 1,
+    })
+  })
+
+  it('si la carta falla, lo dice y no descarga', async () => {
+    sembrar()
+    simulado.generarCartaDeEstadistica.mockRejectedValue(new Error('Falla de prueba.'))
+    renderizar()
+    elegirMes('2026-12')
+    const boton = await screen.findByRole('button', {
+      name: 'Descargar carta de estadística (PDF)',
+    })
+    await waitFor(() => expect(boton).toBeEnabled(), ESPERA)
+    fireEvent.click(boton)
+    expect(await screen.findByText('Falla de prueba.', {}, ESPERA)).toBeInTheDocument()
+    expect(simulado.descargarArchivo).not.toHaveBeenCalled()
+  })
+
+  it('archivo: «Ver» abre una pestaña con la URL temporal y «Descargar» la descarga', async () => {
+    sembrar()
+    const ruta = 'mensuales/2026-11/CONTROL.pdf'
+    controlSimulado.sembrar('reportes_mensuales', [
+      { id: 'r1', periodo: '2026-11-01', estadisticas: {}, estadisticas_generadas_en: null },
+    ])
+    controlSimulado.sembrar('reportes_mensuales_archivos', [
+      {
+        id: 'f1',
+        reporte_id: 'r1',
+        tipo: 'control_vuelos',
+        nombre_archivo: 'CONTROL.pdf',
+        ruta,
+        generado_en: '2026-12-01T15:00:00Z',
+      },
+      {
+        id: 'f2',
+        reporte_id: 'r1',
+        tipo: 'horas_tripulacion',
+        nombre_archivo: 'HORAS.pdf',
+        ruta: 'mensuales/2026-11/HORAS.pdf',
+        generado_en: '2026-12-01T15:00:00Z',
+      },
+    ])
+    controlSimulado.sembrarArchivos('reportes', [ruta])
+    const ventana = { opener: {}, location: { href: '' }, close: vi.fn() }
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(ventana as unknown as Window)
+    const ir = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign: ir })
+    try {
+      renderizar()
+      const archivo = await screen.findByRole(
+        'region',
+        { name: 'Reportes archivados por mes' },
+        ESPERA,
+      )
+      expect(within(archivo).getByText('Noviembre de 2026')).toBeInTheDocument()
+      fireEvent.click(within(archivo).getByRole('button', { name: 'Ver CONTROL.pdf' }))
+      await waitFor(
+        () =>
+          expect(ventana.location.href).toBe(
+            'https://simulado.test/reportes/mensuales/2026-11/CONTROL.pdf?expira=60',
+          ),
+        ESPERA,
+      )
+      expect(abrir).toHaveBeenCalledWith('', '_blank')
+      expect(ventana.opener).toBeNull()
+      fireEvent.click(within(archivo).getByRole('button', { name: 'Descargar CONTROL.pdf' }))
+      await waitFor(
+        () => expect(ir).toHaveBeenCalledWith(expect.stringContaining('&download=CONTROL.pdf')),
+        ESPERA,
+      )
+      // Si el archivo ya no está en el bucket, la pestaña se cierra y se avisa.
+      fireEvent.click(within(archivo).getByRole('button', { name: 'Ver HORAS.pdf' }))
+      expect(await screen.findByText('El archivo ya no existe.', {}, ESPERA)).toBeInTheDocument()
+      expect(ventana.close).toHaveBeenCalled()
+    } finally {
+      abrir.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('sin la configuración de la compañía o con error de la base, no deja descargar', async () => {

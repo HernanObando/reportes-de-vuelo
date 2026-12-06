@@ -1,5 +1,11 @@
-// Tipos del módulo aerocivil (Fases 7.1 y 7.2, ADR-0010 y ADR-0011): reportes mensuales en Excel
-// y en PDF.
+// Tipos del módulo aerocivil (Fases 7.1 a 7.3, ADR-0010 a ADR-0012): reportes mensuales en Excel
+// y en PDF, cartas (certificación de horas y estadística del mes) y su archivo.
+import type {
+  CargoCertificado,
+  CompaniaDeLaCarta,
+  Licencia,
+  VueloParaEstadistica,
+} from '@/domain/cartas'
 import type { HorasImportadasDia } from '@/domain/horas'
 import type {
   AeronaveParaReporte,
@@ -39,6 +45,10 @@ export interface DatosDeReportes {
   importadas: HorasImportadasDia[]
   /** Programación (programada y ajustes de la cumplida) del año. */
   programacion: DiaDeProgramacion[]
+  /** Datos de la compañía para las cartas (Configuración). */
+  compania: CompaniaDeLaCarta & { destinatarioEstadistica: string | null }
+  /** Los mismos vuelos con lo que necesita la estadística del mes. */
+  vuelosParaEstadistica: VueloParaEstadistica[]
 }
 
 /** Libro listo para descargar. */
@@ -47,4 +57,88 @@ export interface ArchivoGenerado {
   datos: Uint8Array
   /** Avisos para el usuario (p. ej. aeronaves sin hoja en la plantilla). */
   avisos: string[]
+}
+
+// --- Archivo de reportes (Fase 7.3, ADR-0012) ----------------------------------------------
+
+/** Bucket privado de Storage de los reportes (director y admin). */
+export const BUCKET_REPORTES = 'reportes'
+
+/** Valores de reportes_mensuales_archivos.tipo (CHECK de la tabla). */
+export type TipoArchivoMensual =
+  | 'reporte_aerocivil'
+  | 'control_vuelos'
+  | 'horas_tripulacion'
+  | 'programacion_cumplida'
+  | 'carta_estadistica'
+
+/** PDF del mes que se archiva al generarlo: los tres libros y la carta de estadística. */
+export type PdfDelMes = LibroPdf | 'estadistica'
+
+/** Tipo de archivo de cada PDF del mes. */
+export const TIPO_DE_ARCHIVO: Record<PdfDelMes, TipoArchivoMensual> = {
+  control: 'control_vuelos',
+  horas: 'horas_tripulacion',
+  cumplida: 'programacion_cumplida',
+  estadistica: 'carta_estadistica',
+}
+
+/** Nombre de cada tipo en la lista del archivo. */
+export const ETIQUETA_DE_ARCHIVO: Record<TipoArchivoMensual, string> = {
+  reporte_aerocivil: 'Reporte Aerocivil',
+  control_vuelos: 'Control de vuelos',
+  horas_tripulacion: 'Horas de pilotos',
+  programacion_cumplida: 'Programación cumplida',
+  carta_estadistica: 'Carta de estadística',
+}
+
+/** Categoría de documentos de las certificaciones (como el prototipo). */
+export const CATEGORIA_CERTIFICACION = 'Certificación de horas'
+
+export interface ArchivoArchivado {
+  tipo: TipoArchivoMensual
+  nombre: string
+  ruta: string
+  generadoEn: string
+}
+
+/** Un mes del archivo: sus PDF (uno por tipo; al regenerar se reemplaza). */
+export interface MesArchivado {
+  anioMes: string
+  estadisticasGeneradasEn: string
+  archivos: ArchivoArchivado[]
+}
+
+/** Certificación archivada (tabla documentos). Cada certificación generada es un documento nuevo. */
+export interface CertificacionArchivada {
+  id: string
+  nombre: string
+  fecha: string
+  ruta: string
+}
+
+/** PDF generado y archivado; si no se pudo archivar, el motivo (el archivo ya se descargó). */
+export interface ResultadoDeArchivo {
+  archivo: ArchivoGenerado
+  errorAlArchivar: string | null
+}
+
+// --- Certificación de horas ---------------------------------------------------------------
+
+/** Piloto o copiloto que se puede certificar, con sus datos del tablero de tripulación. */
+export interface TripulanteCertificable {
+  id: string
+  nombre: string
+  cargo: CargoCertificado
+  documento: string | null
+  activo: boolean
+  licencias: Licencia[]
+}
+
+export interface PedidoDeCertificacion {
+  tripulanteId: string
+  desde: string
+  hasta: string
+  /** Destinatario (un renglón por línea); vacío: «A quien corresponda». */
+  destinatario: string
 }

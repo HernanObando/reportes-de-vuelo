@@ -1,3 +1,4 @@
+import { esDomingoOFestivo, festivosDelMes } from '@/domain/festivos'
 import {
   calcularCumplida,
   diasVueloSinVueloReal,
@@ -25,7 +26,8 @@ interface TablaProgramacionProps {
 /**
  * Tabla tripulantes × días del mes (`xv.prog` del prototipo). En la programada muestra lo
  * planeado; en la cumplida, lo calculado (ajuste > día con vuelo > programado). Al final de
- * cada fila, el resumen con las reglas en texto (no solo color).
+ * cada fila, el resumen con las reglas en texto (no solo color). Los domingos y festivos de
+ * Colombia van con el encabezado en rojo y lo dicen en texto (Fase 7.3).
  */
 export function TablaProgramacion({
   etiqueta,
@@ -37,6 +39,9 @@ export function TablaProgramacion({
 }: TablaProgramacionProps) {
   const n = meses[0]?.programada.length ?? 0
   const dias = Array.from({ length: n }, (_, i) => i + 1)
+  const festivos = new Map(
+    festivosDelMes(anioMes).map((f) => [Number(f.fecha.slice(8)), f.nombre] as const),
+  )
   return (
     // Región enfocable con desplazamiento horizontal (como Tabla de shared/ui, con casillas compactas).
     <div className={estilos.contenedor} role="region" aria-label={etiqueta} tabIndex={0}>
@@ -47,13 +52,30 @@ export function TablaProgramacion({
             <th scope="col" className={estilos.nombre}>
               Tripulante
             </th>
-            {dias.map((d) => (
-              <th key={d} scope="col">
-                <abbr title={`Día ${d}`}>{letraDelDia(anioMes, d)}</abbr>
-                <br />
-                {d}
-              </th>
-            ))}
+            {dias.map((d) => {
+              const letra = letraDelDia(anioMes, d)
+              const festivo = festivos.get(d)
+              // Varios festivos pueden caer el mismo día: se nombra el primero de la lista.
+              const fecha = `${anioMes}-${String(d).padStart(2, '0')}`
+              const nota = festivo
+                ? `festivo: ${festivo}`
+                : esDomingoOFestivo(fecha)
+                  ? 'domingo'
+                  : null
+              return (
+                <th
+                  key={d}
+                  scope="col"
+                  className={nota ? estilos.domingoOFestivo : undefined}
+                  data-festivo={festivo ? 'true' : undefined}
+                >
+                  <abbr title={nota ? `Día ${d}, ${nota}` : `Día ${d}`}>{letra}</abbr>
+                  <br />
+                  {d}
+                  {nota && <span className="solo-lector">, {nota}</span>}
+                </th>
+              )
+            })}
             <th scope="col">{hoja === 'cumplida' ? 'Resumen' : 'Descanso (L) y consecutivas'}</th>
           </tr>
         </thead>

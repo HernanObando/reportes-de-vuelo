@@ -106,6 +106,24 @@ describe('Programada (director)', () => {
     expect(encabezados[1]).toHaveTextContent('D1')
   })
 
+  it('domingos y festivos de Colombia: encabezado en rojo y dicho en texto', async () => {
+    sembrarDirectorio()
+    renderizar('director', <ProgramacionPage />)
+    fireEvent.change(await screen.findByLabelText('Mes', { selector: 'input' }), {
+      target: { value: '2026-12' },
+    })
+    const [region] = await screen.findAllByRole('region', { name: /de diciembre de 2026/ })
+    const encabezados = within(region).getAllByRole('columnheader')
+    const delDia = (d: number) => encabezados[d]
+    expect(delDia(6)).toHaveTextContent('domingo')
+    expect(delDia(8)).toHaveTextContent('festivo: Día de la Inmaculada Concepción')
+    expect(delDia(8)).toHaveAttribute('data-festivo', 'true')
+    expect(delDia(25)).toHaveTextContent('festivo: Navidad')
+    expect(delDia(9)).not.toHaveTextContent(/domingo|festivo/)
+    expect(delDia(6).className).toBe(delDia(8).className)
+    expect(delDia(9).className).toBe('')
+  })
+
   it('pintar y deshacer: tocar con el mismo estado deja el día vacío; se guarda por lote', async () => {
     sembrarDirectorio()
     renderizar('director', <ProgramacionPage />)

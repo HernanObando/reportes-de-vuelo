@@ -63,6 +63,14 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
   - encabezado con el código y la revisión de Configuración; nivel de fatiga en verde, ámbar o rojo; hojas
     extra cuando hay más de 5 pilotos.
 
+- Reportes Aerocivil en PDF (Fase 7.2, [ADR-0011](docs/decisiones/ADR-0011-reportes-aerocivil-pdf.md)): el mismo
+  libro de Excel en PDF (control de vuelos, horas y programación cumplida).
+
+- Festivos, cartas y archivo (Fase 7.3, [ADR-0012](docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md)):
+  - domingos y festivos de Colombia en rojo en HORAS y PROGRAMACIÓN (Excel y PDF) y en la pantalla Programación;
+  - Dirección → Certificaciones: carta de certificación de horas de vuelo en PDF;
+  - Dirección → Aerocivil: carta de estadística del mes en PDF y archivo por mes de todos los PDF.
+
 ## Stack
 
 - React + TypeScript, con Vite.
@@ -173,6 +181,9 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     (Fase 6);
   - [ADR-0010](docs/decisiones/ADR-0010-reportes-aerocivil-excel.md): reportes Aerocivil en Excel (Fase 7.1),
     con la guía de la prueba manual.
+  - [ADR-0011](docs/decisiones/ADR-0011-reportes-aerocivil-pdf.md): reportes Aerocivil en PDF (Fase 7.2);
+  - [ADR-0012](docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md): festivos, cartas y archivo de reportes
+    (Fase 7.3), con la guía de la prueba manual.
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

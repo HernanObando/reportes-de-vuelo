@@ -1,11 +1,13 @@
 import type ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import type { VueloParaHoras } from '@/domain/horas'
-import { HOJAS_DE_HORAS, mesesDeHoras } from '@/domain/reportesAerocivil'
+import { festivosDeColombia } from '@/domain/festivos'
+import { HOJAS_DE_HORAS, mesesDeHoras, serialDeFecha } from '@/domain/reportesAerocivil'
 import { generarLibroHoras } from './horasPilotos'
 import { parsearXml } from './libroExcel'
 import {
   abrirConExcelJs,
+  diasConRojoFijo,
   estructuraDeHoja,
   formatosDeCelda,
   leerPlantilla,
@@ -169,15 +171,21 @@ describe('libro HORAS DIARIAS QUINCENALES MENSUALES PILOTOS', () => {
     const original = await partesXml(leerPlantilla('horas-pilotos'))
     const { partes } = await generar('2026-12')
     for (const [ruta, xml] of partes) expect(() => parsearXml(xml, ruta)).not.toThrow()
+    // Único cambio de estructura: la regla de festivos llega hasta la fila 20 de la lista.
+    const conReglaAmpliada = (xml: string) =>
+      estructuraDeHoja(xml).replace(
+        /('LISTA '!\$B\$2:\$B\$)18/g,
+        (_, rango: string) => `${rango}20`,
+      )
     for (const nombre of HOJAS_DE_HORAS) {
       const ruta = rutaDeHoja(original, nombre)
       expect(estructuraDeHoja(partes.get(rutaDeHoja(partes, nombre))!)).toBe(
-        estructuraDeHoja(original.get(ruta)!),
+        conReglaAmpliada(original.get(ruta)!),
       )
     }
     // La copia tiene la misma estructura que la hoja de diciembre.
     expect(estructuraDeHoja(partes.get(rutaDeHoja(partes, 'DICIEMBRE (2)'))!)).toBe(
-      estructuraDeHoja(original.get(rutaDeHoja(original, 'DICIEMBRE'))!),
+      conReglaAmpliada(original.get(rutaDeHoja(original, 'DICIEMBRE'))!),
     )
     // Los formatos de celda existentes no se modifican: solo se agregan al final.
     const antes = formatosDeCelda(original.get('xl/styles.xml')!)
@@ -187,5 +195,35 @@ describe('libro HORAS DIARIAS QUINCENALES MENSUALES PILOTOS', () => {
     // Recálculo al abrir y sin cadena de cálculo vieja.
     expect(partes.get('xl/workbook.xml')).toContain('fullCalcOnLoad="1"')
     expect(partes.has('xl/calcChain.xml')).toBe(false)
+  })
+
+  it('domingos y festivos: la lista tiene los festivos del año y no queda rojo fijo', async () => {
+    const plantilla = await abrirConExcelJs(leerPlantilla('horas-pilotos'))
+    const { excel } = await generar('2026-12')
+    // La plantilla de prueba trae días en rojo escritos a mano (de otro año).
+    expect(HOJAS_DE_HORAS.some((n) => diasConRojoFijo(plantilla.getWorksheet(n)!).length > 0)).toBe(
+      true,
+    )
+    for (const nombre of [...HOJAS_DE_HORAS, 'DICIEMBRE (2)']) {
+      expect(diasConRojoFijo(excel.getWorksheet(nombre)!)).toEqual([])
+    }
+    // El gemelo conserva fuente, borde y relleno: solo cambia el color de la letra.
+    for (const nombre of HOJAS_DE_HORAS) {
+      for (const ref of diasConRojoFijo(plantilla.getWorksheet(nombre)!)) {
+        const antes = plantilla.getWorksheet(nombre)!.getCell(ref)
+        const despues = excel.getWorksheet(nombre)!.getCell(ref)
+        expect({ ...despues.font, color: undefined }).toEqual({ ...antes.font, color: undefined })
+        expect(despues.border).toEqual(antes.border)
+        expect(despues.fill).toEqual(antes.fill)
+      }
+    }
+    const lista = excel.getWorksheet('LISTA ')!
+    const esperados = festivosDeColombia(2026).map((f) => serialDeFecha(f.fecha))
+    expect(esperados).toHaveLength(19)
+    esperados.forEach((serial, i) =>
+      expect(numeroDe(lista.getCell(`B${i + 2}`).value)).toBe(serial),
+    )
+    expect(lista.getCell('B21').value).toBeNull() // la plantilla traía un valor viejo aquí
+    expect(lista.getCell('A2').value).toBe(plantilla.getWorksheet('LISTA ')!.getCell('A2').value)
   })
 })

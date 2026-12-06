@@ -134,7 +134,8 @@ Sin esa variable, la prueba se omite en `npm run test`.
   («HK-5429») tampoco la cuentan esos bloques. Cambiarlos sería cambiar el diseño de la plantilla.
   **Pendiente para la Fase 9 (decisión de Darío):** cargar las matrículas reales escritas como en la plantilla
   o comparar sin guion.
-- Las listas de festivos de la plantilla de PROGRAMACIÓN quedan como vienen.
+- Las listas de festivos de la plantilla de PROGRAMACIÓN quedan como vienen. (Desde la Fase 7.3 se llenan con los
+  festivos del año: [ADR-0012](ADR-0012-festivos-cartas-y-archivo.md).)
 - `exceljs` (solo desarrollo) suma avisos moderados de `npm audit` por dependencias suyas; no llega al build.
 
 ## Pendiente

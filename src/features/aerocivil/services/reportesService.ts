@@ -5,6 +5,7 @@
  * src/domain/reportesAerocivil.ts. La seguridad la pone la base (RLS): el director y el
  * admin leen todo. Cada función lanza ErrorDeDatos en español.
  */
+import { TIPOS_VUELO } from '@/features/vuelos'
 import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
 import type { HojaDeAeronave, ResultadoLibro } from '@/lib/excel'
@@ -39,6 +40,7 @@ import {
   type DatosDeReportes,
   type LibroAerocivil,
 } from '../types'
+import { descargarLetras } from './letras'
 
 const URL_PLANTILLA: Record<LibroAerocivil, string> = {
   control: urlControl,
@@ -67,10 +69,10 @@ async function leerTodas<T>(
 }
 
 const COLUMNAS_COMPANIA =
-  'codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion'
+  'nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion'
 
 const COLUMNAS_VUELO =
-  'fecha, numero_hoja, aeronave_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_vuelo_min, piloto_id, copiloto_id, operador, observaciones'
+  'fecha, numero_hoja, aeronave_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, piloto_id, copiloto_id, operador, observaciones'
 
 interface FilaVuelo {
   fecha: string
@@ -84,6 +86,10 @@ interface FilaVuelo {
   hora_aterrizaje: string | null
   tiempo_total_min: number
   tiempo_vuelo_min: number
+  tiempo_visual_min: number | null
+  tiempo_instrumentos_min: number | null
+  tipo_vuelo: string | null
+  tipo_vuelo_otro: string | null
   piloto_id: string
   copiloto_id: string | null
   operador: string | null
@@ -197,7 +203,32 @@ export async function consultarDatosDeReportes(anio: number): Promise<DatosDeRep
       estadoProgramado: d.estado_programado as EstadoProgramacion | null,
       estadoCumplido: d.estado_cumplido as EstadoProgramacion | null,
     })),
+    compania: {
+      nombre: c.nombre ?? '',
+      direccion: c.direccion ?? '',
+      web: c.web ?? '',
+      ciudad: c.ciudad ?? '',
+      directorOperaciones: c.director_operaciones ?? '',
+      destinatarioEstadistica: c.destinatario_estadistica,
+    },
+    vuelosParaEstadistica: vuelos.map((v) => ({
+      fecha: v.fecha,
+      aeronaveId: v.aeronave_id,
+      pilotoId: v.piloto_id,
+      copilotoId: v.copiloto_id,
+      tiempoTotalMin: v.tiempo_total_min,
+      tiempoVueloMin: v.tiempo_vuelo_min,
+      tiempoVisualMin: v.tiempo_visual_min,
+      tiempoInstrumentosMin: v.tiempo_instrumentos_min,
+      tipoVuelo: etiquetaDeTipoDeVuelo(v.tipo_vuelo),
+    })),
   }
+}
+
+/** Etiqueta del tipo de vuelo para la estadística ("Ferry"…); sin tipo: null. */
+function etiquetaDeTipoDeVuelo(tipo: string | null): string | null {
+  if (!tipo) return null
+  return TIPOS_VUELO.find((t) => t.valor === tipo)?.etiqueta ?? tipo
 }
 
 /** Descarga la plantilla del libro (archivo del propio sitio). */
@@ -309,36 +340,8 @@ const URL_FUENTES = {
   negritaCursiva: urlCarlitoNegritaCursiva,
 } as const
 
-let fuentesDescargadas: Promise<FuentesPdf> | null = null
-
 /** Descarga la letra Carlito (archivos del propio sitio) una vez por sesión. */
-function descargarFuentes(): Promise<FuentesPdf> {
-  fuentesDescargadas ??= (async () => {
-    const entradas = await Promise.all(
-      Object.entries(URL_FUENTES).map(async ([clave, url]) => {
-        let respuesta: Response
-        try {
-          respuesta = await fetch(url)
-        } catch {
-          throw new ErrorDeDatos(
-            'sin_conexion',
-            'No se pudo descargar la letra del PDF. Revisa la conexión e inténtalo de nuevo.',
-          )
-        }
-        if (!respuesta.ok) {
-          throw new ErrorDeDatos('no_encontrado', 'No se pudo descargar la letra del PDF.')
-        }
-        return [clave, new Uint8Array(await respuesta.arrayBuffer())] as const
-      }),
-    )
-    return Object.fromEntries(entradas) as unknown as FuentesPdf
-  })()
-  // Si falla, el siguiente intento vuelve a descargar.
-  fuentesDescargadas.catch(() => {
-    fuentesDescargadas = null
-  })
-  return fuentesDescargadas
-}
+const descargarFuentes = (): Promise<FuentesPdf> => descargarLetras(URL_FUENTES)
 
 /** PDF listo para descargar, o el motivo por el que no se generó (no hay datos). */
 export type ResultadoDePdf =

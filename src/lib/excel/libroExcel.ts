@@ -219,6 +219,47 @@ export class EstilosExcel {
     return indice
   }
 
+  /** Color ARGB de la letra del formato de celda `xf` (null: automático o de tema). */
+  colorDeLetra(xf: number): string | null {
+    const fontId = Number(this.formatoDeCelda(xf).getAttribute('fontId') ?? '0')
+    const fuente = hijos(this.contenedor('fonts'), 'font')[fontId]
+    const color = fuente && hijos(fuente, 'color')[0]
+    return color?.getAttribute('rgb')?.toUpperCase() ?? null
+  }
+
+  /**
+   * Formato de celda igual a `xf` (mismo borde, relleno, alineación, número y fuente) salvo el
+   * color de la letra, que cumple `colorBuscado`. Primero busca uno que ya esté en la plantilla
+   * (el de índice menor); si no hay, agrega una variante con `colorNuevo` (ARGB).
+   */
+  gemeloConColor(xf: number, colorBuscado: (argb: string | null) => boolean, colorNuevo: string) {
+    const formatos = hijos(this.contenedor('cellXfs'), 'xf')
+    const fuentes = hijos(this.contenedor('fonts'), 'font')
+    const serializar = (el: Element) => new XMLSerializer().serializeToString(el)
+    const sinFuente = (el: Element) => {
+      const copia = el.cloneNode(true) as Element
+      copia.removeAttribute('fontId')
+      return serializar(copia)
+    }
+    const fuenteSinColor = (fontId: number) => {
+      const copia = fuentes[fontId]?.cloneNode(true) as Element | undefined
+      if (!copia) return ''
+      for (const c of hijos(copia, 'color')) copia.removeChild(c)
+      return serializar(copia)
+    }
+    const original = this.formatoDeCelda(xf)
+    const clave = sinFuente(original)
+    const fuente = fuenteSinColor(Number(original.getAttribute('fontId') ?? '0'))
+    const gemelo = formatos.findIndex(
+      (f, i) =>
+        i !== xf &&
+        sinFuente(f) === clave &&
+        fuenteSinColor(Number(f.getAttribute('fontId') ?? '0')) === fuente &&
+        colorBuscado(this.colorDeLetra(i)),
+    )
+    return gemelo >= 0 ? gemelo : this.variante(xf, { colorDeLetra: colorNuevo })
+  }
+
   /**
    * Copia del formato de celda `xf` (se reutiliza) con otro formato de número, relleno o color
    * de letra, o con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla).
@@ -329,6 +370,11 @@ export class HojaExcel {
     return nueva
   }
 
+  /** ¿La celda está en la hoja (con valor o solo con formato)? */
+  existe(ref: string): boolean {
+    return this.celda(ref, false) !== null
+  }
+
   /** Índice del formato de celda (atributo s), o null si no tiene. */
   estilo(ref: string): number | null {
     const s = this.celda(ref, false)?.getAttribute('s')
@@ -421,6 +467,26 @@ export class HojaExcel {
     const c = this.preparar(ref, estilo, true)
     if (typeof valor === 'string') c.setAttribute('t', 'str')
     this.agregar(c, 'v', String(valor))
+  }
+
+  /**
+   * Cambia el texto de las fórmulas del formato condicional de la hoja (las normales y las de
+   * Excel 2010, `x14`). Devuelve cuántas cambiaron.
+   */
+  cambiarFormulasCondicionales(cambio: (formula: string) => string): number {
+    let cambiadas = 0
+    // <x14:conditionalFormatting> tiene el mismo nombre local: también entra.
+    for (const bloque of elementos(this.doc, 'conditionalFormatting')) {
+      for (const f of [...elementos(bloque, 'formula'), ...elementos(bloque, 'f')]) {
+        const antes = f.textContent ?? ''
+        const despues = cambio(antes)
+        if (despues !== antes) {
+          f.textContent = despues
+          cambiadas++
+        }
+      }
+    }
+    return cambiadas
   }
 
   /** Formato de celda de cada columna de una fila (para copiarlo a las filas nuevas). */

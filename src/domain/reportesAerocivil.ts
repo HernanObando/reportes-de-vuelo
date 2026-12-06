@@ -18,6 +18,7 @@
  *
  * Funciones puras: sin React, sin E/S. Las fechas son "AAAA-MM-DD" de Colombia.
  */
+import { PLANTILLA_HORAS, PLANTILLA_PROGRAMACION } from './plantillas'
 import {
   acumularHoras,
   diasDelMes,
@@ -55,27 +56,14 @@ export const NOMBRES_DE_MES = [
   'Diciembre',
 ] as const
 
-/** Hojas de cada mes en la plantilla de HORAS (ENERO … DICIEMBRE). */
-export const HOJAS_DE_HORAS: readonly string[] = NOMBRES_DE_MES.map((m) => m.toUpperCase())
+/** Hojas de cada mes en la plantilla de HORAS (ENERO … DICIEMBRE; mapa de plantillas). */
+export const HOJAS_DE_HORAS: readonly string[] = PLANTILLA_HORAS.hojasDelMes
 
-/** Hojas de cada mes en la plantilla de PROGRAMACIÓN (ENE … DIC). */
-export const HOJAS_DE_PROGRAMACION: readonly string[] = [
-  'ENE',
-  'FEB',
-  'MAR',
-  'ABR',
-  'MAY',
-  'JUN',
-  'JUL',
-  'AGO',
-  'SEP',
-  'OCT',
-  'NOV',
-  'DIC',
-]
+/** Hojas de cada mes en la plantilla de PROGRAMACIÓN (ENE … DIC; mapa de plantillas). */
+export const HOJAS_DE_PROGRAMACION: readonly string[] = PLANTILLA_PROGRAMACION.hojasDelMes
 
-/** Filas de pilotos que tiene cada hoja de mes de HORAS y de PROGRAMACIÓN. */
-export const PILOTOS_POR_HOJA = 5
+/** Filas de pilotos que tiene cada hoja de mes de HORAS (mapa de plantillas). */
+export const PILOTOS_POR_HOJA = PLANTILLA_HORAS.pilotosPorHoja
 
 /** Letras de la plantilla de programación (ABREVIATURAS; prototipo `ABR`). */
 export const LETRA_DE_ESTADO: Record<EstadoProgramacion, string> = {
@@ -193,11 +181,14 @@ export function nombreDeHojaDeAeronave(
   return nombre
 }
 
-/** Grupos de hasta 5 pilotos, uno por hoja; siempre al menos un grupo (la hoja del mes). */
-export function gruposDeHoja<T>(pilotos: readonly T[]): T[][] {
+/**
+ * Grupos de hasta `porHoja` pilotos (5 en las plantillas), uno por hoja; siempre al menos un
+ * grupo (la hoja del mes).
+ */
+export function gruposDeHoja<T>(pilotos: readonly T[], porHoja = PILOTOS_POR_HOJA): T[][] {
   const grupos: T[][] = []
-  for (let i = 0; i < pilotos.length; i += PILOTOS_POR_HOJA) {
-    grupos.push(pilotos.slice(i, i + PILOTOS_POR_HOJA))
+  for (let i = 0; i < pilotos.length; i += porHoja) {
+    grupos.push(pilotos.slice(i, i + porHoja))
   }
   return grupos.length > 0 ? grupos : [[]]
 }
@@ -599,8 +590,12 @@ export type LibroPdf = 'control' | 'horas' | 'cumplida'
  * Hojas del mes que van en el PDF de HORAS o de PROGRAMACIÓN CUMPLIDA: la del mes y las extra
  * si hay más de 5 pilotos ("DICIEMBRE", "DICIEMBRE (2)"…), como las arma el libro de Excel.
  */
-export function hojasDelMesParaPdf(hojaDelMes: string, pilotos: number): string[] {
-  return gruposDeHoja(Array.from({ length: pilotos })).map((_, g) =>
+export function hojasDelMesParaPdf(
+  hojaDelMes: string,
+  pilotos: number,
+  porHoja = PILOTOS_POR_HOJA,
+): string[] {
+  return gruposDeHoja(Array.from({ length: pilotos }), porHoja).map((_, g) =>
     nombreDeHojaDelGrupo(hojaDelMes, g),
   )
 }

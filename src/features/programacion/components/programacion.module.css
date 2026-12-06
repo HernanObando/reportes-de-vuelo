@@ -136,3 +136,8 @@ button.casilla {
   color: var(--color-rojo-texto);
   font-weight: 600;
 }
+
+/* Domingos y festivos de Colombia (Fase 7.3): encabezado en rojo; el texto lo dice también. */
+.rejilla th.domingoOFestivo {
+  color: var(--color-rojo-texto);
+}
