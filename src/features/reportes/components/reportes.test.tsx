@@ -349,9 +349,9 @@ describe('BasesDeDatosPage', () => {
     expect(celdas(filaDe('Tabla Aeronaves', 'HK900'))).toEqual([
       'HK900',
       'C208',
-      '3000',
-      '0',
-      '0',
+      '50:00',
+      '0:00',
+      '0:00',
       'Sí',
     ])
 

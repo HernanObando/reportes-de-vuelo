@@ -3,6 +3,8 @@
  * cómo se llama cada hoja. Prototipo: `xv.db` (Bases de datos). Reglas puras.
  */
 
+import { formatearDuracion } from './tiempos'
+
 export type TablaExportable =
   'vuelos' | 'tripulantes' | 'aeronaves' | 'programacion' | 'horas_importadas' | 'aeropuertos'
 
@@ -16,7 +18,18 @@ export const TABLAS_EXPORTABLES: readonly { tabla: TablaExportable; etiqueta: st
   { tabla: 'aeropuertos', etiqueta: 'Aeropuertos' },
 ]
 
-export type ValorDeCelda = string | number | boolean | null
+/** Un tiempo en minutos enteros: se muestra como H:MM y en Excel es un valor de tiempo con formato [h]:mm. */
+export interface Duracion {
+  duracionMin: number
+}
+
+export type ValorDeCelda = string | number | boolean | null | Duracion
+
+/** Tiempo para una celda (null si no hay dato). */
+export const duracion = (minutos: number | null | undefined): ValorDeCelda =>
+  minutos === null || minutos === undefined ? null : { duracionMin: minutos }
+
+export const esDuracion = (v: ValorDeCelda): v is Duracion => typeof v === 'object' && v !== null
 
 /** Una tabla lista para mostrar o exportar. */
 export interface TablaDeDatos {
@@ -36,9 +49,10 @@ export function nombreDeHojaExcel(nombre: string): string {
 /** Nombre de descarga del libro: "bases-de-datos-AAAA-MM-DD.xlsx". */
 export const nombreDeArchivoDeBases = (fecha: string): string => `bases-de-datos-${fecha}.xlsx`
 
-/** Texto de una celda para la pantalla ("" si está vacía, Sí/No para los booleanos). */
+/** Texto de una celda para la pantalla ("" si está vacía, Sí/No para los booleanos, H:MM para los tiempos). */
 export function textoDeCelda(valor: ValorDeCelda): string {
   if (valor === null) return ''
+  if (esDuracion(valor)) return formatearDuracion(valor.duracionMin)
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
   return String(valor)
 }

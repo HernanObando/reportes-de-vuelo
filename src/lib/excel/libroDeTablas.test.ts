@@ -60,6 +60,26 @@ describe('generarLibroDeTablas', () => {
     expect(libro.getWorksheet('Aeropuertos')!.getCell('A2').value).toBe('SKAR')
   })
 
+  it('escribe los tiempos como valor de tiempo con formato [h]:mm (suman pasando de 24 h)', async () => {
+    const libro = await abrir(
+      await generarLibroDeTablas([
+        {
+          nombre: 'T',
+          columnas: ['Tiempo'],
+          filas: [[{ duracionMin: 90 }], [{ duracionMin: 3000 }], [null]],
+        },
+      ]),
+    )
+    const h = libro.getWorksheet('T')!
+    expect(h.getCell('A2').numFmt).toBe('[h]:mm')
+    // exceljs devuelve los valores con formato de hora como fecha (origen: 30/12/1899).
+    const minutos = (v: unknown) =>
+      Math.round(((v as Date).getTime() - Date.UTC(1899, 11, 30)) / 60000)
+    expect(minutos(h.getCell('A2').value)).toBe(90)
+    expect(minutos(h.getCell('A3').value)).toBe(3000)
+    expect(h.getCell('A4').value).toBeNull()
+  })
+
   it('una tabla sin filas deja solo el encabezado', async () => {
     const libro = await abrir(
       await generarLibroDeTablas([{ nombre: 'Vacía', columnas: ['A', 'B'], filas: [] }]),

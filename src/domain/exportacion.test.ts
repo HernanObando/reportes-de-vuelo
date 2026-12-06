@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  duracion,
+  esDuracion,
   nombreDeArchivoDeBases,
   nombreDeHojaExcel,
   TABLAS_EXPORTABLES,
@@ -35,5 +37,16 @@ describe('exportación', () => {
     expect(textoDeCelda(false)).toBe('No')
     expect(textoDeCelda(90)).toBe('90')
     expect(textoDeCelda('SKAR')).toBe('SKAR')
+    expect(textoDeCelda({ duracionMin: 3000 })).toBe('50:00')
+    expect(textoDeCelda({ duracionMin: 5 })).toBe('0:05')
+  })
+
+  it('un tiempo es null sin dato y se reconoce como tiempo', () => {
+    expect(duracion(null)).toBeNull()
+    expect(duracion(undefined)).toBeNull()
+    expect(duracion(90)).toEqual({ duracionMin: 90 })
+    expect(esDuracion({ duracionMin: 1 })).toBe(true)
+    expect(esDuracion(null)).toBe(false)
+    expect(esDuracion('x')).toBe(false)
   })
 })

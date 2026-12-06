@@ -5,7 +5,13 @@
  * contenido. Los números salen como números y los booleanos como Sí/No ya vienen del dominio.
  */
 import JSZip from 'jszip'
-import { nombreDeHojaExcel, type TablaDeDatos, type ValorDeCelda } from '@/domain/exportacion'
+import {
+  esDuracion,
+  nombreDeHojaExcel,
+  type TablaDeDatos,
+  type ValorDeCelda,
+} from '@/domain/exportacion'
+import { MINUTOS_POR_DIA } from '@/domain/tiempos'
 
 const ESPACIO_PRINCIPAL = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 const ESPACIO_RELACIONES = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -37,6 +43,10 @@ export function letraDeColumna(indice: number): string {
 function celda(valor: ValorDeCelda, referencia: string, estilo: number): string {
   const s = estilo ? ` s="${estilo}"` : ''
   if (valor === null) return ''
+  // Tiempo: fracción de día con formato [h]:mm (estilo 2), para que las sumas pasen de 24 h.
+  if (esDuracion(valor)) {
+    return `<c r="${referencia}" s="2"><v>${valor.duracionMin / MINUTOS_POR_DIA}</v></c>`
+  }
   if (typeof valor === 'number' && Number.isFinite(valor)) {
     return `<c r="${referencia}"${s}><v>${valor}</v></c>`
   }
@@ -45,7 +55,8 @@ function celda(valor: ValorDeCelda, referencia: string, estilo: number): string 
 }
 
 function largoDeTexto(valor: ValorDeCelda): number {
-  return valor === null ? 0 : String(valor).length
+  if (valor === null) return 0
+  return esDuracion(valor) ? 8 : String(valor).length
 }
 
 function xmlDeHoja(tabla: TablaDeDatos): string {
@@ -84,11 +95,12 @@ function xmlDeHoja(tabla: TablaDeDatos): string {
 const ESTILOS =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   `<styleSheet xmlns="${ESPACIO_PRINCIPAL}">` +
+  '<numFmts count="1"><numFmt numFmtId="164" formatCode="[h]:mm"/></numFmts>' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+  '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
   '</styleSheet>'
 
 /** Nombres de hoja únicos (Excel no admite dos iguales, sin distinguir mayúsculas). */

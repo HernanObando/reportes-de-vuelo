@@ -1,6 +1,6 @@
 # ADR-0013 — Estadísticas, exportación, respaldos y limpieza (Fase 8.1)
 
-Estado: aceptada, **pendiente de la prueba manual de Darío**. Sigue [ADR-0005](ADR-0005-patron-pantallas.md) y
+Estado: aceptada y **aprobada por Darío** tras su prueba manual (ver «Revisión de Darío»). Sigue [ADR-0005](ADR-0005-patron-pantallas.md) y
 [ADR-0012](ADR-0012-festivos-cartas-y-archivo.md). La **restauración de respaldos no se hizo**: queda a
 decisión de Duvan (ver «Restaurar un respaldo»). La importación de los Excel antiguos es la Fase 8.2.
 
@@ -167,7 +167,7 @@ Con `npm run dev` y las cuentas de prueba:
 - El respaldo lee todas las tablas desde el navegador del admin, por páginas de 1000 filas. Con muchos años de
   datos (sobre todo la auditoría) puede tardar y pesar bastante.
 - La descarga de la lista de respaldos usa una URL firmada de 60 segundos, como el resto de archivos.
-- Los tiempos de «Bases de datos» van en minutos (la base los guarda así); «Estadísticas» los muestra en H:MM.
+- Los tiempos de «Bases de datos» van en H:MM, en pantalla y en el Excel (ver «Revisión de Darío»).
 
 ## Pendiente
 
@@ -175,3 +175,16 @@ Con `npm run dev` y las cuentas de prueba:
 - Decisión de Duvan sobre la restauración (A, B o C) y sobre blindar la Limpieza también en la base.
 - Confirmar en qué plan de Supabase está el proyecto.
 - Fase 8.2: importar los Excel antiguos.
+
+## Revisión de Darío (6 de diciembre de 2026)
+
+La prueba manual salió bien: estadísticas, bases de datos, exportar a Excel, respaldo descargado y limpieza
+visible solo para el admin (no se borró nada). **Fase 8.1 aprobada.** Decisiones:
+
+1. **Plan de Supabase: FREE** (sin copias automáticas). En la **Fase 9** se decide si pasar a Pro o hacer un
+   respaldo manual periódico. Mientras tanto, el respaldo de la pantalla Respaldos es la única copia.
+2. **Restauración:** se recomienda A + C; sigue **pendiente de Duvan**.
+3. **Limpieza blindada en la base:** no por ahora; pendiente de Duvan.
+4. **Tiempos en Bases de datos:** todos en **H:MM**, en pantalla y en el Excel exportado, sin columnas de
+   minutos. En el Excel son un valor de tiempo (fracción de día) con formato `[h]:mm`, así que suman bien
+   pasando de 24 h. El **respaldo JSON se mantiene en minutos** (es técnico).

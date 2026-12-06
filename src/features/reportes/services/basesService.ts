@@ -3,7 +3,12 @@
  * verlas y exportarlas a Excel (un libro, una hoja por tabla). Solo lectura. La seguridad la
  * pone la base (RLS): el director y el admin leen todo. Lanza ErrorDeDatos en español.
  */
-import { nombreDeArchivoDeBases, type TablaDeDatos, type ValorDeCelda } from '@/domain/exportacion'
+import {
+  duracion,
+  nombreDeArchivoDeBases,
+  type TablaDeDatos,
+  type ValorDeCelda,
+} from '@/domain/exportacion'
 import { fechaEnBogota } from '@/domain/tiempos'
 import { supabase } from '@/lib/supabase'
 import { leerTodas } from './lecturas'
@@ -75,10 +80,10 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
         'Apagado',
         'Despegue',
         'Aterrizaje',
-        'Tiempo total (min)',
-        'Tiempo de vuelo (min)',
-        'Visual (min)',
-        'Instrumentos (min)',
+        'Tiempo total',
+        'Tiempo de vuelo',
+        'Visual',
+        'Instrumentos',
         'Tipo de vuelo',
         'Otro tipo',
         'Operador',
@@ -104,10 +109,10 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
         hora(v.hora_apagado),
         hora(v.hora_despegue),
         hora(v.hora_aterrizaje),
-        celda(v.tiempo_total_min),
-        celda(v.tiempo_vuelo_min),
-        celda(v.tiempo_visual_min),
-        celda(v.tiempo_instrumentos_min),
+        duracion(v.tiempo_total_min as number),
+        duracion(v.tiempo_vuelo_min as number),
+        duracion(v.tiempo_visual_min as number | null),
+        duracion(v.tiempo_instrumentos_min as number | null),
         celda(v.tipo_vuelo),
         celda(v.tipo_vuelo_otro),
         celda(v.operador),
@@ -138,17 +143,17 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
       columnas: [
         'Matrícula',
         'Modelo',
-        'Intervalo de servicio (min)',
-        'Horas iniciales (min)',
-        'Servicio base (min)',
+        'Intervalo de servicio',
+        'Horas iniciales',
+        'Servicio base',
         'Activa',
       ],
       filas: aeronaves.map((a) => [
         celda(a.matricula),
         celda(a.modelo),
-        celda(a.intervalo_servicio_min),
-        celda(a.horas_iniciales_min),
-        celda(a.servicio_base_min),
+        duracion(a.intervalo_servicio_min as number),
+        duracion(a.horas_iniciales_min as number),
+        duracion(a.servicio_base_min as number),
         celda(a.activa),
       ]),
     },
@@ -164,11 +169,11 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
     },
     {
       nombre: 'Horas importadas',
-      columnas: ['Fecha', 'Tripulante', 'Minutos', 'Fuente'],
+      columnas: ['Fecha', 'Tripulante', 'Tiempo', 'Fuente'],
       filas: importadas.map((h) => [
         celda(h.fecha),
         nombreDe(h.tripulante_id),
-        celda(h.minutos),
+        duracion(h.minutos as number),
         celda(h.fuente),
       ]),
     },

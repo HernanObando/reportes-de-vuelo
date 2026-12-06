@@ -86,15 +86,28 @@ describe('consultarBases', () => {
     expect(vuelos.filas[0][c('Copiloto')]).toBe('PRUEBA Copiloto')
     expect(vuelos.filas[0][c('Encendido')]).toBe('08:00')
     expect(vuelos.filas[0][c('Apagado')]).toBe('09:30')
-    expect(vuelos.filas[0][c('Tiempo total (min)')]).toBe(90)
+    expect(vuelos.filas[0][c('Tiempo total')]).toEqual({ duracionMin: 90 })
+    expect(vuelos.filas[0][c('Visual')]).toBeNull()
     // Sin copiloto ni horas: celdas vacías; matrícula desconocida: el id.
     expect(vuelos.filas[1][c('Copiloto')]).toBeNull()
     expect(vuelos.filas[1][c('Encendido')]).toBeNull()
     expect(vuelos.filas[1][c('Matrícula')]).toBe('otra')
     expect(tripulantes.filas.map((f) => f[0])).toEqual(['PRUEBA Copiloto', 'PRUEBA Piloto'])
-    expect(aeronaves.filas[0]).toEqual(['HK900', 'C208', 3000, 0, 120, true])
+    expect(aeronaves.filas[0]).toEqual([
+      'HK900',
+      'C208',
+      { duracionMin: 3000 },
+      { duracionMin: 0 },
+      { duracionMin: 120 },
+      true,
+    ])
     expect(programacion.filas[0]).toEqual(['2026-12-04', 'PRUEBA Piloto', 'vuelo', null])
-    expect(importadas.filas[0]).toEqual(['2026-11-04', 'PRUEBA Piloto', 60, 'Excel'])
+    expect(importadas.filas[0]).toEqual([
+      '2026-11-04',
+      'PRUEBA Piloto',
+      { duracionMin: 60 },
+      'Excel',
+    ])
     expect(aeropuertos.filas[0]).toEqual(['SKAR', 'El Edén, Armenia', true])
   })
 
