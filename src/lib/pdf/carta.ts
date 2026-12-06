@@ -120,9 +120,13 @@ export const MEDIDAS_CARTA = {
 
 const NEGRO: Rgb = [0, 0, 0]
 
+/** El espacio no separable se dibuja y se mide como un espacio común. */
+const sinNoSeparable = (t: string): string => t.replace(/\u00A0/g, ' ')
+
 /** Divide el texto en renglones que caben en `ancho` (sin partir palabras). */
 export function renglones(texto: string, ancho: number, medir: (t: string) => number): string[][] {
-  const palabras = texto.split(/\s+/).filter(Boolean)
+  // Solo los espacios comunes separan palabras: el espacio no separable (U+00A0) las une.
+  const palabras = texto.split(/[ \t\r\n\f\v]+/).filter(Boolean)
   const lineas: string[][] = []
   let actual: string[] = []
   for (const palabra of palabras) {
@@ -153,7 +157,7 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
     variante: Variante,
     tamano: number,
     color = NEGRO,
-  ) => pagina.textos.push({ texto: t, x, y, tamano, variante, color })
+  ) => pagina.textos.push({ texto: sinNoSeparable(t), x, y, tamano, variante, color })
 
   const nuevaPagina = () => {
     pagina = { textos: [], lineas: [], rellenos: [] }
@@ -183,7 +187,7 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
   }
 
   const parrafo = (t: string) => {
-    const medir = (s: string) => m.ancho(s, CUERPO, M.tamano)
+    const medir = (s: string) => m.ancho(sinNoSeparable(s), CUERPO, M.tamano)
     const lineas = renglones(t, anchoUtil, medir)
     lineas.forEach((palabras, i) => {
       const y = siguiente(i === 0 ? M.interlinea * 2 : M.interlinea)

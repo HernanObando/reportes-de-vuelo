@@ -74,6 +74,34 @@ describe('carta en PDF: plano', () => {
     expect(renglones('palabralarguísima', 3, medir)).toEqual([['palabralarguísima']])
   })
 
+  it('el espacio no separable une las palabras: «Capt.» nunca queda solo al final de un renglón', () => {
+    const medir = (s: string) => s.length
+    expect(renglones('uno Capt.\u00A0NOMBRE dos', 12, medir)).toEqual([
+      ['uno'],
+      ['Capt.\u00A0NOMBRE'],
+      ['dos'],
+    ])
+    // Con cualquier largo de nombre, en el plan nunca hay un «Capt.» suelto ni queda el carácter.
+    for (let k = 0; k < 60; k++) {
+      const c = cartaDeCertificacion(
+        compania,
+        {
+          nombre: 'A'.repeat(k) + ' Piloto',
+          documento: '79.000.000',
+          licencias: [],
+          desde: '2026-12-01',
+          hasta: '2026-12-31',
+        },
+        [{ aeronave: 'HK900', matricula: 'HK900', totalMin: 60 }],
+        { hoy: '2026-12-05' },
+      )
+      for (const pagina of planDeCarta(c, metricas)) {
+        expect(pagina.textos.some((t) => t.texto === 'Capt.')).toBe(false)
+        expect(pagina.textos.some((t) => t.texto.includes('\u00A0'))).toBe(false)
+      }
+    }
+  })
+
   it('encabezado como la carta de Word: fecha a la derecha, destinatario, ciudad y asunto', () => {
     const [pagina, ...resto] = planDeCarta(certificacion(), metricas)
     expect(resto).toEqual([])

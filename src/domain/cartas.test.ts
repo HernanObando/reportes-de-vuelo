@@ -174,14 +174,14 @@ describe('certificación de horas', () => {
         true,
       ),
     ).toBe(
-      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt. PRUEBA PILOTO, identificado(a) con documento de identidad No. 79.000.000, titular de la licencia PCA No. 1234, registró las siguientes horas de vuelo por aeronave entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía:',
+      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt.\u00A0PRUEBA PILOTO, identificado(a) con documento de identidad No. 79.000.000, titular de la licencia PCA No. 1234, registró las siguientes horas de vuelo por aeronave entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía:',
     )
     const sinDatos = parrafoDeCertificacion(
       { ...base, compania: ' ', documento: null, licencias: [] },
       true,
     )
     expect(sinDatos).toContain(
-      'Operaciones de la compañía certifica que el Capt. PRUEBA PILOTO, registró las siguientes horas de vuelo por aeronave',
+      'Operaciones de la compañía certifica que el Capt.\u00A0PRUEBA PILOTO, registró las siguientes horas de vuelo por aeronave',
     )
     expect(sinDatos).not.toMatch(/Capitán|Copiloto|piloto /)
   })
@@ -193,7 +193,7 @@ describe('certificación de horas', () => {
         false,
       ),
     ).toBe(
-      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt. ANA, identificado(a) con documento de identidad No. 1, no registró horas de vuelo entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía.',
+      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt.\u00A0ANA, identificado(a) con documento de identidad No. 1, no registró horas de vuelo entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía.',
     )
   })
 

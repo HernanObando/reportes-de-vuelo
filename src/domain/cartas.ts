@@ -216,7 +216,8 @@ export function parrafoDeCertificacion(d: DatosDeCertificacion, conHoras: boolea
   const periodo = `entre el ${fechaLarga(d.desde)} y el ${fechaLarga(d.hasta)}`
   return (
     `Por medio de la presente, la Dirección de Operaciones de ${compania} certifica que el ` +
-    `${PREFIJO_DEL_PARRAFO} ${d.nombre.trim().toUpperCase()}` +
+    // Espacio no separable: «Capt.» nunca queda solo al final de un renglón.
+    `${PREFIJO_DEL_PARRAFO}\u00A0${d.nombre.trim().toUpperCase()}` +
     (documento ? `, identificado(a) con documento de identidad No. ${documento}` : '') +
     (licencias ? `, titular de la licencia ${licencias}` : '') +
     (conHoras
