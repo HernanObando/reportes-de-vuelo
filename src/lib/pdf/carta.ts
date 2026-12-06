@@ -105,12 +105,6 @@ export const MEDIDAS_CARTA = {
     compania: 13.4,
     tamano: 10.5,
   },
-  /**
-   * Firma compacta (decisión de Darío, certificación con horas por aeronave): solo cuando la
-   * carta lo pide y el cierre no cabe en la página con las medidas de Word. «Cordialmente,» a dos
-   * renglones del texto de atención y 2 cm para firmar.
-   */
-  firmaCompacta: { despedida: 26.8, linea: 56.7 },
   /** Pie: nombre a la izquierda, dirección al centro (más abajo) y web a la derecha. */
   pie: { y: 72.4, yCentro: 66.5, tamano: 9, color: [0x5e / 255, 0x5e / 255, 0x56 / 255] as Rgb },
   /** Tablas (prototipo `cartaPDF`). */
@@ -303,21 +297,13 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
   for (const b of c.bloques) bloque(b)
 
   // --- Cierre y firma: si no caben con el texto de atención, pasan juntos a otra página ---
-  // (la certificación prueba antes con la firma compacta).
-  type Firma = Record<'despedida' | 'linea' | 'nombre' | 'cargo' | 'compania' | 'tamano', number>
-  const normal: Firma = M.firma
-  const compacta: Firma = { ...normal, ...M.firmaCompacta }
-  const altoDe = (f: Firma) => f.despedida + f.linea + f.nombre + f.cargo + f.compania
+  const F = M.firma
+  const altoDeLaFirma = F.despedida + F.linea + F.nombre + F.cargo + F.compania
   const lineasDeAtencion = renglones(c.atencion, anchoUtil, (s) => m.ancho(s, CUERPO, M.tamano))
   const altoDeAtencion = M.interlinea * (lineasDeAtencion.length + 1)
-  const cabe = (f: Firma) => cursor - altoDeAtencion - altoDe(f) >= M.limiteInferior
-  let F = normal
-  if (!cabe(normal)) {
-    if (c.firmaCompactaSiHaceFalta && cabe(compacta)) F = compacta
-    else {
-      nuevaPagina()
-      cursor = M.yFecha + M.interlinea * 2
-    }
+  if (cursor - altoDeAtencion - altoDeLaFirma < M.limiteInferior) {
+    nuevaPagina()
+    cursor = M.yFecha + M.interlinea * 2
   }
   parrafo(c.atencion)
   let yFirma = cursor - F.despedida

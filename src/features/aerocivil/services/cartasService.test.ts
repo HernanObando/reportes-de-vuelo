@@ -127,7 +127,7 @@ describe('certificación de horas', () => {
     await expect(consultarTripulantesCertificables()).rejects.toThrow()
   })
 
-  it('PDF con el tiempo total como piloto, como copiloto y total del periodo', async () => {
+  it('PDF con las horas voladas por aeronave (como piloto o copiloto) y su total', async () => {
     sembrar()
     servirLetras()
     const tripulantes = await consultarTripulantesCertificables()
@@ -145,22 +145,31 @@ describe('certificación de horas', () => {
       'A quien corresponda',
       'CAPT. PRUEBA PILOTO',
       '79.000.000,',
+      'el Capt. PRUEBA PILOTO,',
       'PCA No. 1234,',
-      'Como piloto 1:44',
-      'Como copiloto 1:01',
+      'registró las siguientes horas de vuelo por aeronave entre el 1 de diciembre de 2026',
+      'Aeronave Horas voladas (H:MM)',
+      'HK900 · B200 1:01',
+      'HK901 · C208B 1:44',
       'Total 2:45',
-      'Las horas registradas se discriminan por aeronave así:',
-      'Aeronave Como piloto Como copiloto Total',
-      'HK900 · B200 0:00 1:01 1:01',
-      'HK901 · C208B 1:44 0:00 1:44',
-      'Total 1:44 1:01 2:45',
       'La presente certificación se expide el 5 de diciembre de 2026.',
       'CAPT. JUAN DIRECTOR',
       'www.prueba.com.co',
     ]) {
       expect(texto.replace(/\s+/g, ' ')).toContain(parte)
     }
-    expect(texto).not.toMatch(/vuelo\(s\)|incluye/)
+    expect(texto).not.toMatch(/Capitán|Copiloto|Como piloto|discriminan|vuelo\(s\)|incluye/)
+    // Sin vuelos en el periodo: el texto lo dice y no hay cuadro.
+    const sinHoras = await generarCertificacion(
+      { tripulanteId: 'p1', desde: '2026-10-01', hasta: '2026-10-31', destinatario: '' },
+      tripulantes,
+      new Date('2026-12-05T15:00:00Z'),
+    )
+    const textoSinHoras = (await leerPdf(sinHoras.datos)).textos[0].join(' ').replace(/\s+/g, ' ')
+    expect(textoSinHoras).toContain(
+      'no registró horas de vuelo entre el 1 de octubre de 2026 y el 31 de octubre de 2026',
+    )
+    expect(textoSinHoras).not.toContain('Horas voladas')
   }, 60_000)
 
   it('periodo inválido, sin tripulante o sin configuración: error en español', async () => {

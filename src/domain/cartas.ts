@@ -6,8 +6,8 @@
  *
  * Decisiones de Darío (prompt de la Fase 7.3, sobre el prototipo):
  * - La certificación usa el TIEMPO TOTAL (encendido a apagado), la base de horas de la
- *   compañía (ADR-0002): una tabla como piloto, como copiloto y total, y debajo las mismas
- *   horas por aeronave (cambio de Darío tras la revisión de la 7.3), sin cantidad de vuelos.
+ *   compañía (ADR-0002), en un solo cuadro de horas voladas por aeronave, sin la posición ni la
+ *   cantidad de vuelos (cambio de Darío tras la revisión de la 7.3).
  * - La estadística por tripulante muestra vuelos, tiempo total y tiempo de vuelo.
  */
 import type { VueloParaHoras } from './horas'
@@ -77,18 +77,15 @@ function paraArchivo(texto: string): string {
 
 // --- Certificación de horas -----------------------------------------------------------------
 
+/** Cargo del tripulante que se puede certificar (para elegirlo; la carta no lo menciona). */
 export type CargoCertificado = 'piloto' | 'copiloto'
 
 /**
- * Prefijo del nombre en el asunto: «CAPT.» para pilotos y copilotos, como «Capt.» en los libros de
- * Excel (decisión de Darío, revisión de la 7.3).
+ * «Capt.» antes del nombre de todos, pilotos y copilotos, como en los libros de Excel: la carta
+ * no menciona la posición (decisiones de Darío, revisión de la 7.3).
  */
 const PREFIJO_DEL_ASUNTO = 'CAPT.'
-/** Cargo en el párrafo de la certificación. */
-const CARGO_EN_EL_TEXTO: Record<CargoCertificado, string> = {
-  piloto: 'Capitán',
-  copiloto: 'Copiloto',
-}
+const PREFIJO_DEL_PARRAFO = 'Capt.'
 
 export interface Periodo {
   desde: string
@@ -109,29 +106,7 @@ export function errorDelPeriodo({ desde, hasta }: Periodo): string | null {
   return null
 }
 
-export interface HorasCertificadas {
-  comoPilotoMin: number
-  comoCopilotoMin: number
-  totalMin: number
-}
-
-/** Tiempo total del tripulante en el periodo (fechas incluidas), como piloto y como copiloto. */
-export function horasCertificadas(
-  vuelos: readonly VueloParaHoras[],
-  tripulanteId: string,
-  { desde, hasta }: Periodo,
-): HorasCertificadas {
-  let comoPilotoMin = 0
-  let comoCopilotoMin = 0
-  for (const v of vuelos) {
-    if (v.fecha < desde || v.fecha > hasta) continue
-    if (v.pilotoId === tripulanteId) comoPilotoMin += v.tiempoTotalMin
-    else if (v.copilotoId === tripulanteId) comoCopilotoMin += v.tiempoTotalMin
-  }
-  return { comoPilotoMin, comoCopilotoMin, totalMin: comoPilotoMin + comoCopilotoMin }
-}
-
-/** Vuelo de la certificación: además, la aeronave (para el cuadro por aeronave). */
+/** Vuelo de la certificación: fecha, tripulantes, tiempo total y aeronave. */
 export interface VueloCertificado extends VueloParaHoras {
   aeronaveId: string
 }
@@ -142,65 +117,58 @@ export interface AeronaveDeLaCarta {
   modelo: string | null
 }
 
-/** Horas del tripulante en una aeronave durante el periodo. */
-export interface HorasDeAeronave extends HorasCertificadas {
+/** Horas voladas por el tripulante en una aeronave durante el periodo. */
+export interface HorasDeAeronave {
   /** "HK900 · B200" (solo la matrícula si no tiene modelo). */
   aeronave: string
   matricula: string
+  /** Tiempo total (encendido a apagado) de sus vuelos, como piloto o como copiloto. */
+  totalMin: number
 }
 
 /**
- * Horas del tripulante por aeronave en el periodo (fechas incluidas), con el mismo criterio que
- * `horasCertificadas`: la suma de las filas da su total. Solo aeronaves con horas, por matrícula.
- * Una aeronave que no está en `aeronaves` se muestra con su id (no se inventa la matrícula).
+ * Horas voladas por el tripulante en cada aeronave en el periodo (fechas incluidas): suma el
+ * tiempo total de los vuelos en los que fue piloto o copiloto, sin distinguir la posición. Solo
+ * aeronaves con horas, por matrícula. Una aeronave que no está en `aeronaves` se muestra con su
+ * id (no se inventa la matrícula).
  */
 export function horasPorAeronave(
   vuelos: readonly VueloCertificado[],
   tripulanteId: string,
-  periodo: Periodo,
+  { desde, hasta }: Periodo,
   aeronaves: ReadonlyMap<string, AeronaveDeLaCarta>,
 ): HorasDeAeronave[] {
-  const porId = new Map<string, VueloCertificado[]>()
+  const minutos = new Map<string, number>()
   for (const v of vuelos) {
-    const deLaAeronave = porId.get(v.aeronaveId) ?? []
-    deLaAeronave.push(v)
-    porId.set(v.aeronaveId, deLaAeronave)
+    if (v.fecha < desde || v.fecha > hasta) continue
+    if (v.pilotoId !== tripulanteId && v.copilotoId !== tripulanteId) continue
+    minutos.set(v.aeronaveId, (minutos.get(v.aeronaveId) ?? 0) + v.tiempoTotalMin)
   }
   const filas: HorasDeAeronave[] = []
-  for (const [id, deLaAeronave] of porId) {
-    const horas = horasCertificadas(deLaAeronave, tripulanteId, periodo)
-    if (horas.totalMin <= 0) continue
+  for (const [id, totalMin] of minutos) {
+    if (totalMin <= 0) continue
     const datos = aeronaves.get(id)
     const matricula = datos?.matricula.trim() || id
     const modelo = datos?.modelo?.trim()
-    filas.push({ ...horas, matricula, aeronave: modelo ? `${matricula} · ${modelo}` : matricula })
+    filas.push({ matricula, totalMin, aeronave: modelo ? `${matricula} · ${modelo}` : matricula })
   }
   return filas.sort((a, b) => a.matricula.localeCompare(b.matricula, 'es', { numeric: true }))
 }
 
-/** Suma de las filas por aeronave (la fila «Total» del cuadro). */
-export function totalPorAeronave(filas: readonly HorasDeAeronave[]): HorasCertificadas {
-  const comoPilotoMin = filas.reduce((suma, f) => suma + f.comoPilotoMin, 0)
-  const comoCopilotoMin = filas.reduce((suma, f) => suma + f.comoCopilotoMin, 0)
-  return { comoPilotoMin, comoCopilotoMin, totalMin: comoPilotoMin + comoCopilotoMin }
-}
+/** Total de horas del cuadro (la fila «Total»). */
+export const totalDeHoras = (filas: readonly HorasDeAeronave[]): number =>
+  filas.reduce((suma, f) => suma + f.totalMin, 0)
 
-export const TEXTO_POR_AERONAVE = 'Las horas registradas se discriminan por aeronave así:'
-
-/** Cuadro «Horas por aeronave»: aeronave, como piloto, como copiloto y total, con fila de total. */
-export function tablaPorAeronave(filas: readonly HorasDeAeronave[]): TablaDeCarta {
-  const total = totalPorAeronave(filas)
-  const fila = (nombre: string, h: HorasCertificadas) => [
-    nombre,
-    formatearDuracion(h.comoPilotoMin),
-    formatearDuracion(h.comoCopilotoMin),
-    formatearDuracion(h.totalMin),
-  ]
+/** Cuadro de la certificación: aeronave y horas voladas (H:MM), con la fila «Total» en negrita. */
+export function tablaDeCertificacion(filas: readonly HorasDeAeronave[]): TablaDeCarta {
   return {
-    encabezados: ['Aeronave', 'Como piloto', 'Como copiloto', 'Total'],
-    filas: [...filas.map((f) => fila(f.aeronave, f)), fila('Total', total)],
-    anchos: [0.4, 0.2, 0.2, 0.2],
-    alineacion: ['izquierda', 'derecha', 'derecha', 'derecha'],
+    encabezados: ['Aeronave', 'Horas voladas (H:MM)'],
+    filas: [
+      ...filas.map((f) => [f.aeronave, formatearDuracion(f.totalMin)]),
+      ['Total', formatearDuracion(totalDeHoras(filas))],
+    ],
+    anchos: [0.65, 0.35],
+    alineacion: ['izquierda', 'derecha'],
     ultimaEnNegrita: true,
   }
 }
@@ -213,7 +181,6 @@ export interface Licencia {
 export interface DatosDeCertificacion extends Periodo {
   compania: string
   nombre: string
-  cargo: CargoCertificado
   documento: string | null
   licencias: readonly Licencia[]
 }
@@ -230,7 +197,7 @@ export function textoDeLicencias(licencias: readonly Licencia[]): string {
     .join(', ')
 }
 
-export function asuntoDeCertificacion(d: Pick<DatosDeCertificacion, 'nombre' | 'cargo'> & Periodo) {
+export function asuntoDeCertificacion(d: Pick<DatosDeCertificacion, 'nombre'> & Periodo) {
   return [
     'CERTIFICACIÓN DE HORAS DE VUELO',
     `${PREFIJO_DEL_ASUNTO} ${d.nombre.trim().toUpperCase()}`,
@@ -238,38 +205,30 @@ export function asuntoDeCertificacion(d: Pick<DatosDeCertificacion, 'nombre' | '
   ].join(' - ')
 }
 
-/** Párrafo con el nombre, el documento de identidad y la licencia (si están registrados). */
-export function parrafoDeCertificacion(d: DatosDeCertificacion): string {
+/**
+ * Párrafo con el nombre, el documento de identidad y la licencia (si están registrados). Con
+ * horas, presenta el cuadro por aeronave; sin horas, dice que no registró horas en el periodo.
+ */
+export function parrafoDeCertificacion(d: DatosDeCertificacion, conHoras: boolean): string {
   const compania = d.compania.trim() || 'la compañía'
   const documento = d.documento?.trim()
   const licencias = textoDeLicencias(d.licencias)
+  const periodo = `entre el ${fechaLarga(d.desde)} y el ${fechaLarga(d.hasta)}`
   return (
     `Por medio de la presente, la Dirección de Operaciones de ${compania} certifica que el ` +
-    `${CARGO_EN_EL_TEXTO[d.cargo]} ${d.nombre.trim().toUpperCase()}` +
+    `${PREFIJO_DEL_PARRAFO} ${d.nombre.trim().toUpperCase()}` +
     (documento ? `, identificado(a) con documento de identidad No. ${documento}` : '') +
     (licencias ? `, titular de la licencia ${licencias}` : '') +
-    `, registró las siguientes horas de vuelo entre el ${fechaLarga(d.desde)} y el ` +
-    `${fechaLarga(d.hasta)}, de acuerdo con los reportes de vuelo de la compañía:`
+    (conHoras
+      ? `, registró las siguientes horas de vuelo por aeronave ${periodo}, de acuerdo con los ` +
+        `reportes de vuelo de la compañía:`
+      : `, no registró horas de vuelo ${periodo}, de acuerdo con los reportes de vuelo de la ` +
+        `compañía.`)
   )
 }
 
 export const textoDeExpedicion = (hoy: string): string =>
   `La presente certificación se expide el ${fechaLarga(hoy)}.`
-
-/** Filas de la tabla de la certificación (horas en H:MM). */
-export function tablaDeCertificacion(horas: HorasCertificadas): TablaDeCarta {
-  return {
-    encabezados: ['Concepto', 'Horas (H:MM)'],
-    filas: [
-      ['Como piloto', formatearDuracion(horas.comoPilotoMin)],
-      ['Como copiloto', formatearDuracion(horas.comoCopilotoMin)],
-      ['Total', formatearDuracion(horas.totalMin)],
-    ],
-    anchos: [0.65, 0.35],
-    alineacion: ['izquierda', 'derecha'],
-    ultimaEnNegrita: true,
-  }
-}
 
 export const nombreDeArchivoDeCertificacion = (nombre: string, { desde, hasta }: Periodo) =>
   `CERTIFICACION_HORAS_${paraArchivo(nombre)}_${desde}_${hasta}.pdf`
@@ -463,11 +422,6 @@ export interface ContenidoDeCarta {
   despedida: string
   firma: { nombre: string; cargo: string; compania: string }
   pie: { izquierda: string; centro: string; derecha: string }
-  /**
-   * Si el cierre no cabe en la página, primero se acortan los espacios de la firma antes de
-   * pasarlo a otra página (certificación, decisión de Darío; la estadística no).
-   */
-  firmaCompactaSiHaceFalta: boolean
 }
 
 function carta(
@@ -476,7 +430,6 @@ function carta(
   destinatario: string[],
   asunto: string,
   bloques: BloqueDeCarta[],
-  firmaCompactaSiHaceFalta = false,
 ): ContenidoDeCarta {
   return {
     fecha: lineaDeFecha(c.ciudad, hoy),
@@ -494,37 +447,31 @@ function carta(
       compania: c.nombre.trim(),
     },
     pie: { izquierda: c.nombre.trim(), centro: c.direccion.trim(), derecha: c.web.trim() },
-    firmaCompactaSiHaceFalta,
   }
 }
 
 /**
- * Carta de certificación. Debajo del cuadro de horas va el cuadro por aeronave con su frase
- * (si el tripulante no tiene horas en el periodo, no hay aeronaves y no va).
+ * Carta de certificación: párrafo, cuadro de horas por aeronave y expedición. Sin horas en el
+ * periodo no hay cuadro: el párrafo dice que no registró horas.
  */
 export function cartaDeCertificacion(
   c: CompaniaDeLaCarta,
   d: Omit<DatosDeCertificacion, 'compania'>,
-  horas: HorasCertificadas,
   porAeronave: readonly HorasDeAeronave[],
   opciones: { hoy: string; destinatario?: string | null },
 ): ContenidoDeCarta {
   const datos = { ...d, compania: c.nombre }
-  const cuadroPorAeronave: BloqueDeCarta[] = porAeronave.length
-    ? [{ parrafo: TEXTO_POR_AERONAVE }, { tabla: tablaPorAeronave(porAeronave) }]
-    : []
+  const conHoras = porAeronave.length > 0
   return carta(
     c,
     opciones.hoy,
     lineasDeDestinatario(opciones.destinatario, DESTINATARIO_DE_CERTIFICACION),
     asuntoDeCertificacion(datos),
     [
-      { parrafo: parrafoDeCertificacion(datos) },
-      { tabla: tablaDeCertificacion(horas) },
-      ...cuadroPorAeronave,
+      { parrafo: parrafoDeCertificacion(datos, conHoras) },
+      ...(conHoras ? [{ tabla: tablaDeCertificacion(porAeronave) }] : []),
       { parrafo: textoDeExpedicion(opciones.hoy) },
     ],
-    true,
   )
 }
 

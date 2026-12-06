@@ -41,21 +41,16 @@ const certificacion = (): ContenidoDeCarta =>
     compania,
     {
       nombre: 'PRUEBA Piloto',
-      cargo: 'piloto',
       documento: '79.000.000',
       licencias: [{ tipo: 'PCA', numero: '1234' }],
       desde: '2026-12-01',
       hasta: '2026-12-31',
     },
-    { comoPilotoMin: 754, comoCopilotoMin: 61, totalMin: 815 },
+    // Tres aeronaves: el máximo que Darío pidió en una página.
     [
-      {
-        aeronave: 'HK900 · B200',
-        matricula: 'HK900',
-        comoPilotoMin: 754,
-        comoCopilotoMin: 61,
-        totalMin: 815,
-      },
+      { aeronave: 'HK900 · B200', matricula: 'HK900', totalMin: 754 },
+      { aeronave: 'HK901 · C208B', matricula: 'HK901', totalMin: 61 },
+      { aeronave: 'HK1000', matricula: 'HK1000', totalMin: 30 },
     ],
     { hoy: '2026-12-05' },
   )
@@ -117,27 +112,21 @@ describe('carta en PDF: plano', () => {
       const fin = ultima.x + ultima.texto.length * 11 * 0.5
       if (fin > 400) expect(fin).toBeCloseTo(MEDIDAS_CARTA.ancho - MEDIDAS_CARTA.margen, 6)
     }
-    // Cuadro de horas y cuadro por aeronave, con el total en negrita y el encabezado con fondo.
-    expect(pagina.rellenos).toHaveLength(2)
-    expect(buscar(pagina, 'Las horas registradas se discriminan por aeronave así:').variante).toBe(
-      CUERPO,
-    )
+    // Un solo cuadro (aeronave y horas voladas) con el total en negrita y el encabezado con fondo.
+    expect(pagina.rellenos).toHaveLength(1)
+    expect(buscar(pagina, 'Horas voladas (H:MM)').variante).toBe(CUERPO_NEGRITA)
     expect(buscar(pagina, 'HK900 · B200').variante).toBe(CUERPO)
-    // Copiloto: en el primer cuadro, en la fila de HK900 y en la fila Total del segundo.
-    expect(pagina.textos.filter((t) => t.texto === '1:01')).toHaveLength(3)
-    expect(pagina.textos.filter((t) => t.texto === '13:35')).toHaveLength(3)
-    expect(buscar(pagina, 'Total').variante).toBe(CUERPO_NEGRITA)
-    expect(buscar(pagina, '13:35').variante).toBe(CUERPO_NEGRITA)
     expect(buscar(pagina, '12:34').variante).toBe(CUERPO)
-    expect(pagina.textos.some((t) => t.texto.includes('vuelo(s)'))).toBe(false)
+    expect(buscar(pagina, 'Total').variante).toBe(CUERPO_NEGRITA)
+    expect(buscar(pagina, '14:05').variante).toBe(CUERPO_NEGRITA)
+    const todo = pagina.textos.map((t) => t.texto).join(' ')
+    expect(todo).not.toMatch(/Capitán|Copiloto|Como piloto|discriminan|vuelo\(s\)/)
     // Firma: «Cordialmente,» y nombre en Liberation Sans; cargo y compañía en Carlito negrita.
     const despedida = buscar(pagina, 'Cordialmente,')
     expect([despedida.variante, despedida.tamano]).toEqual([FIRMA, 10.5])
     const nombre = buscar(pagina, 'CAPT. JUAN DIRECTOR')
     expect([nombre.variante, nombre.tamano]).toEqual([FIRMA_NEGRITA, 10.5])
-    // Con las métricas de la prueba (más anchas que Carlito) esta carta usa la firma compacta;
-    // las medidas normales se prueban en «primero la firma compacta; si tampoco, otra página».
-    expect(nombre.y).toBeCloseTo(despedida.y - MEDIDAS_CARTA.firmaCompacta.linea - 12, 6)
+    expect(nombre.y).toBeCloseTo(despedida.y - 84.6 - 12, 6)
     expect(buscar(pagina, 'DIRECTOR DE OPERACIONES').variante).toBe(CUERPO_NEGRITA)
     expect(buscar(pagina, 'Compañía de Prueba S.A.S.').variante).toBe(CUERPO_NEGRITA)
   })
@@ -168,86 +157,17 @@ describe('carta en PDF: plano', () => {
       vacia,
       {
         nombre: 'X',
-        cargo: 'piloto',
         documento: null,
         licencias: [],
         desde: '2026-12-01',
         hasta: '2026-12-31',
       },
-      { comoPilotoMin: 0, comoCopilotoMin: 0, totalMin: 0 },
       [],
       { hoy: '2026-12-05' },
     )
     const [pagina] = planDeCarta(c, metricas)
     expect(pagina.textos.filter((t) => t.tamano === 9)).toEqual([])
     expect(pagina.textos.filter((t) => t.variante === FIRMA_NEGRITA)).toEqual([])
-  })
-
-  it('certificación: si el cierre no cabe, primero la firma compacta; si tampoco, otra página', () => {
-    const conAeronaves = (n: number): ContenidoDeCarta => {
-      const filas = Array.from({ length: n }, (_, i) => ({
-        aeronave: `HK${900 + i} · B200`,
-        matricula: `HK${900 + i}`,
-        comoPilotoMin: 60,
-        comoCopilotoMin: 0,
-        totalMin: 60,
-      }))
-      return cartaDeCertificacion(
-        compania,
-        {
-          nombre: 'PRUEBA Piloto',
-          cargo: 'piloto',
-          documento: '79.000.000',
-          licencias: [],
-          desde: '2026-12-01',
-          hasta: '2026-12-31',
-        },
-        { comoPilotoMin: 60 * n, comoCopilotoMin: 0, totalMin: 60 * n },
-        filas,
-        { hoy: '2026-12-05' },
-      )
-    }
-    const F = MEDIDAS_CARTA.firma
-    const C = MEDIDAS_CARTA.firmaCompacta
-    const estado = (c: ContenidoDeCarta) => {
-      const paginas = planDeCarta(c, metricas)
-      const ultima = paginas[paginas.length - 1]
-      const despedida = buscar(ultima, 'Cordialmente,')
-      const linea = buscar(ultima, ' ______________________')
-      const nombre = buscar(ultima, 'CAPT. JUAN DIRECTOR')
-      expect(nombre.y).toBeGreaterThanOrEqual(MEDIDAS_CARTA.limiteInferior)
-      // Último renglón del texto de atención.
-      const atencion = ultima.textos.filter((t) => t.texto.endsWith('atención.'))
-      expect(atencion).toHaveLength(1)
-      const separacion = Math.round((atencion[0].y - despedida.y) * 10) / 10
-      const espacio = Math.round((despedida.y - linea.y) * 10) / 10
-      return { paginas: paginas.length, separacion, espacio }
-    }
-    const normal = { separacion: F.despedida, espacio: F.linea }
-    const compacta = { separacion: C.despedida, espacio: C.linea }
-    const estados = Array.from({ length: 14 }, (_, i) => estado(conAeronaves(i + 1)))
-    const primeraCompacta = estados.findIndex((e) => e.espacio === C.linea)
-    const primeraPartida = estados.findIndex((e) => e.paginas === 2)
-    expect(primeraCompacta).toBeGreaterThan(0)
-    expect(primeraPartida).toBeGreaterThan(primeraCompacta)
-    estados.forEach((e, i) => {
-      if (i < primeraCompacta) expect(e).toEqual({ paginas: 1, ...normal })
-      else if (i < primeraPartida) expect(e).toEqual({ paginas: 1, ...compacta })
-      else expect(e).toEqual({ paginas: 2, ...normal })
-    })
-    // Sin la marca (como la estadística), el mismo cierre pasa a otra página con las medidas de Word.
-    const sinMarca = { ...conAeronaves(primeraCompacta + 1), firmaCompactaSiHaceFalta: false }
-    expect(estado(sinMarca)).toEqual({ paginas: 2, ...normal })
-    expect(
-      cartaDeEstadistica(
-        compania,
-        estadisticaDelMes([], '2026-12', {
-          aeronaves: new Map(),
-          tripulantes: new Map(),
-        }),
-        { hoy: '2026-12-05' },
-      ).firmaCompactaSiHaceFalta,
-    ).toBe(false)
   })
 
   it('estadística larga: sigue en otras páginas, repite el encabezado de la tabla y la firma va junta', () => {
@@ -304,6 +224,7 @@ describe('carta en PDF: archivo', () => {
       titulo: 'Certificación de horas',
       autor: 'Compañía de Prueba S.A.S.',
     })
+    // Con las letras reales y las medidas de Word, 3 aeronaves caben en una página.
     expect(paginas).toHaveLength(1)
     const leido = await leerPdf(datos)
     expect(leido.paginas).toBe(1)
@@ -315,7 +236,8 @@ describe('carta en PDF: archivo', () => {
       'Señor(es):',
       'Cordialmente,',
       'DIRECTOR DE OPERACIONES',
-      '13:35',
+      'HK1000',
+      '14:05',
     ]) {
       expect(texto).toContain(parte)
     }

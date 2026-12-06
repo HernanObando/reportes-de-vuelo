@@ -76,7 +76,7 @@ function CertificacionesArchivadas() {
 
 /**
  * Dirección → Certificaciones (Fase 7.3, director y admin): carta de certificación de horas de
- * vuelo de un piloto o copiloto en un periodo (tiempo total como piloto, como copiloto y total),
+ * vuelo de un piloto o copiloto en un periodo (horas voladas por aeronave, en tiempo total),
  * con la carta de la compañía. Cada certificación se descarga y queda archivada.
  */
 export function CertificacionesPage() {
@@ -121,9 +121,9 @@ export function CertificacionesPage() {
     <>
       <Tarjeta titulo="Certificaciones · Horas de vuelo">
         <p className={estilos.nota}>
-          Carta de certificación de horas de vuelo en PDF con la carta de la compañía: tiempo total
-          (encendido a apagado) como piloto, como copiloto y total en el periodo, con el documento
-          de identidad y la licencia del tablero de tripulación.
+          Carta de certificación de horas de vuelo en PDF con la carta de la compañía: horas voladas
+          por aeronave en el periodo (tiempo total, encendido a apagado), con el documento de
+          identidad y la licencia del tablero de tripulación.
         </p>
         {tripulantes.isPending && <Cargando texto="Cargando pilotos y copilotos…" />}
         {tripulantes.isError && (

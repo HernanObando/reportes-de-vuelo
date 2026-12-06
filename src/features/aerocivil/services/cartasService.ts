@@ -8,7 +8,6 @@ import {
   cartaDeEstadistica,
   errorDelPeriodo,
   estadisticaDelMes,
-  horasCertificadas,
   horasPorAeronave,
   nombreDeArchivoDeCertificacion,
   nombreDeArchivoDeEstadistica,
@@ -152,8 +151,8 @@ async function leerAeronaves(): Promise<Map<string, AeronaveDeLaCarta>> {
 }
 
 /**
- * Certificación de horas del tripulante en el periodo (tiempo total como piloto, como copiloto
- * y total, y las mismas horas por aeronave). `ahora` da la fecha de expedición (hoy en Colombia).
+ * Certificación de horas del tripulante en el periodo: horas voladas por aeronave (tiempo total,
+ * como piloto o copiloto). `ahora` da la fecha de expedición (hoy en Colombia).
  */
 export async function generarCertificacion(
   pedido: PedidoDeCertificacion,
@@ -170,18 +169,15 @@ export async function generarCertificacion(
     leerAeronaves(),
   ])
   const hoy = fechaEnBogota(ahora)
-  const horas = horasCertificadas(vuelos, tripulante.id, pedido)
   const contenido = cartaDeCertificacion(
     compania,
     {
       nombre: tripulante.nombre,
-      cargo: tripulante.cargo,
       documento: tripulante.documento,
       licencias: tripulante.licencias,
       desde: pedido.desde,
       hasta: pedido.hasta,
     },
-    horas,
     horasPorAeronave(vuelos, tripulante.id, pedido, aeronaves),
     { hoy, destinatario: pedido.destinatario },
   )

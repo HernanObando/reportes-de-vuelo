@@ -64,5 +64,5 @@ Fase 7.3 (ver `docs/decisiones/ADR-0012-festivos-cartas-y-archivo.md`):
 - `festivos.ts`: festivos de Colombia de cualquier año (Ley 51 de 1983 y Ley 2578 de 2026), festivos del mes y
   domingo o festivo.
 - `cartas.ts`: texto de las cartas (fecha larga, destinatario, asunto, párrafos, tablas), horas certificadas de
-  un piloto o copiloto en un periodo (en total y por aeronave) y estadística del mes (indicadores y tablas por aeronave, por tipo de vuelo
+  un piloto o copiloto en un periodo (horas voladas por aeronave) y estadística del mes (indicadores y tablas por aeronave, por tipo de vuelo
   y por tripulante).

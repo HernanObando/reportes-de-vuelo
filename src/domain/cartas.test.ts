@@ -9,7 +9,6 @@ import {
   errorDelPeriodo,
   estadisticaDelMes,
   fechaLarga,
-  horasCertificadas,
   horasPorAeronave,
   lineaDeFecha,
   lineasDeDestinatario,
@@ -19,9 +18,7 @@ import {
   parrafoDeEstadistica,
   SIN_TIPO_DE_VUELO,
   tablaDeCertificacion,
-  tablaPorAeronave,
-  TEXTO_POR_AERONAVE,
-  totalPorAeronave,
+  totalDeHoras,
   textoDeExpedicion,
   textoDeLicencias,
   type AeronaveDeLaCarta,
@@ -29,7 +26,6 @@ import {
   type VueloCertificado,
   type VueloParaEstadistica,
 } from './cartas'
-import type { VueloParaHoras } from './horas'
 
 const compania: CompaniaDeLaCarta = {
   nombre: 'Aerolínea de Prueba S.A.S.',
@@ -61,24 +57,31 @@ describe('fechas y destinatario', () => {
 })
 
 describe('certificación de horas', () => {
-  const vuelos: VueloParaHoras[] = [
-    { fecha: '2026-11-30', pilotoId: 'p', copilotoId: null, tiempoTotalMin: 999 }, // fuera
-    { fecha: '2026-12-01', pilotoId: 'p', copilotoId: 'c', tiempoTotalMin: 104 },
-    { fecha: '2026-12-15', pilotoId: 'c', copilotoId: 'p', tiempoTotalMin: 61 },
-    { fecha: '2026-12-31', pilotoId: 'p', copilotoId: null, tiempoTotalMin: 30 },
-    { fecha: '2027-01-01', pilotoId: 'p', copilotoId: null, tiempoTotalMin: 999 }, // fuera
-    { fecha: '2026-12-10', pilotoId: 'otro', copilotoId: 'otro2', tiempoTotalMin: 50 },
-  ]
   const diciembre = { desde: '2026-12-01', hasta: '2026-12-31' }
-
-  it('tiempo total como piloto, como copiloto y total, con las fechas del periodo incluidas', () => {
-    expect(horasCertificadas(vuelos, 'p', diciembre)).toEqual({
-      comoPilotoMin: 134,
-      comoCopilotoMin: 61,
-      totalMin: 195,
-    })
-    expect(horasCertificadas(vuelos, 'nadie', diciembre).totalMin).toBe(0)
-  })
+  const aeronaves = new Map<string, AeronaveDeLaCarta>([
+    ['a900', { matricula: 'HK900', modelo: 'B200' }],
+    ['a1000', { matricula: 'HK1000', modelo: '  ' }],
+    ['a901', { matricula: 'HK901', modelo: 'C208B' }],
+    ['a77', { matricula: 'HK77', modelo: 'PA31' }],
+  ])
+  const vuelo = (
+    fecha: string,
+    aeronaveId: string,
+    pilotoId: string,
+    copilotoId: string | null,
+    tiempoTotalMin: number,
+  ): VueloCertificado => ({ fecha, aeronaveId, pilotoId, copilotoId, tiempoTotalMin })
+  const vuelos: VueloCertificado[] = [
+    vuelo('2026-11-30', 'a900', 'p', null, 999), // fuera del periodo
+    vuelo('2026-12-01', 'a901', 'p', 'c', 104),
+    vuelo('2026-12-15', 'a900', 'c', 'p', 61),
+    vuelo('2026-12-31', 'a900', 'p', null, 30),
+    vuelo('2026-12-20', 'a1000', 'p', null, 45),
+    vuelo('2026-12-21', 'sin-registro', 'c', 'p', 15),
+    vuelo('2026-12-10', 'a77', 'otro', 'otro2', 50), // sin él
+    vuelo('2026-12-11', 'a77', 'p', null, 0), // con él, pero 0:00: HK77 no sale
+    vuelo('2027-01-01', 'a77', 'p', null, 999), // fuera del periodo
+  ]
 
   it('periodo válido', () => {
     expect(errorDelPeriodo(diciembre)).toBeNull()
@@ -97,6 +100,54 @@ describe('certificación de horas', () => {
     )
   })
 
+  it('horas por aeronave: suma como piloto y como copiloto, solo con horas, por matrícula', () => {
+    expect(horasPorAeronave(vuelos, 'p', diciembre, aeronaves)).toEqual([
+      { aeronave: 'HK900 · B200', matricula: 'HK900', totalMin: 91 },
+      { aeronave: 'HK901 · C208B', matricula: 'HK901', totalMin: 104 },
+      { aeronave: 'HK1000', matricula: 'HK1000', totalMin: 45 },
+      { aeronave: 'sin-registro', matricula: 'sin-registro', totalMin: 15 },
+    ])
+    expect(horasPorAeronave(vuelos, 'c', diciembre, aeronaves).map((f) => f.totalMin)).toEqual([
+      61, 104, 15,
+    ])
+    expect(horasPorAeronave(vuelos, 'nadie', diciembre, aeronaves)).toEqual([])
+    // Las fechas del periodo cuentan completas.
+    const unDia = { desde: '2026-12-31', hasta: '2026-12-31' }
+    expect(horasPorAeronave(vuelos, 'p', unDia, aeronaves)).toEqual([
+      { aeronave: 'HK900 · B200', matricula: 'HK900', totalMin: 30 },
+    ])
+  })
+
+  it('el total del cuadro es el tiempo total de todos sus vuelos del periodo', () => {
+    for (const tripulante of ['p', 'c', 'otro', 'otro2', 'nadie']) {
+      for (const periodo of [diciembre, { desde: '2026-11-01', hasta: '2027-01-31' }]) {
+        const esperado = vuelos
+          .filter((v) => v.fecha >= periodo.desde && v.fecha <= periodo.hasta)
+          .filter((v) => v.pilotoId === tripulante || v.copilotoId === tripulante)
+          .reduce((suma, v) => suma + v.tiempoTotalMin, 0)
+        expect(totalDeHoras(horasPorAeronave(vuelos, tripulante, periodo, aeronaves))).toBe(
+          esperado,
+        )
+      }
+    }
+  })
+
+  it('cuadro: aeronave y horas voladas en H:MM, con el total en negrita', () => {
+    expect(tablaDeCertificacion(horasPorAeronave(vuelos, 'p', diciembre, aeronaves))).toEqual({
+      encabezados: ['Aeronave', 'Horas voladas (H:MM)'],
+      filas: [
+        ['HK900 · B200', '1:31'],
+        ['HK901 · C208B', '1:44'],
+        ['HK1000', '0:45'],
+        ['sin-registro', '0:15'],
+        ['Total', '4:15'],
+      ],
+      anchos: [0.65, 0.35],
+      alineacion: ['izquierda', 'derecha'],
+      ultimaEnNegrita: true,
+    })
+  })
+
   it('licencias: tipo y número; se omiten las partes vacías', () => {
     expect(
       textoDeLicencias([
@@ -109,187 +160,44 @@ describe('certificación de horas', () => {
     expect(textoDeLicencias([])).toBe('')
   })
 
-  it('asunto: CAPT. para pilotos y copilotos (como en los Excel), con las fechas largas', () => {
-    expect(asuntoDeCertificacion({ nombre: 'PRUEBA Piloto', cargo: 'piloto', ...diciembre })).toBe(
+  it('asunto: CAPT. y el nombre, con las fechas largas', () => {
+    expect(asuntoDeCertificacion({ nombre: 'PRUEBA Piloto', ...diciembre })).toBe(
       'CERTIFICACIÓN DE HORAS DE VUELO - CAPT. PRUEBA PILOTO - PERIODO DEL 1 DE DICIEMBRE DE 2026 AL 31 DE DICIEMBRE DE 2026',
     )
-    expect(
-      asuntoDeCertificacion({ nombre: 'Ana', cargo: 'copiloto', ...diciembre }).split(' - ')[1],
-    ).toBe('CAPT. ANA')
   })
 
-  it('párrafo con documento y licencia; sin ellos no se inventa nada', () => {
-    const base = {
-      compania: compania.nombre,
-      nombre: 'PRUEBA Piloto',
-      cargo: 'piloto' as const,
-      ...diciembre,
-    }
+  it('párrafo: «el Capt.» para todos, con documento y licencia; sin ellos no se inventa nada', () => {
+    const base = { compania: compania.nombre, nombre: 'PRUEBA Piloto', ...diciembre }
     expect(
-      parrafoDeCertificacion({
-        ...base,
-        documento: '79.000.000',
-        licencias: [{ tipo: 'PCA', numero: '1234' }],
-      }),
+      parrafoDeCertificacion(
+        { ...base, documento: '79.000.000', licencias: [{ tipo: 'PCA', numero: '1234' }] },
+        true,
+      ),
     ).toBe(
-      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capitán PRUEBA PILOTO, identificado(a) con documento de identidad No. 79.000.000, titular de la licencia PCA No. 1234, registró las siguientes horas de vuelo entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía:',
+      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt. PRUEBA PILOTO, identificado(a) con documento de identidad No. 79.000.000, titular de la licencia PCA No. 1234, registró las siguientes horas de vuelo por aeronave entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía:',
     )
-    const sinDatos = parrafoDeCertificacion({
-      ...base,
-      compania: ' ',
-      cargo: 'copiloto',
-      documento: null,
-      licencias: [],
-    })
+    const sinDatos = parrafoDeCertificacion(
+      { ...base, compania: ' ', documento: null, licencias: [] },
+      true,
+    )
     expect(sinDatos).toContain(
-      'Operaciones de la compañía certifica que el Copiloto PRUEBA PILOTO, registró',
+      'Operaciones de la compañía certifica que el Capt. PRUEBA PILOTO, registró las siguientes horas de vuelo por aeronave',
+    )
+    expect(sinDatos).not.toMatch(/Capitán|Copiloto|piloto /)
+  })
+
+  it('párrafo sin horas en el periodo: dice que no registró horas', () => {
+    expect(
+      parrafoDeCertificacion(
+        { compania: compania.nombre, nombre: 'Ana', documento: '1', licencias: [], ...diciembre },
+        false,
+      ),
+    ).toBe(
+      'Por medio de la presente, la Dirección de Operaciones de Aerolínea de Prueba S.A.S. certifica que el Capt. ANA, identificado(a) con documento de identidad No. 1, no registró horas de vuelo entre el 1 de diciembre de 2026 y el 31 de diciembre de 2026, de acuerdo con los reportes de vuelo de la compañía.',
     )
   })
 
-  describe('horas por aeronave', () => {
-    const aeronaves = new Map<string, AeronaveDeLaCarta>([
-      ['a900', { matricula: 'HK900', modelo: 'B200' }],
-      ['a1000', { matricula: 'HK1000', modelo: '  ' }],
-      ['a901', { matricula: 'HK901', modelo: 'C208B' }],
-      ['a77', { matricula: 'HK77', modelo: 'PA31' }],
-    ])
-    const porAeronave: VueloCertificado[] = [
-      {
-        fecha: '2026-11-30',
-        aeronaveId: 'a900',
-        pilotoId: 'p',
-        copilotoId: null,
-        tiempoTotalMin: 999,
-      }, // fuera
-      {
-        fecha: '2026-12-01',
-        aeronaveId: 'a901',
-        pilotoId: 'p',
-        copilotoId: 'c',
-        tiempoTotalMin: 104,
-      },
-      {
-        fecha: '2026-12-15',
-        aeronaveId: 'a900',
-        pilotoId: 'c',
-        copilotoId: 'p',
-        tiempoTotalMin: 61,
-      },
-      {
-        fecha: '2026-12-31',
-        aeronaveId: 'a900',
-        pilotoId: 'p',
-        copilotoId: null,
-        tiempoTotalMin: 30,
-      },
-      {
-        fecha: '2026-12-20',
-        aeronaveId: 'a1000',
-        pilotoId: 'p',
-        copilotoId: null,
-        tiempoTotalMin: 45,
-      },
-      {
-        fecha: '2026-12-21',
-        aeronaveId: 'sin-registro',
-        pilotoId: 'c',
-        copilotoId: 'p',
-        tiempoTotalMin: 15,
-      },
-      {
-        fecha: '2026-12-10',
-        aeronaveId: 'a77',
-        pilotoId: 'otro',
-        copilotoId: 'otro2',
-        tiempoTotalMin: 50,
-      }, // sin él
-      {
-        fecha: '2027-01-01',
-        aeronaveId: 'a77',
-        pilotoId: 'p',
-        copilotoId: null,
-        tiempoTotalMin: 999,
-      }, // fuera
-    ]
-
-    it('solo aeronaves con horas en el periodo, por matrícula, con matrícula · modelo', () => {
-      expect(horasPorAeronave(porAeronave, 'p', diciembre, aeronaves)).toEqual([
-        {
-          aeronave: 'HK900 · B200',
-          matricula: 'HK900',
-          comoPilotoMin: 30,
-          comoCopilotoMin: 61,
-          totalMin: 91,
-        },
-        {
-          aeronave: 'HK901 · C208B',
-          matricula: 'HK901',
-          comoPilotoMin: 104,
-          comoCopilotoMin: 0,
-          totalMin: 104,
-        },
-        {
-          aeronave: 'HK1000',
-          matricula: 'HK1000',
-          comoPilotoMin: 45,
-          comoCopilotoMin: 0,
-          totalMin: 45,
-        },
-        {
-          aeronave: 'sin-registro',
-          matricula: 'sin-registro',
-          comoPilotoMin: 0,
-          comoCopilotoMin: 15,
-          totalMin: 15,
-        },
-      ])
-      expect(horasPorAeronave(porAeronave, 'nadie', diciembre, aeronaves)).toEqual([])
-    })
-
-    it('el total del cuadro por aeronave coincide con el del primer cuadro', () => {
-      for (const tripulante of ['p', 'c', 'otro', 'otro2', 'nadie']) {
-        for (const periodo of [diciembre, { desde: '2026-11-01', hasta: '2027-01-31' }]) {
-          const filas = horasPorAeronave(porAeronave, tripulante, periodo, aeronaves)
-          expect(totalPorAeronave(filas)).toEqual(
-            horasCertificadas(porAeronave, tripulante, periodo),
-          )
-        }
-      }
-    })
-
-    it('cuadro con aeronave, como piloto, como copiloto y total (en negrita), sin vuelos', () => {
-      const filas = horasPorAeronave(porAeronave, 'p', diciembre, aeronaves)
-      expect(tablaPorAeronave(filas)).toEqual({
-        encabezados: ['Aeronave', 'Como piloto', 'Como copiloto', 'Total'],
-        filas: [
-          ['HK900 · B200', '0:30', '1:01', '1:31'],
-          ['HK901 · C208B', '1:44', '0:00', '1:44'],
-          ['HK1000', '0:45', '0:00', '0:45'],
-          ['sin-registro', '0:00', '0:15', '0:15'],
-          ['Total', '2:59', '1:16', '4:15'],
-        ],
-        anchos: [0.4, 0.2, 0.2, 0.2],
-        alineacion: ['izquierda', 'derecha', 'derecha', 'derecha'],
-        ultimaEnNegrita: true,
-      })
-      expect(TEXTO_POR_AERONAVE).toBe('Las horas registradas se discriminan por aeronave así:')
-    })
-  })
-
-  it('tabla en H:MM con el total en negrita, expedición y nombre del archivo', () => {
-    expect(
-      tablaDeCertificacion({ comoPilotoMin: 134, comoCopilotoMin: 61, totalMin: 195 }),
-    ).toEqual({
-      encabezados: ['Concepto', 'Horas (H:MM)'],
-      filas: [
-        ['Como piloto', '2:14'],
-        ['Como copiloto', '1:01'],
-        ['Total', '3:15'],
-      ],
-      anchos: [0.65, 0.35],
-      alineacion: ['izquierda', 'derecha'],
-      ultimaEnNegrita: true,
-    })
+  it('expedición y nombre del archivo', () => {
     expect(textoDeExpedicion('2026-12-05')).toBe(
       'La presente certificación se expide el 5 de diciembre de 2026.',
     )
@@ -298,43 +206,23 @@ describe('certificación de horas', () => {
     )
   })
 
-  it('carta completa: fecha, destinatario por defecto, asunto, bloques, firma y pie', () => {
-    const c = cartaDeCertificacion(
-      compania,
-      {
-        nombre: 'PRUEBA Piloto',
-        cargo: 'piloto',
-        documento: null,
-        licencias: [],
-        ...diciembre,
-      },
-      { comoPilotoMin: 60, comoCopilotoMin: 0, totalMin: 60 },
-      [
-        {
-          aeronave: 'HK900 · B200',
-          matricula: 'HK900',
-          comoPilotoMin: 60,
-          comoCopilotoMin: 0,
-          totalMin: 60,
-        },
-      ],
-      { hoy: '2026-12-05' },
-    )
+  it('carta completa: fecha, destinatario, asunto, párrafo, cuadro, expedición, firma y pie', () => {
+    const datos = { nombre: 'PRUEBA Piloto', documento: null, licencias: [], ...diciembre }
+    const filas = horasPorAeronave(vuelos, 'p', diciembre, aeronaves)
+    const c = cartaDeCertificacion(compania, datos, filas, { hoy: '2026-12-05' })
     expect(c.fecha).toBe('Bogotá D.C., 5 de diciembre de 2026')
     expect(c.destinatario).toEqual([DESTINATARIO_DE_CERTIFICACION])
     expect(c.ciudad).toBe('Bogotá D.C.')
     expect(c.asunto).toContain('CAPT. PRUEBA PILOTO')
     expect(c.saludo).toBe('Respetados señores:')
     expect(c.saludoCordial).toBe('Reciba un cordial saludo.')
-    expect(c.bloques).toHaveLength(5)
-    expect(c.bloques[2]).toEqual({ parrafo: TEXTO_POR_AERONAVE })
-    expect(c.bloques[3]).toMatchObject({
-      tabla: { encabezados: ['Aeronave', 'Como piloto', 'Como copiloto', 'Total'] },
-    })
-    expect(JSON.stringify(c)).not.toMatch(/vuelo\(s\)|incluye/)
-    expect(c.bloques[4]).toEqual({
-      parrafo: 'La presente certificación se expide el 5 de diciembre de 2026.',
-    })
+    expect(c.bloques).toEqual([
+      { parrafo: parrafoDeCertificacion({ ...datos, compania: compania.nombre }, true) },
+      { tabla: tablaDeCertificacion(filas) },
+      { parrafo: 'La presente certificación se expide el 5 de diciembre de 2026.' },
+    ])
+    // Ni la posición ni la cantidad de vuelos.
+    expect(JSON.stringify(c)).not.toMatch(/Capitán|Copiloto|Como piloto|vuelo\(s\)|incluye/)
     expect(c.atencion).toMatch(/^Quedamos atentos/)
     expect(c.despedida).toBe('Cordialmente,')
     expect(c.firma).toEqual({
@@ -347,16 +235,16 @@ describe('certificación de horas', () => {
       centro: 'Calle 26 # 100-10, Bogotá',
       derecha: 'www.prueba.com.co',
     })
-    const otra = cartaDeCertificacion(
-      compania,
-      { nombre: 'X', cargo: 'piloto', documento: null, licencias: [], ...diciembre },
-      { comoPilotoMin: 0, comoCopilotoMin: 0, totalMin: 0 },
-      [],
-      { hoy: '2026-12-05', destinatario: 'Señores\nBanco' },
-    )
-    expect(otra.destinatario).toEqual(['Señores', 'Banco'])
-    // Sin horas no hay aeronaves: no va el cuadro por aeronave.
-    expect(otra.bloques).toHaveLength(3)
+    // Sin horas: sin cuadro, el párrafo lo dice; destinatario escrito.
+    const sinHoras = cartaDeCertificacion(compania, datos, [], {
+      hoy: '2026-12-05',
+      destinatario: 'Señores\nBanco',
+    })
+    expect(sinHoras.destinatario).toEqual(['Señores', 'Banco'])
+    expect(sinHoras.bloques).toHaveLength(2)
+    expect(sinHoras.bloques[0]).toEqual({
+      parrafo: expect.stringContaining('no registró horas de vuelo entre el 1 de diciembre'),
+    })
   })
 })
 
