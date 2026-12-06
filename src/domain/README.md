@@ -11,7 +11,7 @@ conversión de combustible, vigencias de certificados, etc.
 Implementado (Fase 2.1, ver `docs/decisiones/ADR-0003-reglas-horas.md`):
 
 - `tiempos.ts`: horas `HH:MM`, cruce de medianoche, formatos y validación de tiempos del vuelo; `relojDeVuelo`
-  (fecha y hora de Colombia y hora UTC en 24 h, encabezado de la app).
+  (fecha corta en español, hora de Colombia y hora UTC en 24 h, encabezado de la app).
 - `horas.ts`: horas por tripulante y periodo, minutos por día, quincenas y semanas.
 - `limites.ts`: límites, estado verde/ámbar/rojo y nivel de fatiga.
 - `__legacy__/prototipo.ts`: copia literal de funciones del prototipo, solo para las pruebas de

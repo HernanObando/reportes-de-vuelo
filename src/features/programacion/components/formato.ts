@@ -1,3 +1,9 @@
+import {
+  MIN_DIAS_DE_PERIODO,
+  MIN_DIAS_DE_PERIODO_LARGO,
+  MIN_DIAS_DESCANSO,
+  type RevisionDescanso,
+} from '@/domain/programacion'
 import type { DiaProgramacion, EstadoProgramacion } from '@/domain/programacion'
 
 export interface AspectoEstado {
@@ -52,4 +58,23 @@ const MESES = [
 /** "2026-12" → "diciembre de 2026". */
 export function nombreDelMes(anioMes: string): string {
   return `${MESES[Number(anioMes.slice(5, 7)) - 1]} de ${anioMes.slice(0, 4)}`
+}
+
+/** La regla de descanso en palabras (decisión de Darío, ADR-0009). */
+export const TEXTO_REGLA_DE_DESCANSO = `Regla de descanso: mínimo ${MIN_DIAS_DESCANSO} días de descanso (LIBRE o VACACIONES) en periodos de ${MIN_DIAS_DE_PERIODO} o más días seguidos, con al menos un periodo de ${MIN_DIAS_DE_PERIODO_LARGO} o más. Los días sueltos no suman, pero no penalizan.`
+
+/** Resumen del descanso de un tripulante: si cumple, los días contados, los periodos y qué falta. */
+export function textoDeDescanso(d: RevisionDescanso): string {
+  const resumen = `${d.cumple ? '✔ Cumple' : '✖ No cumple'} el descanso: ${d.diasContados} ${
+    d.diasContados === 1 ? 'día contado' : 'días contados'
+  } de ${d.diasDeDescanso} de descanso · periodos ${d.bloques.join('-') || '—'}`
+  const falta: string[] = []
+  const dias = MIN_DIAS_DESCANSO - d.diasContados
+  if (dias > 0)
+    falta.push(
+      `${dias === 1 ? 'falta 1 día' : `faltan ${dias} días`} en periodos de ${MIN_DIAS_DE_PERIODO} o más`,
+    )
+  if (!d.tienePeriodoLargo)
+    falta.push(`falta un periodo de ${MIN_DIAS_DE_PERIODO_LARGO} o más seguidos`)
+  return falta.length === 0 ? resumen : `${resumen} · ${falta.join('; ')}`
 }

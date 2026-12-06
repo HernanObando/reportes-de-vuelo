@@ -26,7 +26,7 @@ import {
 } from '../hooks/useEditorDeProgramacion'
 import { useProgramacionDelMes, useTripulantesDeProgramacion } from '../hooks/useProgramacion'
 import type { EstadoGuardado, Hoja } from '../types'
-import { ASPECTO_ESTADO, nombreDelMes } from './formato'
+import { ASPECTO_ESTADO, nombreDelMes, TEXTO_REGLA_DE_DESCANSO } from './formato'
 import { TablaProgramacion } from './TablaProgramacion'
 import estilos from './programacion.module.css'
 
@@ -52,7 +52,6 @@ export function ProgramacionPage() {
   const [hoja, setHoja] = useState<Hoja>('programada')
   const [pincel, setPincel] = useState<EstadoProgramacion>('vuelo')
   const [confirmando, setConfirmando] = useState<'propuesta' | 'restablecer' | null>(null)
-  const [sinCumplir, setSinCumplir] = useState<string[] | null>(null)
 
   const tripulantes = useTripulantesDeProgramacion()
   const datos = useProgramacionDelMes(anioMes)
@@ -70,7 +69,6 @@ export function ProgramacionPage() {
 
   function cambiarMes(valor: string) {
     void editor.guardarAhora()
-    setSinCumplir(null)
     setMesElegido(valor)
   }
 
@@ -83,8 +81,7 @@ export function ProgramacionPage() {
     const lista = tripulantes.lista ?? []
     try {
       if (confirmando === 'propuesta') {
-        const nombres = await propuesta.mutateAsync(lista)
-        setSinCumplir(nombres)
+        await propuesta.mutateAsync(lista)
         avisar('exito', 'Propuesta generada.')
       } else if (confirmando === 'restablecer') {
         await restablecer.mutateAsync(lista.map((t) => t.id))
@@ -202,20 +199,13 @@ export function ProgramacionPage() {
             {editor.mensajeError} Se muestra lo que está guardado.
           </p>
         )}
-        {sinCumplir && sinCumplir.length > 0 && (
-          <p className={estilos.error} role="alert">
-            {sinCumplir.length === 1 ? 'No cumple' : 'No cumplen'} todas las reglas por sus
-            vacaciones: {sinCumplir.join(', ')}. Revise y ajuste.
-          </p>
-        )}
       </Tarjeta>
 
       {cuerpo}
 
       <p className={estilos.ayuda}>
-        Regla de descanso: mínimo 9 días LIBRE en el mes, en 3 periodos de 2 días seguidos y 1 de 3
-        días seguidos. Máximo {MAX_ASIGNACIONES_CONSECUTIVAS} asignaciones seguidas (vuelo, escuela
-        de tierra, simulador, reserva).{' '}
+        {TEXTO_REGLA_DE_DESCANSO} Máximo {MAX_ASIGNACIONES_CONSECUTIVAS} asignaciones seguidas
+        (vuelo, escuela de tierra, simulador, reserva).{' '}
         {hayQueNoCumplen && (
           <strong className={estilos.error}>Hay tripulantes que no cumplen.</strong>
         )}

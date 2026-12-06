@@ -172,12 +172,33 @@ describe('Programada (director)', () => {
     renderizar('director', <ProgramacionPage />)
     const region = await irAFebrero()
     const ana = fila(region, 'Ana Piloto')
-    expect(ana).toHaveTextContent('✔ Cumple el descanso: 9 días LIBRE · bloques 3-2-2-2')
+    expect(ana).toHaveTextContent(
+      '✔ Cumple el descanso: 9 días contados de 9 de descanso · periodos 3-2-2-2',
+    )
     expect(ana).toHaveTextContent('✔ Máximo seguidos: 5')
     const beto = fila(region, 'Beto Copiloto')
-    expect(beto).toHaveTextContent('✖ No cumple el descanso: 2 días LIBRE · bloques 2')
+    expect(beto).toHaveTextContent(
+      '✖ No cumple el descanso: 2 días contados de 2 de descanso · periodos 2 · faltan 7 días en periodos de 2 o más; falta un periodo de 3 o más seguidos',
+    )
     expect(beto).toHaveTextContent('✖ Máximo seguidos: 6 (más de 5)')
     expect(screen.getByText('Hay tripulantes que no cumplen.')).toBeInTheDocument()
+  })
+
+  it('en la cumplida el descanso solo se menciona si quedó por debajo del mínimo', async () => {
+    sembrarDirectorio()
+    controlSimulado.sembrar('programacion_dias', [
+      ...mesDe('t-ana', ['libre', 9]),
+      ...mesDe('t-beto', ['libre', 4]),
+    ])
+    renderizar('director', <ProgramacionPage />)
+    const programada = await irAFebrero()
+    expect(fila(programada, 'Ana Piloto')).toHaveTextContent('✔ Cumple el descanso')
+    fireEvent.click(screen.getByRole('tab', { name: 'Cumplida' }))
+    const cumplida = await screen.findByRole('region', { name: /cumplida de febrero de 2026/ })
+    expect(fila(cumplida, 'Ana Piloto')).not.toHaveTextContent('el descanso')
+    expect(fila(cumplida, 'Beto Copiloto')).toHaveTextContent(
+      '✖ No cumple el descanso: 4 días contados de 4 de descanso',
+    )
   })
 
   it('señala los VUELO programados ya pasados sin vuelo registrado', async () => {
@@ -192,7 +213,7 @@ describe('Programada (director)', () => {
     expect(casilla('Beto Copiloto', 10)).not.toHaveAttribute('data-sin-vuelo')
   })
 
-  it('propuesta automática: confirma, reemplaza el mes, conserva vacaciones y avisa', async () => {
+  it('propuesta automática: confirma, reemplaza el mes y conserva vacaciones, que son descanso', async () => {
     sembrarDirectorio()
     controlSimulado.sembrar('programacion_dias', mesDe('t-beto', ['vacaciones', 28]))
     renderizar('director', <ProgramacionPage />)
@@ -201,9 +222,7 @@ describe('Programada (director)', () => {
     const dialogo = await screen.findByRole('dialog')
     expect(dialogo).toHaveTextContent('se conservan las VACACIONES')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Generar propuesta' }))
-    expect(
-      await screen.findByText(/No cumple todas las reglas por sus vacaciones: Beto Copiloto/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Propuesta generada.')).toBeInTheDocument()
     const filas = filasGuardadas()
     expect(filas).toHaveLength(56)
     expect(
@@ -214,6 +233,10 @@ describe('Programada (director)', () => {
     const region = screen.getByRole('region', { name: /de febrero de 2026/ })
     expect(fila(region, 'Ana Piloto')).toHaveTextContent('✔ Cumple el descanso')
     expect(fila(region, 'Ana Piloto')).toHaveTextContent('✔ Máximo seguidos')
+    expect(fila(region, 'Beto Copiloto')).toHaveTextContent(
+      '✔ Cumple el descanso: 28 días contados de 28 de descanso · periodos 28',
+    )
+    expect(screen.queryByText('Hay tripulantes que no cumplen.')).not.toBeInTheDocument()
   })
 
   it('si la base rechaza el lote, muestra el error y vuelve a lo guardado', async () => {

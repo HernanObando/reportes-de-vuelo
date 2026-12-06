@@ -13,6 +13,13 @@ mejoras pedidas por Darío.
 - En pantallas de 900 px o menos (iPad vertical, iPhone) el reloj pasa a su propia fila bajo el botón «Menú» y la
   sesión, repartido a lo ancho. No es una región «en vivo»: el lector de pantalla no lo anuncia cada minuto.
 
+**Rediseño (Mejoras 2):** tres bloques estilo aviación, «sáb 5 dic 2026 │ COL 12:51 (UTC−5) │ UTC 17:51 Z». La
+fecha es la de Colombia, en español y sin depender del idioma del equipo; números de ancho fijo; ícono en cada
+bloque de hora (`MapPin` para Colombia, `Globe` para UTC) y separadores sutiles. Si en UTC ya es otro día se añade
+«(1 ene)» junto a la Z (se conserva ese dato de la versión anterior). Los lectores de pantalla leen «Fecha sábado 5
+de diciembre de 2026», «Hora de Colombia 12:51» y «Hora UTC 17:51». En iPad vertical e iPhone los tres bloques van
+en una franja compacta bajo la fila del botón «Menú»; si no caben, baja un bloque entero, sin cortar texto.
+
 ## B) Íconos
 
 - Librería: **`lucide-react` 1.88.0** (licencia ISC, `npm view`; React 19 compatible), aprobada por Darío. Los íconos
@@ -114,3 +121,18 @@ Con la cuenta de piloto de prueba, `anon` y un usuario sin rol, en un bloque que
 - **npm audit**: la app publicada no tiene avisos (`npm audit --omit=dev`: 0). Todos eran de desarrollo: `minimatch`
   (de eslint) se corrigió a 11.0.10; quedan 7 «moderate» bajo `exceljs` (`glob` y `uuid`), que solo usan las pruebas y
   cuyo arreglo exige `--force` y bajar `exceljs` a 3.4.0 (no se hizo).
+
+## Prueba manual de Mejoras 2 (guía para Darío)
+
+1. **Reloj:** en el encabezado ves tres bloques: la fecha, «COL hh:mm (UTC−5)» y «UTC hh:mm Z». En el iPhone y el
+   iPad vertical van en una franja bajo el botón «Menú»; gira el equipo y comprueba que ningún texto se corta.
+2. **Descanso:** entra a **Dirección → Programación**, elige un mes sin datos y, en la fila de un piloto, pinta LIBRE:
+   - del 1 al 10 seguidos → «✔ Cumple el descanso: 10 días contados…»;
+   - tres periodos de 3 días → cumple;
+   - cinco periodos de 2 días → «✖ No cumple… falta un periodo de 3 o más seguidos»;
+   - un periodo de 3, dos de 2 y dos días sueltos → no cumple y dice cuántos días faltan.
+     Pinta VACACIONES 15 días seguidos: cumple.
+3. En la pestaña **Cumplida**, el descanso solo aparece en quien no cumple.
+4. «Generar propuesta automática» en ese mes: todos quedan en «Cumple».
+5. **Tipo de servicio:** en **Mantenimiento → Servicios** de una aeronave con servicios, cambia «Faltan» desde
+   «Editar aeronave»: aparece una fila «Ajuste manual». Usa «Mostrar» para ver solo servicios o solo ajustes.

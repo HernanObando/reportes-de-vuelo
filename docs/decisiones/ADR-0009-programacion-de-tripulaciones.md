@@ -10,9 +10,9 @@ Estado: aceptada. Sigue el patrón de [ADR-0005](ADR-0005-patron-pantallas.md). 
   pestañas:
   - **Programada:** pilotos y copilotos activos (orden alfabético por nombre) × días del mes con la letra del
     día de la semana. Se elige un estado y se tocan días; tocar de nuevo con el mismo estado deja el día
-    vacío. Por tripulante, en texto: días LIBRE, bloques, si cumple el descanso y el máximo de asignaciones
-    seguidas. «Generar propuesta automática» con confirmación (reemplaza el mes y conserva VACACIONES) y aviso
-    de quienes no pueden cumplir por sus vacaciones. Los VUELO programados en días ya pasados sin vuelo
+    vacío. Por tripulante, en texto: días de descanso contados, periodos, si cumple el descanso (y qué le falta) y
+    el máximo de asignaciones seguidas. «Generar propuesta automática» con confirmación (reemplaza el mes y
+    conserva VACACIONES). Los VUELO programados en días ya pasados sin vuelo
     registrado se señalan con «?» y borde rojo (pendiente de ADR-0006).
   - **Cumplida:** programada + días con vuelo reportado como VUELO + ajustes del director (prioridad).
     Tocar un día lo ajusta (borde dorado); tocar de nuevo con el mismo estado vuelve al valor calculado.
@@ -46,6 +46,18 @@ Estado: aceptada. Sigue el patrón de [ADR-0005](ADR-0005-patron-pantallas.md). 
    `#cc4277` y OPERACIONES `#3d8c8c` → `#378080`, con letra blanca; RESERVA y BLANCO llevan letra oscura.
    Cada casilla tiene su nombre accesible («Ana, día 5: LIBRE (ajustado)»).
 8. **Restablecer cumplida** quita los ajustes de los tripulantes de la tabla (activos), como `resetC`.
+
+## Regla de descanso (Mejoras 2): reemplaza a la del prototipo
+
+Decisión de Darío; el detalle y los casos están en [ADR-0004](ADR-0004-reglas-operativas.md). La paridad con
+`restCheck` queda reemplazada **para esta regla**. En pantalla:
+
+- **Programada:** «✔ Cumple / ✖ No cumple el descanso: N días contados de M de descanso · periodos …» y, si no
+  cumple, qué falta (días en periodos de 2 o más; un periodo de 3 o más).
+- **Cumplida** (también en Mi programación): el descanso **solo se menciona si no cumple**. Se entendió «quedó por
+  debajo del mínimo» como no cumplir la regla, sea por días o por no tener un periodo de 3.
+- Se quitó el aviso «No cumplen todas las reglas por sus vacaciones»: las vacaciones son descanso, así que la
+  propuesta ya no puede fallar por ellas.
 
 ## Verificación contra la base real
 

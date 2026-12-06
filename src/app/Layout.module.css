@@ -154,37 +154,54 @@
   cursor: pointer;
 }
 
-/* Fecha y hora de Colombia y hora UTC (24 h). */
+/* Reloj en tres bloques (fecha | COL | UTC), 24 h, con números de ancho fijo. */
 .reloj {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--espacio-4);
+  row-gap: var(--espacio-1);
   margin-right: auto;
+  font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Cada bloque va entero (no se parte su texto); los separa una línea sutil. */
+.relojBloque {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--espacio-3);
   white-space: nowrap;
 }
 
-.relojBloque {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
+.relojBloque + .relojBloque {
+  border-left: 1px solid var(--color-borde);
+}
+
+.relojBloque:first-child {
+  padding-left: 0;
+}
+
+.relojIcono {
+  flex: none;
+  color: var(--color-texto-suave);
 }
 
 .relojEtiqueta {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--color-texto-suave);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
-.relojValor {
-  font-size: 0.95rem;
+.relojHora {
+  font-size: 1rem;
 }
 
-.relojFecha {
+.relojNota {
+  font-size: 0.75rem;
   color: var(--color-texto-suave);
-  font-size: 0.85rem;
 }
 
 .usuario {
@@ -286,13 +303,23 @@
     padding-inline: var(--espacio-3);
   }
 
+  /* iPad vertical e iPhone: franja compacta bajo la fila del menú y la sesión. */
   .reloj {
     order: 3;
     flex-basis: 100%;
-    justify-content: space-between;
+    justify-content: center;
     margin-right: 0;
     padding-top: var(--espacio-2);
     border-top: 1px solid var(--color-borde);
+    font-size: 0.8rem;
+  }
+
+  .relojBloque {
+    padding: 0 var(--espacio-2);
+  }
+
+  .relojHora {
+    font-size: 0.9rem;
   }
 
   .usuarioCorreo {

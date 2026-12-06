@@ -120,15 +120,33 @@ export function calcularTiemposVuelo(entrada: EntradaTiemposVuelo): ResultadoTie
 
 /** Fecha y hora de un instante en Colombia y en UTC, en 24 h (encabezado de la app). */
 export interface RelojDeVuelo {
-  /** "dd/mm/aaaa" en Colombia. */
-  fechaLocal: string
+  /** Fecha de Colombia, corta: "sáb 5 dic 2026". */
+  fechaCorta: string
+  /** La misma fecha completa, para lectores de pantalla: "sábado 5 de diciembre de 2026". */
+  fechaLarga: string
   /** "HH:MM" en Colombia (America/Bogota, UTC−5 todo el año). */
   horaLocal: string
-  /** "dd/mm/aaaa" en UTC. */
-  fechaUtc: string
-  /** "HH:MM" en UTC. */
+  /** "HH:MM" en UTC (hora Zulu). */
   horaUtc: string
+  /** "6 dic" si en UTC ya es otro día que en Colombia; null si es el mismo. */
+  diaUtcDistinto: string | null
 }
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES_DEL_ANIO = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
 
 function partesDelInstante(instante: Date, zona: 'America/Bogota' | 'UTC') {
   const formato = new Intl.DateTimeFormat('en-GB', {
@@ -141,20 +159,27 @@ function partesDelInstante(instante: Date, zona: 'America/Bogota' | 'UTC') {
     hourCycle: 'h23',
   })
   const partes = Object.fromEntries(formato.formatToParts(instante).map((p) => [p.type, p.value]))
+  const anio = Number(partes.year)
+  const mes = Number(partes.month)
+  const dia = Number(partes.day)
   return {
-    fecha: `${partes.day}/${partes.month}/${partes.year}`,
+    anio,
+    dia,
+    mes: MESES_DEL_ANIO[mes - 1],
+    diaDeSemana: DIAS_SEMANA[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()],
     hora: `${partes.hour}:${partes.minute}`,
   }
 }
 
-/** Fecha y hora local de Colombia y hora UTC de un instante, siempre en formato de 24 horas. */
+/** Fecha y hora de Colombia y hora UTC de un instante, siempre en formato de 24 horas. */
 export function relojDeVuelo(instante: Date): RelojDeVuelo {
   const local = partesDelInstante(instante, 'America/Bogota')
   const utc = partesDelInstante(instante, 'UTC')
   return {
-    fechaLocal: local.fecha,
+    fechaCorta: `${local.diaDeSemana.slice(0, 3)} ${local.dia} ${local.mes.slice(0, 3)} ${local.anio}`,
+    fechaLarga: `${local.diaDeSemana} ${local.dia} de ${local.mes} de ${local.anio}`,
     horaLocal: local.hora,
-    fechaUtc: utc.fecha,
     horaUtc: utc.hora,
+    diaUtcDistinto: utc.dia === local.dia ? null : `${utc.dia} ${utc.mes.slice(0, 3)}`,
   }
 }

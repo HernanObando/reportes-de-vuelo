@@ -156,23 +156,26 @@ const MESES_DE_PRUEBA: [string, number][] = [
 // ---------- Programación ----------
 
 describe('Paridad: regla de descanso y asignaciones consecutivas', () => {
-  it('revisarDescanso = restCheck y máximo consecutivo = maxRun en 4000 meses aleatorios', () => {
+  // La regla de descanso ya no es la del prototipo (decisión de Darío, ADR-0004). Lo que se conserva:
+  // todo lo que el prototipo daba por bueno sigue cumpliendo; la regla nueva solo es más amplia.
+  it('lo que cumplía en restCheck sigue cumpliendo, y maxRun es igual, en 4000 meses aleatorios', () => {
     const { P } = crearPrototipo()
     const azar = aleatorio(11)
+    let cumplianAntes = 0
     for (let k = 0; k < 4000; k++) {
       const n = 28 + Math.floor(azar() * 4)
       // Más LIBRE para que aparezcan casos que cumplen y que no.
       const dias = Array.from({ length: n }, () =>
         azar() < 0.45 ? 'LIBRE' : elegir(azar, ESTADOS_PROTOTIPO),
       )
-      const esperado = P.restCheck(dias)
-      expect(revisarDescanso(aNuevo(dias))).toEqual({
-        totalLibres: esperado.total,
-        bloques: esperado.blocks,
-        cumple: esperado.ok,
-      })
+      const anterior = P.restCheck(dias)
+      if (anterior.ok) {
+        cumplianAntes++
+        expect(revisarDescanso(aNuevo(dias)).cumple).toBe(true)
+      }
       expect(maximoAsignacionesConsecutivas(aNuevo(dias))).toBe(P.maxRun(dias))
     }
+    expect(cumplianAntes).toBeGreaterThan(0)
   })
 
   it('candidatosDeProgramacion = candProg para meses de 28 a 31 días (mismo orden)', () => {
@@ -185,7 +188,7 @@ describe('Paridad: regla de descanso y asignaciones consecutivas', () => {
 
 describe('Paridad: propuesta automática (autoProg)', () => {
   it.each(MESES_DE_PRUEBA)(
-    'mes %s (%i días): mismas propuestas y mismos pilotos sin cumplir',
+    'mes %s (%i días), sin vacaciones previas: mismas propuestas que autoProg',
     async (ym, n) => {
       const { P, state, avisos } = crearPrototipo()
       state.ym = ym
@@ -202,11 +205,14 @@ describe('Paridad: propuesta automática (autoProg)', () => {
       ]
       cargos.forEach((cargo, i) => {
         state.D.crew[`c${i}`] = { id: `c${i}`, nombre: `T${i}`, cargo }
-        // Programación previa con vacaciones y otros estados (que se reemplazan).
+        // Programación previa con otros estados (que se reemplazan). Sin VACACIONES: con ellas la
+        // regla de descanso nueva da por buenos más candidatos y la elección difiere a propósito.
         const dias = Array.from({ length: n }, () =>
-          azar() < 0.12 ? 'VACACIONES' : elegir(azar, ESTADOS_PROTOTIPO),
+          elegir(
+            azar,
+            ESTADOS_PROTOTIPO.filter((e) => e !== 'VACACIONES'),
+          ),
         )
-        if (i === 6) dias.fill('VACACIONES', 0, n - 4) // casi todo el mes de vacaciones: no puede cumplir
         state.D.schedule[`${ym}_c${i}`] = { ym, piloto: `c${i}`, dias }
       })
       const pilotos = Object.values(state.D.crew)
@@ -224,10 +230,8 @@ describe('Paridad: propuesta automática (autoProg)', () => {
       nuevo.propuestas.forEach((p) => {
         expect(p.dias, p.id).toEqual(aNuevo(state.D.schedule[`${ym}_${p.id}`].dias))
       })
-      expect(nuevo.pilotosSinCumplir).toContain('c6')
-      const aviso = avisos.find((a) => a.startsWith('Propuesta generada'))
-      const sinCumplirPrototipo = aviso ? Number(/; (\d+) piloto/.exec(aviso)?.[1]) : 0
-      expect(nuevo.pilotosSinCumplir.length).toBe(sinCumplirPrototipo)
+      expect(nuevo.pilotosSinCumplir).toEqual([])
+      expect(avisos.some((a) => a.includes('no cumplen'))).toBe(false)
     },
   )
 })

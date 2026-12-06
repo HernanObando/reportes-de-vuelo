@@ -14,8 +14,7 @@ export function useReloj(): RelojDeVuelo {
       setReloj((actual) =>
         actual.horaLocal === nuevo.horaLocal &&
         actual.horaUtc === nuevo.horaUtc &&
-        actual.fechaLocal === nuevo.fechaLocal &&
-        actual.fechaUtc === nuevo.fechaUtc
+        actual.fechaCorta === nuevo.fechaCorta
           ? actual
           : nuevo,
       )

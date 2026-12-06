@@ -9,7 +9,7 @@ import {
 } from '@/domain/programacion'
 import type { MesDeTripulante } from '../hooks/armarMes'
 import type { Hoja } from '../types'
-import { ASPECTO_ESTADO, ASPECTO_VACIO, etiquetaDe } from './formato'
+import { ASPECTO_ESTADO, ASPECTO_VACIO, etiquetaDe, textoDeDescanso } from './formato'
 import estilos from './programacion.module.css'
 
 interface TablaProgramacionProps {
@@ -76,7 +76,7 @@ export function TablaProgramacion({
                 </th>
               )
             })}
-            <th scope="col">{hoja === 'cumplida' ? 'Resumen' : 'Descanso (L) y consecutivas'}</th>
+            <th scope="col">{hoja === 'cumplida' ? 'Resumen' : 'Descanso y consecutivas'}</th>
           </tr>
         </thead>
         <tbody>
@@ -183,10 +183,12 @@ function FilaTripulante({
             programados · {cumplida.cambios} {cumplida.cambios === 1 ? 'cambio' : 'cambios'}
           </div>
         )}
-        <div className={descanso.cumple ? estilos.cumple : estilos.noCumple}>
-          {descanso.cumple ? '✔ Cumple' : '✖ No cumple'} el descanso: {descanso.totalLibres} días
-          LIBRE · bloques {descanso.bloques.join('-') || '—'}
-        </div>
+        {/* En la cumplida solo se avisa si el descanso quedó por debajo del mínimo. */}
+        {(hoja === 'programada' || !descanso.cumple) && (
+          <div className={descanso.cumple ? estilos.cumple : estilos.noCumple}>
+            {textoDeDescanso(descanso)}
+          </div>
+        )}
         <div className={consecutivasOk ? estilos.cumple : estilos.noCumple}>
           {consecutivasOk ? '✔' : '✖'} Máximo seguidos: {maximoConsecutivas}
           {consecutivasOk ? '' : ` (más de ${MAX_ASIGNACIONES_CONSECUTIVAS})`}

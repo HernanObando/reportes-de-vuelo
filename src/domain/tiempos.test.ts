@@ -164,33 +164,57 @@ describe('calcularTiemposVuelo', () => {
 })
 
 describe('relojDeVuelo', () => {
-  it('hora de Colombia (UTC−5) y hora UTC en 24 h', () => {
-    expect(relojDeVuelo(new Date('2026-12-06T19:35:20Z'))).toEqual({
-      fechaLocal: '06/12/2026',
-      horaLocal: '14:35',
-      fechaUtc: '06/12/2026',
-      horaUtc: '19:35',
+  it('fecha corta en español, hora de Colombia (UTC−5) y hora UTC en 24 h', () => {
+    expect(relojDeVuelo(new Date('2026-12-05T17:51:20Z'))).toEqual({
+      fechaCorta: 'sáb 5 dic 2026',
+      fechaLarga: 'sábado 5 de diciembre de 2026',
+      horaLocal: '12:51',
+      horaUtc: '17:51',
+      diaUtcDistinto: null,
     })
   })
 
-  it('la medianoche es 00:00 (no 24:00) y la fecha puede diferir entre Colombia y UTC', () => {
-    expect(relojDeVuelo(new Date('2026-12-07T05:00:00Z'))).toEqual({
-      fechaLocal: '07/12/2026',
+  it('la medianoche es 00:00 (no 24:00)', () => {
+    expect(relojDeVuelo(new Date('2026-12-07T05:00:00Z'))).toMatchObject({
+      fechaCorta: 'lun 7 dic 2026',
       horaLocal: '00:00',
-      fechaUtc: '07/12/2026',
       horaUtc: '05:00',
     })
-    expect(relojDeVuelo(new Date('2026-12-31T23:59:59Z'))).toEqual({
-      fechaLocal: '31/12/2026',
-      horaLocal: '18:59',
-      fechaUtc: '31/12/2026',
-      horaUtc: '23:59',
-    })
+  })
+
+  it('cuando en UTC ya es otro día lo indica, también al cambiar de año', () => {
     expect(relojDeVuelo(new Date('2027-01-01T02:30:00Z'))).toEqual({
-      fechaLocal: '31/12/2026',
+      fechaCorta: 'jue 31 dic 2026',
+      fechaLarga: 'jueves 31 de diciembre de 2026',
       horaLocal: '21:30',
-      fechaUtc: '01/01/2027',
       horaUtc: '02:30',
+      diaUtcDistinto: '1 ene',
     })
+  })
+
+  it('abrevia todos los días y meses a tres letras', () => {
+    const cortas = Array.from(
+      { length: 12 },
+      (_, mes) => relojDeVuelo(new Date(Date.UTC(2026, mes, 15, 12))).fechaCorta,
+    )
+    expect(cortas.map((c) => c.split(' ')[2])).toEqual([
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ])
+    const semana = Array.from(
+      { length: 7 },
+      (_, d) => relojDeVuelo(new Date(Date.UTC(2026, 11, 6 + d, 12))).fechaCorta.split(' ')[0],
+    )
+    expect(semana).toEqual(['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'])
   })
 })

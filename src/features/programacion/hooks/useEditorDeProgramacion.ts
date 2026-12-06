@@ -138,8 +138,8 @@ export function useEditorDeProgramacion(anioMes: string) {
 }
 
 /**
- * Propuesta automática del mes (`autoProg`): reemplaza la programada de todos, conserva las
- * VACACIONES y devuelve los tripulantes que no pueden cumplir por sus vacaciones.
+ * Propuesta automática del mes (`autoProg`): reemplaza la programada de todos y conserva las
+ * VACACIONES. Con la regla de descanso actual siempre cumple (las vacaciones son descanso).
  */
 export function useGenerarPropuesta(anioMes: string, guardarAhora: () => Promise<void>) {
   const queryClient = useQueryClient()
@@ -149,7 +149,7 @@ export function useGenerarPropuesta(anioMes: string, guardarAhora: () => Promise
       const filas = await leerFilasDelMes(anioMes)
       const n = diasDelMes(anioMes)
       const fechas = Array.from({ length: n }, (_, i) => fechaDelDia(anioMes, i + 1))
-      const { propuestas, pilotosSinCumplir } = proponerProgramacion(
+      const { propuestas } = proponerProgramacion(
         tripulantes.map((t) => ({
           id: t.id,
           programadaActual: fechas.map(
@@ -166,7 +166,6 @@ export function useGenerarPropuesta(anioMes: string, guardarAhora: () => Promise
         cumplida: [],
         borrar: [],
       })
-      return tripulantes.filter((t) => pilotosSinCumplir.includes(t.id)).map((t) => t.nombre)
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: CLAVES.mes(anioMes) }),
   })

@@ -41,43 +41,49 @@ entra siempre como parámetro: ninguna regla lee el reloj.
 
 ## 1. Programación de tripulaciones (`programacion.ts`)
 
-| Regla                                                                                                      | Función nueva                    | Prototipo                            |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ |
-| Estados: vuelo, reserva, libre, simulador, escuela_tierra, blanco, vacaciones, operaciones; vacío = `null` | `ESTADOS_PROGRAMACION`           | `EST` (l. 329)                       |
-| Valores del prototipo → nuevos: vacío → null, VUELO/ESCUELA → vuelo (P12), desconocido → blanco            | `estadoDesdePrototipo`           | `getS` (l. 334)                      |
-| Descanso: ≥ 9 días LIBRE y un bloque ≥ 3 que, contado como "el de 3", deje ≥ 3 pares más                   | `revisarDescanso`                | `restCheck` (l. 335–336)             |
-| Máximo 5 asignaciones consecutivas: VUELO, ESCUELA DE TIERRA, SIMULADOR y RESERVA                          | `maximoAsignacionesConsecutivas` | `ASG`, `MAXC`, `maxRun` (l. 344–345) |
-| Candidatos de programación del mes                                                                         | `candidatosDeProgramacion`       | `candProg` (l. 346–350)              |
-| Propuesta automática                                                                                       | `proponerProgramacion`           | `autoProg` (l. 351–359)              |
-| Días con vuelo reportado (vuelos y horas importadas)                                                       | `diasConVueloReportado`          | `fDias` (l. 339)                     |
-| Cumplida = ajuste manual > día con vuelo reportado (VUELO) > programado                                    | `calcularCumplida`               | `getC` (l. 340), `cumRaw` (l. 555)   |
-| "!" = día con vuelo reportado que quedó con otro estado; cambios = días distintos de lo programado         | `calcularCumplida`               | vista de programación (l. 386)       |
-| Registrar un vuelo deja el día en VUELO; avisa si estaba LIBRE o VACACIONES                                | `efectoDeVueloEnProgramada`      | `syncProg` (l. 575–578)              |
+| Regla                                                                                                         | Función nueva                    | Prototipo                            |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ |
+| Estados: vuelo, reserva, libre, simulador, escuela_tierra, blanco, vacaciones, operaciones; vacío = `null`    | `ESTADOS_PROGRAMACION`           | `EST` (l. 329)                       |
+| Valores del prototipo → nuevos: vacío → null, VUELO/ESCUELA → vuelo (P12), desconocido → blanco               | `estadoDesdePrototipo`           | `getS` (l. 334)                      |
+| Descanso: ≥ 9 días en periodos de 2 o más y un periodo ≥ 3 (**decisión de Darío; ya no es la del prototipo**) | `revisarDescanso`                | reemplaza `restCheck` (l. 335–336)   |
+| Máximo 5 asignaciones consecutivas: VUELO, ESCUELA DE TIERRA, SIMULADOR y RESERVA                             | `maximoAsignacionesConsecutivas` | `ASG`, `MAXC`, `maxRun` (l. 344–345) |
+| Candidatos de programación del mes                                                                            | `candidatosDeProgramacion`       | `candProg` (l. 346–350)              |
+| Propuesta automática                                                                                          | `proponerProgramacion`           | `autoProg` (l. 351–359)              |
+| Días con vuelo reportado (vuelos y horas importadas)                                                          | `diasConVueloReportado`          | `fDias` (l. 339)                     |
+| Cumplida = ajuste manual > día con vuelo reportado (VUELO) > programado                                       | `calcularCumplida`               | `getC` (l. 340), `cumRaw` (l. 555)   |
+| "!" = día con vuelo reportado que quedó con otro estado; cambios = días distintos de lo programado            | `calcularCumplida`               | vista de programación (l. 386)       |
+| Registrar un vuelo deja el día en VUELO; avisa si estaba LIBRE o VACACIONES                                   | `efectoDeVueloEnProgramada`      | `syncProg` (l. 575–578)              |
 
 **OPERACIONES no cuenta como asignación:** no está en `ASG` (l. 344). Tampoco cuentan LIBRE, BLANCO, VACACIONES
 ni el día vacío; todos cortan la racha.
 
-**Cómo cuenta `restCheck` los bloques de LIBRE consecutivos:**
+### Regla de descanso (reemplaza la paridad con `restCheck`)
 
-- Cada bloque aporta `floor(longitud / 2)` pares.
-- Se exige un bloque de 3 o más días que, contado como "el de 3", aporte `floor((longitud − 3) / 2)`.
-- Ese aporte, sumado a los pares de los demás bloques, debe llegar a 3 o más.
+**Diferencia intencional con el prototipo**, decidida por Darío (Mejoras 2, 6 de diciembre de 2026). La regla
+anterior (un bloque de 3 más 3 pares de días LIBRE) queda **sin efecto**: rechazaba meses con descanso suficiente
+(por ejemplo 3 + 3 + 3).
 
-| Bloque | Como bloque normal | Como "el de 3" |
-| ------ | ------------------ | -------------- |
-| 3      | 1 par              | 0 pares        |
-| 4      | 2 pares            | 0 pares        |
-| 5      | 2 pares            | 1 par          |
-| 7      | 3 pares            | 2 pares        |
+**CUMPLE** si los días de descanso del mes **en periodos de 2 o más días seguidos suman 9 o más** y existe **al
+menos un periodo de 3 o más días**.
 
-Ejemplos:
+- Descanso es **LIBRE** y **VACACIONES** (libre de toda actividad de la compañía); seguidos forman un mismo periodo.
+- Los periodos largos cuentan completos (10 días seguidos = 10). Más descanso **nunca** es incumplimiento.
+- Los días sueltos no suman al mínimo, pero no penalizan.
+- Se mira solo el mes: un periodo no se continúa con el mes anterior ni con el siguiente.
+- Vale igual para la programada y la cumplida.
 
-- `[5,2,2]` cumple.
-- `[4,2,2,1]` no cumple aunque sume 9 días.
-- `[3,3,3]` no cumple.
-- `[9]` cumple.
+| Caso                                            | Resultado           |
+| ----------------------------------------------- | ------------------- |
+| 3 + 2 + 2 + 2 y 3 días sueltos (12 de descanso) | cumple (9 contados) |
+| 10 días LIBRE seguidos                          | cumple              |
+| 3 + 3 + 3                                       | cumple              |
+| 15 días de VACACIONES seguidos y 4 LIBRE        | cumple              |
+| 8 días en periodos                              | no cumple           |
+| solo periodos de 2, sin ninguno de 3            | no cumple           |
+| 9 días con sueltos y menos de 9 en periodos     | no cumple           |
 
-El mínimo de 9 días ya queda implícito: el bloque de 3 más 3 pares suman 9.
+Todo lo que `restCheck` daba por bueno sigue cumpliendo (prueba de 4000 meses aleatorios): la regla nueva solo
+es más amplia.
 
 **Propuesta automática:**
 
@@ -86,7 +92,8 @@ El mínimo de 9 días ya queda implícito: el bloque de 3 más 3 pares suman 9.
      2-2-2-3.
    - El primer bloque va de 1 a 5 días; los demás días de trabajo se reparten entre los otros 4 bloques,
      girando cuál recibe un día más.
-2. Para cada piloto se copian sus VACACIONES sobre cada candidato y se revisan las dos reglas.
+2. Para cada piloto se copian sus VACACIONES sobre cada candidato y se revisan las dos reglas. Con la regla de
+   descanso actual las vacaciones son descanso, así que en meses de 28 a 31 días **todos** los candidatos cumplen.
 3. Se elige el candidato válido número `(i × 13 + 3) mod válidos`, donde `i` es el índice del piloto en la
    lista. Si no hay ninguno válido, se aplica el mismo cálculo sobre todos los candidatos y el piloto se
    reporta como "no puede cumplir por sus vacaciones".
@@ -185,9 +192,10 @@ ese filtro.
   - Para `cbRead`: el DOM (`$`).
   - Para `cwSt` y `cwItems`: el reloj, con el reloj simulado de Vitest.
 - **Qué se compara:**
-  - `restCheck` y `maxRun` en 4000 meses aleatorios.
-  - `candProg` y `autoProg` en meses de 28, 29, 30 y 31 días, con vacaciones y un piloto que no puede
-    cumplir.
+  - `maxRun` en 4000 meses aleatorios; de `restCheck`, solo que todo lo que daba por bueno sigue cumpliendo
+    (la regla de descanso ya no es la del prototipo).
+  - `candProg` y `autoProg` en meses de 28, 29, 30 y 31 días. `autoProg` se compara **sin vacaciones previas**:
+    con ellas la regla nueva acepta más candidatos y la elección difiere a propósito.
   - `getC`, `cumRaw` y `fDias`, con vuelos, copilotos y horas importadas.
   - `syncProg` con cada estado previo.
   - `num`, `cbNorm` + `cbCalc` (3000 casos), `cbRead` (4000 formularios) y `fuelMes`.

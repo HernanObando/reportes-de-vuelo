@@ -2,7 +2,8 @@
  * Programación de tripulaciones: estados, regla de descanso, máximo de asignaciones
  * consecutivas, programación cumplida y propuesta automática. Reglas del prototipo
  * (restCheck, maxRun, candProg, autoProg, getS, getC, cumRaw, syncProg de
- * docs/legacy/reportes_vuelo.html) y ADR-0004. Funciones puras: sin React, sin E/S.
+ * docs/legacy/reportes_vuelo.html) y ADR-0004. La regla de descanso ya NO es la del prototipo: la
+ * reemplazó una decisión de Darío (ADR-0004 y ADR-0009). Funciones puras: sin React, sin E/S.
  */
 import type { RegistroHoras } from './horas'
 
@@ -37,10 +38,14 @@ export const ESTADOS_ASIGNACION: readonly EstadoProgramacion[] = [
 
 /** Máximo de asignaciones consecutivas. Prototipo `MAXC` (l. 344). */
 export const MAX_ASIGNACIONES_CONSECUTIVAS = 5
-/** Mínimo de días LIBRE en el mes. Prototipo `restCheck` (l. 336). */
-export const MIN_DIAS_LIBRES = 9
-/** Pares de días LIBRE consecutivos exigidos además del bloque de 3. */
-export const MIN_PARES_LIBRES = 3
+/** Mínimo de días de descanso contados en el mes. */
+export const MIN_DIAS_DESCANSO = 9
+/** Un periodo de descanso suma al mínimo si tiene al menos estos días seguidos. */
+export const MIN_DIAS_DE_PERIODO = 2
+/** Debe existir al menos un periodo de descanso de estos días seguidos. */
+export const MIN_DIAS_DE_PERIODO_LARGO = 3
+/** Estados que son descanso: libres de toda actividad de la compañía. */
+export const ESTADOS_DE_DESCANSO: readonly EstadoProgramacion[] = ['libre', 'vacaciones']
 
 const DESDE_PROTOTIPO: Record<string, EstadoProgramacion> = {
   VUELO: 'vuelo',
@@ -64,25 +69,29 @@ export function estadoDesdePrototipo(valor: string | null | undefined): DiaProgr
 }
 
 export interface RevisionDescanso {
-  /** Total de días LIBRE del mes. */
-  totalLibres: number
-  /** Longitud de cada bloque de días LIBRE consecutivos, en orden. */
+  /** Todos los días de descanso del mes (LIBRE y VACACIONES), incluidos los sueltos. */
+  diasDeDescanso: number
+  /** Días que suman al mínimo: los de periodos de 2 o más días seguidos. */
+  diasContados: number
+  /** Longitud de cada periodo de descanso, en orden (un día suelto es un periodo de 1). */
   bloques: number[]
+  /** Hay al menos un periodo de 3 o más días seguidos. */
+  tienePeriodoLargo: boolean
   cumple: boolean
 }
 
 /**
- * Regla de descanso, como `restCheck` (l. 335–336): mínimo 9 días LIBRE y al menos un
- * bloque de 3 o más días LIBRE consecutivos tal que, contando ese bloque como el de 3,
- * se reúnan 3 pares más. Cada bloque aporta floor(longitud / 2) pares; el bloque elegido
- * como "el de 3" aporta floor((longitud − 3) / 2). Ejemplos: un bloque de 4 aporta 2 pares
- * (o 0 si es el de 3); uno de 5 aporta 2 (o 1 si es el de 3); uno de 7 aporta 3 (o 2).
+ * Regla de descanso (decisión de Darío; reemplaza a `restCheck` del prototipo): CUMPLE si los días de
+ * descanso de periodos de 2 o más días seguidos suman 9 o más y hay al menos un periodo de 3 o más.
+ * LIBRE y VACACIONES son descanso y, seguidos, forman el mismo periodo. Los periodos largos cuentan
+ * completos (más descanso nunca es incumplimiento); los días sueltos no suman pero no penalizan.
+ * Se mira solo el mes: un periodo no continúa del mes anterior ni al siguiente.
  */
 export function revisarDescanso(dias: readonly DiaProgramacion[]): RevisionDescanso {
   const bloques: number[] = []
   let actual = 0
   for (const d of dias) {
-    if (d === 'libre') {
+    if (d !== null && ESTADOS_DE_DESCANSO.includes(d)) {
       actual++
     } else {
       if (actual) bloques.push(actual)
@@ -91,12 +100,16 @@ export function revisarDescanso(dias: readonly DiaProgramacion[]): RevisionDesca
   }
   if (actual) bloques.push(actual)
 
-  const totalLibres = bloques.reduce((s, x) => s + x, 0)
-  const paresTotales = bloques.reduce((s, x) => s + Math.floor(x / 2), 0)
-  const hayBloqueValido = bloques.some(
-    (h) => h >= 3 && Math.floor((h - 3) / 2) + paresTotales - Math.floor(h / 2) >= MIN_PARES_LIBRES,
-  )
-  return { totalLibres, bloques, cumple: hayBloqueValido && totalLibres >= MIN_DIAS_LIBRES }
+  const diasDeDescanso = bloques.reduce((s, x) => s + x, 0)
+  const diasContados = bloques.reduce((s, x) => s + (x >= MIN_DIAS_DE_PERIODO ? x : 0), 0)
+  const tienePeriodoLargo = bloques.some((x) => x >= MIN_DIAS_DE_PERIODO_LARGO)
+  return {
+    diasDeDescanso,
+    diasContados,
+    bloques,
+    tienePeriodoLargo,
+    cumple: diasContados >= MIN_DIAS_DESCANSO && tienePeriodoLargo,
+  }
 }
 
 /** Mayor racha de asignaciones consecutivas. Prototipo `maxRun` (l. 345). */
@@ -148,7 +161,7 @@ const PATRONES_DESCANSO: readonly (readonly number[])[] = [
  */
 export function candidatosDeProgramacion(n: number): EstadoProgramacion[][] {
   const candidatos: EstadoProgramacion[][] = []
-  const diasTrabajo = n - MIN_DIAS_LIBRES
+  const diasTrabajo = n - MIN_DIAS_DESCANSO
   for (const patron of PATRONES_DESCANSO) {
     for (let primero = 1; primero <= MAX_ASIGNACIONES_CONSECUTIVAS; primero++) {
       const resto = diasTrabajo - primero
@@ -181,13 +194,13 @@ export interface PilotoParaPropuesta {
 export interface PropuestaPiloto {
   id: string
   dias: DiaProgramacion[]
-  /** false si sus vacaciones impiden cumplir las reglas con cualquier candidato. */
+  /** false solo si ningún candidato sirve (mes sin candidatos): las vacaciones son descanso. */
   cumple: boolean
 }
 
 export interface ResultadoPropuesta {
   propuestas: PropuestaPiloto[]
-  /** Pilotos que no pueden cumplir todas las reglas por sus vacaciones. */
+  /** Pilotos sin ningún candidato que cumpla (no ocurre en meses de 28 a 31 días). */
   pilotosSinCumplir: string[]
 }
 
@@ -196,8 +209,9 @@ export interface ResultadoPropuesta {
  * depende solo de las entradas, incluido el ORDEN de `pilotos` (el índice de cada piloto
  * reparte los candidatos y los días de RESERVA).
  * 1. Para cada candidato se copian los días de VACACIONES del piloto y se revisan las reglas.
- * 2. Se elige el candidato válido número (i × 13 + 3) mod (cantidad de válidos). Si no hay
- *    válidos, el mismo cálculo sobre todos los candidatos y el piloto queda sin cumplir.
+ * 2. Se elige el candidato válido número (i × 13 + 3) mod (cantidad de válidos). Las vacaciones son
+ *    descanso (solo alargan periodos y cortan rachas), así que si hay candidatos son todos válidos;
+ *    solo un mes sin candidatos deja al piloto en BLANCO y sin cumplir.
  * 3. Los días VUELO con (día0 + i) mod 7 = 3 pasan a RESERVA (día0 empieza en 0).
  */
 export function proponerProgramacion(
@@ -209,24 +223,20 @@ export function proponerProgramacion(
   const pilotosSinCumplir: string[] = []
 
   pilotos.forEach((piloto, i) => {
-    const evaluados = candidatos.map((c) => {
-      const dias: DiaProgramacion[] = c.slice()
-      piloto.programadaActual.forEach((estado, d) => {
-        if (estado === 'vacaciones' && d < dias.length) dias[d] = 'vacaciones'
+    const validos = candidatos
+      .map((c) => {
+        const dias: DiaProgramacion[] = c.slice()
+        piloto.programadaActual.forEach((estado, d) => {
+          if (estado === 'vacaciones' && d < dias.length) dias[d] = 'vacaciones'
+        })
+        return dias
       })
-      return { dias, cumple: revisarProgramacion(dias).cumple }
-    })
-    const validos = evaluados.filter((e) => e.cumple)
-    let dias: DiaProgramacion[]
+      .filter((dias) => revisarProgramacion(dias).cumple)
     const cumple = validos.length > 0
-    if (cumple) {
-      dias = validos[(i * 13 + 3) % validos.length].dias
-    } else {
-      pilotosSinCumplir.push(piloto.id)
-      dias = evaluados.length
-        ? evaluados[(i * 13 + 3) % evaluados.length].dias
-        : Array<DiaProgramacion>(n).fill('blanco')
-    }
+    if (!cumple) pilotosSinCumplir.push(piloto.id)
+    const dias = cumple
+      ? validos[(i * 13 + 3) % validos.length]
+      : Array<DiaProgramacion>(n).fill('blanco')
     for (let d = 0; d < n; d++) if (dias[d] === 'vuelo' && (d + i) % 7 === 3) dias[d] = 'reserva'
     propuestas.push({ id: piloto.id, dias, cumple })
   })

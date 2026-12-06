@@ -37,88 +37,97 @@ describe('estadoDesdePrototipo', () => {
   ])('%j → %j', (valor, esperado) => expect(estadoDesdePrototipo(valor)).toBe(esperado))
 })
 
-describe('revisarDescanso (restCheck)', () => {
-  it('3-2-2-2 = 9 días: cumple', () => {
-    const d = mes(
-      ['vuelo', 5],
-      ['libre', 3],
-      ['vuelo', 5],
-      ['libre', 2],
-      ['vuelo', 5],
-      ['libre', 2],
-      ['vuelo', 4],
-      ['libre', 2],
+describe('revisarDescanso (regla de Darío)', () => {
+  /** Periodos de LIBRE separados por un día de vuelo. */
+  const periodos = (...largos: number[]) =>
+    mes(
+      ...largos.flatMap((n): [DiaProgramacion, number][] => [
+        ['libre', n],
+        ['vuelo', 1],
+      ]),
     )
-    expect(revisarDescanso(d)).toEqual({ totalLibres: 9, bloques: [3, 2, 2, 2], cumple: true })
+
+  it.each([
+    ['A) 12 días: un periodo de 3, tres de 2 y 3 sueltos', [3, 2, 2, 2, 1, 1, 1], 12, 9],
+    ['B) 10 días LIBRE seguidos (del 1 al 10)', [10], 10, 10],
+    ['C) 9 días en periodos de 3 + 3 + 3', [3, 3, 3], 9, 9],
+  ])('cumple: %s', (_caso, largos, total, contados) => {
+    expect(revisarDescanso(periodos(...largos))).toEqual({
+      diasDeDescanso: total,
+      diasContados: contados,
+      bloques: largos,
+      tienePeriodoLargo: true,
+      cumple: true,
+    })
   })
 
-  it('un bloque de 4 como "el de 3" no aporta pares; como bloque normal aporta 2', () => {
-    // [4,2,2,1]: el de 4 como el de 3 → 0 + 1 + 1 + 0 = 2 pares: NO cumple aunque haya 9 días.
-    const a = mes(
-      ['libre', 4],
+  it('cumple: D) 15 días de VACACIONES seguidos + 4 días LIBRE (sueltos o juntos)', () => {
+    const sueltos = mes(
+      ['vacaciones', 15],
       ['vuelo', 1],
-      ['libre', 2],
+      ['libre', 1],
       ['vuelo', 1],
-      ['libre', 2],
+      ['libre', 1],
+      ['vuelo', 1],
+      ['libre', 1],
       ['vuelo', 1],
       ['libre', 1],
     )
-    expect(revisarDescanso(a)).toMatchObject({ totalLibres: 9, cumple: false })
-    // [3,4,2]: el de 3 como el de 3 → 0 + 2 (el de 4) + 1 = 3 pares: cumple.
-    const b = mes(['libre', 3], ['vuelo', 1], ['libre', 4], ['vuelo', 1], ['libre', 2])
-    expect(revisarDescanso(b)).toMatchObject({ totalLibres: 9, cumple: true })
+    expect(revisarDescanso(sueltos)).toMatchObject({
+      diasDeDescanso: 19,
+      diasContados: 15,
+      cumple: true,
+    })
+    const juntos = mes(['vacaciones', 15], ['vuelo', 5], ['libre', 4])
+    expect(revisarDescanso(juntos)).toMatchObject({ diasContados: 19, cumple: true })
   })
 
-  it('un bloque de 5 como "el de 3" aporta 1 par: [5,2,2] cumple', () => {
-    const d = mes(['libre', 5], ['vuelo', 2], ['libre', 2], ['vuelo', 2], ['libre', 2])
-    expect(revisarDescanso(d)).toMatchObject({ bloques: [5, 2, 2], cumple: true })
+  it.each([
+    ['8 días en periodos', [3, 3, 2], 8, true],
+    ['9 o más días solo en periodos de 2, sin ninguno de 3', [2, 2, 2, 2, 2], 10, false],
+    ['9 días con sueltos: los de periodos suman menos de 9', [3, 2, 2, 1, 1], 7, true],
+    ['solo días sueltos', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 0, false],
+  ])('no cumple: %s', (_caso, largos, contados, largo) => {
+    expect(revisarDescanso(periodos(...largos))).toMatchObject({
+      diasContados: contados,
+      tienePeriodoLargo: largo,
+      cumple: false,
+    })
   })
 
-  it('un solo bloque de 9 cumple (3 + 3 pares); [3,3,3] no (solo 2 pares)', () => {
-    expect(revisarDescanso(mes(['libre', 9], ['vuelo', 5])).cumple).toBe(true)
-    const d = mes(['libre', 3], ['vuelo', 1], ['libre', 3], ['vuelo', 1], ['libre', 3])
-    expect(revisarDescanso(d).cumple).toBe(false)
+  it('más descanso nunca es incumplimiento: el mes entero libre o de vacaciones cumple', () => {
+    for (const estado of ['libre', 'vacaciones'] as const) {
+      expect(revisarDescanso(mes([estado, 31]))).toMatchObject({ diasContados: 31, cumple: true })
+    }
   })
 
-  it('sin bloque de 3 no cumple aunque haya 9 días', () => {
-    const sinTres = mes(
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 1],
-    )
-    expect(revisarDescanso(sinTres)).toMatchObject({ totalLibres: 9, cumple: false })
+  it('LIBRE y VACACIONES seguidos forman un solo periodo', () => {
+    const d = mes(['libre', 2], ['vacaciones', 1], ['vuelo', 1], ['vacaciones', 6])
+    expect(revisarDescanso(d)).toMatchObject({ bloques: [3, 6], diasContados: 9, cumple: true })
   })
 
-  it('con 8 días nunca cumple: el bloque de 3 más 3 pares ya exige 9', () => {
-    const ocho = mes(
-      ['libre', 3],
-      ['vuelo', 1],
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 2],
-      ['vuelo', 1],
-      ['libre', 1],
-    )
-    expect(revisarDescanso(ocho)).toMatchObject({ totalLibres: 8, cumple: false })
-  })
-
-  it('solo LIBRE cuenta: vacaciones, blanco y vacío cortan los bloques', () => {
+  it('blanco, vacío, operaciones y las asignaciones cortan los periodos', () => {
     const d = mes(
       ['libre', 2],
-      ['vacaciones', 1],
+      ['blanco', 1],
       ['libre', 2],
       [null, 1],
       ['libre', 2],
-      ['blanco', 1],
+      ['operaciones', 1],
       ['libre', 3],
+      ['reserva', 1],
     )
     expect(revisarDescanso(d).bloques).toEqual([2, 2, 2, 3])
+  })
+
+  it('un mes vacío no cumple', () => {
+    expect(revisarDescanso([])).toEqual({
+      diasDeDescanso: 0,
+      diasContados: 0,
+      bloques: [],
+      tienePeriodoLargo: false,
+      cumple: false,
+    })
   })
 })
 
@@ -224,24 +233,40 @@ describe('proponerProgramacion (autoProg)', () => {
     })
   })
 
-  it('conserva las VACACIONES y, si no hay forma de cumplir, lo reporta', () => {
+  it('conserva las VACACIONES; como son descanso, incluso un mes entero de vacaciones cumple', () => {
     const n = 30
     const conVacaciones = Array<DiaProgramacion>(n).fill(null)
     for (let d = 10; d < 13; d++) conVacaciones[d] = 'vacaciones'
-    const imposible = Array<DiaProgramacion>(n).fill('vacaciones')
+    const todoElMes = Array<DiaProgramacion>(n).fill('vacaciones')
     const r = proponerProgramacion(
       [
         { id: 'a', programadaActual: conVacaciones },
-        { id: 'b', programadaActual: imposible },
+        { id: 'b', programadaActual: todoElMes },
       ],
       n,
     )
     expect(r.propuestas[0].dias.slice(10, 13)).toEqual(['vacaciones', 'vacaciones', 'vacaciones'])
-    expect(r.propuestas[0].cumple).toBe(true)
-    expect(r.propuestas[1].cumple).toBe(false)
-    expect(r.pilotosSinCumplir).toEqual(['b'])
+    expect(r.propuestas.map((x) => x.cumple)).toEqual([true, true])
+    expect(r.pilotosSinCumplir).toEqual([])
     expect(r.propuestas[1].dias.every((d) => d === 'vacaciones')).toBe(true)
   })
+
+  it.each([28, 29, 30, 31])(
+    'mes de %i días: cumple con cualquier tramo de vacaciones (todos los inicios y largos)',
+    (n) => {
+      const casos = []
+      for (let desde = 0; desde < n; desde++) {
+        for (let largo = 1; desde + largo <= n; largo++) {
+          const dias = Array<DiaProgramacion>(n).fill(null)
+          dias.fill('vacaciones', desde, desde + largo)
+          casos.push({ id: `${desde}-${largo}`, programadaActual: dias })
+        }
+      }
+      const r = proponerProgramacion(casos, n)
+      expect(r.pilotosSinCumplir).toEqual([])
+      expect(r.propuestas.every((x) => revisarProgramacion(x.dias).cumple)).toBe(true)
+    },
+  )
 
   it.each([28, 29, 30, 31])(
     'mes de %i días con vacaciones al inicio, en medio y al final: todas cumplen ambas reglas',

@@ -13,7 +13,7 @@ import {
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { armarMes } from '../hooks/armarMes'
 import { useProgramacionDelMes, useTripulantesDeProgramacion } from '../hooks/useProgramacion'
-import { nombreDelMes } from './formato'
+import { nombreDelMes, TEXTO_REGLA_DE_DESCANSO } from './formato'
 import { TablaProgramacion } from './TablaProgramacion'
 import estilos from './programacion.module.css'
 
@@ -79,8 +79,8 @@ export function MiProgramacionPage() {
         </Tarjeta>
         <p className={estilos.ayuda}>
           La cumplida parte de lo programado, marca VUELO los días con vuelos reportados y aplica
-          los ajustes del director (borde dorado). Regla de descanso: mínimo 9 días LIBRE en 3
-          periodos de 2 días y 1 de 3. Máximo {MAX_ASIGNACIONES_CONSECUTIVAS} asignaciones seguidas.
+          los ajustes del director (borde dorado). {TEXTO_REGLA_DE_DESCANSO} Máximo{' '}
+          {MAX_ASIGNACIONES_CONSECUTIVAS} asignaciones seguidas.
         </p>
       </>
     )
