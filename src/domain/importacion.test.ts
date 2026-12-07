@@ -304,7 +304,7 @@ describe('analizarImportacion: vuelos', () => {
       hoja: 'B200 HK900',
       fila: 12,
       estado: 'cargar',
-      resumen: '2026-12-04 · HK900 SKBO→SKAR · 1:44',
+      resumen: '2026-12-04 · HK900 SKBO→SKAR · 01:44',
     })
     expect(vista.carga.vuelos).toEqual([
       {
@@ -667,7 +667,7 @@ describe('analizarImportacion: horas', () => {
     )
     expect(vista.filas.map((f) => f.estado)).toEqual(['duplicado', 'actualizar'])
     expect(vista.filas[0].avisos).toEqual(['Ya está cargado: no se vuelve a cargar.'])
-    expect(vista.filas[1].avisos).toEqual(['Cambia de 1:00 a 1:30.'])
+    expect(vista.filas[1].avisos).toEqual(['Cambia de 01:00 a 01:30.'])
     expect(vista.carga.horas).toHaveLength(1)
     expect(vista.contadores).toMatchObject({ duplicados: 1, actualizar: 1, conAvisos: 1 })
   })
@@ -714,7 +714,7 @@ describe('analizarImportacion: horas', () => {
     ])
     expect(vista.filas.map((f) => f.estado)).toEqual(['cargar', 'duplicado', 'problema'])
     expect(vista.filas[2].problemas).toEqual([
-      'El archivo trae dos valores distintos para el mismo día (11:00 y 1:30).',
+      'El archivo trae dos valores distintos para el mismo día (11:00 y 01:30).',
     ])
   })
 

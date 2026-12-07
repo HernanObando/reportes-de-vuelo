@@ -129,8 +129,9 @@ describe('Paridad: tiempos', () => {
     expect(diferenciaMinutos('xx', '10:00')).toBe(P.diff('xx', '10:00'))
   })
 
-  it('formatearDuracion = hm() y formatearHora = hmS() en minutos enteros', () => {
-    for (let x = 0; x <= 200000; x += 7) expect(formatearDuracion(x)).toBe(P.hm(x))
+  it('formatearDuracion y formatearHora = hmS() en minutos enteros', () => {
+    // Diferencia aprobada (H-04): hm() no rellenaba la hora («2:00»); ahora siempre van 2 dígitos.
+    for (let x = 0; x <= 200000; x += 7) expect(formatearDuracion(x)).toBe(P.hm(x).padStart(5, '0'))
     for (let x = 0; x <= 3000; x++) expect(formatearHora(x)).toBe(P.hmS(x))
   })
 

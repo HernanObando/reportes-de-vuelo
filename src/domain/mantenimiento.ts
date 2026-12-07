@@ -5,7 +5,12 @@
  * (ADR-0002, decisión 4).
  */
 import { esFechaValida } from './horas'
-import { errorDeDuracion, formatearDuracion, minutosDeDuracion } from './tiempos'
+import {
+  ERROR_DE_FORMATO_DE_TIEMPO,
+  errorDeTiempo,
+  formatearDuracion,
+  minutosDeDuracion,
+} from './tiempos'
 
 /** Intervalos de servicio permitidos: 50 h y 100 h, en minutos. */
 export const INTERVALOS_SERVICIO_MIN = [50 * 60, 100 * 60] as const
@@ -138,8 +143,8 @@ export function validarServicio(entrada: EntradaServicio): ResultadoServicio {
 
   const horas = entrada.horasTexto.trim() === '' ? null : minutosDeDuracion(entrada.horasTexto)
   if (horas === null) {
-    const formato = 'Escribe las horas de la aeronave en formato H:MM (ej. 1250:30).'
-    errores.horas = errorDeDuracion(entrada.horasTexto, formato) ?? formato
+    // Vacío no es 0 aquí: las horas del servicio son obligatorias.
+    errores.horas = errorDeTiempo(entrada.horasTexto, 'duracion') ?? ERROR_DE_FORMATO_DE_TIEMPO
   } else if (horas > entrada.totalMin) {
     errores.horas = `No pueden ser más que las horas totales de la aeronave (${formatearDuracion(entrada.totalMin)}).`
   }
@@ -189,7 +194,7 @@ export function baseDesdeFaltan(
   if (faltanMin < 0 || faltanMin > intervaloMin) {
     return {
       ok: false,
-      error: `Debe estar entre 0:00 y ${formatearDuracion(intervaloMin)} (el intervalo de servicio).`,
+      error: `Debe estar entre 00:00 y ${formatearDuracion(intervaloMin)} (el intervalo de servicio).`,
     }
   }
   const desdeServicio = intervaloMin - faltanMin

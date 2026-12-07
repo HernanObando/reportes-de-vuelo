@@ -118,9 +118,9 @@ Crea un tripulante cuyo nombre empiece por «PRUEBA Manual». Al final puedes bo
   - Esperado: El PDF se abre. Al quitarlo, desaparece.
   - Notas:
 
-- [ ] Intenta adjuntar un archivo que no sea PDF (por ejemplo, un .txt).
+- **NO APLICA** · Intenta adjuntar un archivo que no sea PDF (por ejemplo, un .txt).
   - Esperado: Sale un aviso que lo rechaza.
-  - Notas:
+  - Notas: La compañía trabaja solo digital.
 
 - [ ] Desactiva el tripulante.
   - Esperado: Aparece como «Inactivo».
@@ -150,8 +150,8 @@ Usa una matrícula de prueba que no esté en la flota (por ejemplo HK903). No ca
   - Esperado: Queda en el historial de servicios y el contador cambia.
   - Notas:
 
-- [ ] En el iPhone, en «Editar aeronave», escribe «Horas iniciales» solo con números (125030) y sal del campo. Revisa también «Registrar servicio».
-  - Esperado: El teclado es numérico y el campo queda en 1250:30. Los dos últimos dígitos son los minutos: 1250 es 12:50, así que 1250 horas exactas se escriben 125000.
+- [ ] En el iPhone, en «Editar aeronave», toca «Horas iniciales», escribe 1250, toca el botón «:», escribe 30 y sal del campo. Revisa también «Registrar servicio».
+  - Esperado: Al tocar el campo se selecciona lo que había. El teclado no se cierra al tocar «:» y queda 1250:30.
   - Notas:
 
 - [ ] Filtra el historial de servicios por tipo.
@@ -202,12 +202,12 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
   - Esperado: Sale un error y no deja guardar.
   - Notas:
 
-- [ ] En el iPhone, en «Registrar vuelo», escribe 0200 en «Tiempo visual» y en «Tiempo instrumentos» y sal de cada campo. Prueba también 130, 45 y 90.
-  - Esperado: El teclado es numérico y queda 2:00 sin error de formato. 130 queda 1:30 y 45 queda 0:45. Con 90, al guardar dice «Los minutos van de 00 a 59 (H:MM).»
+- [ ] En el iPhone, en «Registrar vuelo», toca «Hora encendido», escribe 10, toca el botón «:» y escribe 00. En «Tiempo visual» escribe 1:15 igual.
+  - Esperado: Quedan 10:00 y 01:15. El teclado sigue abierto al tocar «:».
   - Notas:
 
-- [ ] En el iPhone, escribe las cuatro horas del vuelo solo con números y con 4 dígitos (0800, 1300…).
-  - Esperado: Cada hora se va formateando sola: 08:00, 13:00…
+- [ ] En el iPhone, escribe tiempos sin «:» (1000, 0200) y con coma o punto (10,00); luego prueba 10:75.
+  - Esperado: Al salir del campo quedan 10:00 y 02:00. Con 10:75, al guardar dice «Los minutos van de 00 a 59».
   - Notas:
 
 - [ ] Llena el combustible en libras y en galones.
@@ -336,9 +336,9 @@ Lo más importante de esta guía: abre cada archivo junto a su plantilla de docs
   - Esperado: Página carta horizontal, legible, sin cortes.
   - Notas:
 
-- [ ] Imprime una página de cada PDF (o mira la vista de impresión).
+- **NO APLICA** · Imprime una página de cada PDF (o mira la vista de impresión).
   - Esperado: Sale completa en la hoja, sin márgenes raros.
-  - Notas:
+  - Notas: La compañía trabaja solo digital.
 
 - [ ] Mira «Archivo de reportes».
   - Esperado: Los tres PDF quedan archivados en el mes y se pueden volver a descargar.

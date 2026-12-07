@@ -18,7 +18,7 @@ export const TABLAS_EXPORTABLES: readonly { tabla: TablaExportable; etiqueta: st
   { tabla: 'aeropuertos', etiqueta: 'Aeropuertos' },
 ]
 
-/** Un tiempo en minutos enteros: se muestra como H:MM y en Excel es un valor de tiempo con formato [h]:mm. */
+/** Un tiempo en minutos enteros: se muestra como HH:MM y en Excel es un valor de tiempo con formato [h]:mm. */
 export interface Duracion {
   duracionMin: number
 }

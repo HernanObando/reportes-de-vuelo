@@ -117,14 +117,17 @@ describe('validarServicio', () => {
   })
 
   it('rechaza horas vacías, mal escritas o mayores que las totales', () => {
-    for (const horasTexto of ['', '  ', 'abc', '10:75']) {
+    for (const horasTexto of ['', '  ', 'abc']) {
       expect(validarServicio({ ...base, horasTexto })).toMatchObject({
         ok: false,
-        errores: { horas: expect.stringContaining('H:MM') },
+        errores: { horas: expect.stringContaining('HH:MM') },
       })
     }
+    expect(validarServicio({ ...base, horasTexto: '10:75' })).toMatchObject({
+      errores: { horas: 'Los minutos van de 00 a 59' },
+    })
     expect(validarServicio({ ...base, horasTexto: '125075' })).toMatchObject({
-      errores: { horas: 'Los minutos van de 00 a 59 (H:MM).' },
+      errores: { horas: 'Los minutos van de 00 a 59' },
     })
     // H-04: solo con números, los dos últimos son los minutos.
     expect(validarServicio({ ...base, horasTexto: '125030' })).toMatchObject({
@@ -162,16 +165,16 @@ describe('faltan para el próximo servicio (Mejoras 1)', () => {
     if (r.ok) expect(faltanDesdeBase(total, r.baseMin, h(50))).toBe(h(12, 40))
   })
 
-  it('los extremos son válidos: 0:00 (servicio ahora) y el intervalo completo (recién hecho)', () => {
+  it('los extremos son válidos: 00:00 (servicio ahora) y el intervalo completo (recién hecho)', () => {
     expect(baseDesdeFaltan(h(500), h(100), 0)).toEqual({ ok: true, baseMin: h(400) })
     expect(baseDesdeFaltan(h(500), h(100), h(100))).toEqual({ ok: true, baseMin: h(500) })
   })
 
-  it('fuera de 0:00..intervalo no vale', () => {
+  it('fuera de 00:00..intervalo no vale', () => {
     for (const faltan of [-1, h(100) + 1]) {
       const r = baseDesdeFaltan(h(500), h(100), faltan)
       expect(r.ok).toBe(false)
-      if (!r.ok) expect(r.error).toBe('Debe estar entre 0:00 y 100:00 (el intervalo de servicio).')
+      if (!r.ok) expect(r.error).toBe('Debe estar entre 00:00 y 100:00 (el intervalo de servicio).')
     }
   })
 

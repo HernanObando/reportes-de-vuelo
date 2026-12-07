@@ -142,7 +142,7 @@ describe('carta en PDF: plano', () => {
     }
     // Un solo cuadro (aeronave y horas voladas) con el total en negrita y el encabezado con fondo.
     expect(pagina.rellenos).toHaveLength(1)
-    expect(buscar(pagina, 'Horas voladas (H:MM)').variante).toBe(CUERPO_NEGRITA)
+    expect(buscar(pagina, 'Horas voladas (HH:MM)').variante).toBe(CUERPO_NEGRITA)
     expect(buscar(pagina, 'HK900 · B200').variante).toBe(CUERPO)
     expect(buscar(pagina, '12:34').variante).toBe(CUERPO)
     expect(buscar(pagina, 'Total').variante).toBe(CUERPO_NEGRITA)

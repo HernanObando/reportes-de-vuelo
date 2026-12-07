@@ -93,24 +93,26 @@ describe('validarVuelo', () => {
 
   it('el tiempo de vuelo no puede superar el total', () => {
     const e = errores({ horaDespegue: '22:00', horaAterrizaje: '01:00' })
-    expect(e.horaAterrizaje).toMatch(/no puede superar el tiempo total \(1:30\)/)
+    expect(e.horaAterrizaje).toMatch(/no puede superar el tiempo total \(01:30\)/)
   })
 
   it('H-04: visual e instrumentos solo con números se guardan en minutos', () => {
     const r = validarVuelo({ ...valido, tiempoVisual: '0100', tiempoInstrumentos: '30' }, contexto)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.datos).toMatchObject({ tiempoVisualMin: 60, tiempoInstrumentosMin: 30 })
-    expect(errores({ tiempoVisual: '075' }).tiempoVisual).toBe('Los minutos van de 00 a 59 (H:MM).')
+    expect(errores({ tiempoVisual: '075' }).tiempoVisual).toBe('Los minutos van de 00 a 59')
   })
 
   it('visual e instrumentos: formato y suma', () => {
-    expect(errores({ tiempoVisual: 'abc' }).tiempoVisual).toMatch(/H:MM/)
-    expect(errores({ tiempoInstrumentos: '9:99' }).tiempoInstrumentos).toMatch(/H:MM/)
+    expect(errores({ tiempoVisual: 'abc' }).tiempoVisual).toMatch(/HH:MM/)
+    expect(errores({ tiempoInstrumentos: '9:99' }).tiempoInstrumentos).toBe(
+      'Los minutos van de 00 a 59',
+    )
     expect(
-      errores({ tiempoVisual: '1:00', tiempoInstrumentos: '0:45' }).tiempoInstrumentos,
-    ).toMatch(/\(1:45\).*\(1:30\)/)
+      errores({ tiempoVisual: '01:00', tiempoInstrumentos: '00:45' }).tiempoInstrumentos,
+    ).toMatch(/\(01:45\).*\(01:30\)/)
     const r = validarVuelo(
-      { ...valido, tiempoVisual: '1:00', tiempoInstrumentos: '0:30' },
+      { ...valido, tiempoVisual: '01:00', tiempoInstrumentos: '00:30' },
       contexto,
     )
     expect(r.ok && [r.datos.tiempoVisualMin, r.datos.tiempoInstrumentosMin]).toEqual([60, 30])

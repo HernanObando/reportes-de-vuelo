@@ -67,11 +67,17 @@ function renderizar(rol: RolPrueba = 'director', perfil = {}) {
 const escribir = (etiqueta: string, valor: string) =>
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
 
+/** Escribe una hora y sale del campo, que es cuando se muestra como HH:MM. */
+function escribirHora(etiqueta: string, valor: string) {
+  escribir(etiqueta, valor)
+  fireEvent.blur(screen.getByLabelText(etiqueta))
+}
+
 function elegirAeropuerto(campo: 'Origen' | 'Destino', codigo: string) {
   escribir(campo, codigo)
 }
 
-/** Llena un vuelo válido que cruza la medianoche (total 1:30, vuelo 1:20). */
+/** Llena un vuelo válido que cruza la medianoche (total 01:30, vuelo 01:20). */
 async function llenarVuelo() {
   await screen.findByLabelText('Aeronave')
   escribir('Aeronave', 'av-900')
@@ -80,10 +86,10 @@ async function llenarVuelo() {
   elegirAeropuerto('Destino', 'SKBO')
   escribir('Piloto', 't-ana')
   escribir('Copiloto', 't-beto')
-  escribir('Hora encendido', '2330')
-  escribir('Hora apagado', '0100')
-  escribir('Hora despegue', '2335')
-  escribir('Hora aterrizaje', '0055')
+  escribirHora('Hora encendido', '2330')
+  escribirHora('Hora apagado', '0100')
+  escribirHora('Hora despegue', '2335')
+  escribirHora('Hora aterrizaje', '0055')
 }
 
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar reporte' }))
@@ -132,11 +138,14 @@ describe('Registrar vuelo: pantalla', () => {
     await screen.findByLabelText('Aeronave')
     escribir('Hora encendido', '2330')
     escribir('Hora apagado', '0100')
+    // Sin máscara: lo escrito no cambia hasta salir del campo.
+    expect(screen.getByLabelText('Hora encendido')).toHaveValue('2330')
+    fireEvent.blur(screen.getByLabelText('Hora encendido'))
     expect(screen.getByLabelText('Hora encendido')).toHaveValue('23:30')
     escribir('Hora despegue', '2335')
     escribir('Hora aterrizaje', '0055')
-    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 1:30')
-    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo de vuelo: 1:20')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo de vuelo: 01:20')
   })
 
   it('combustible: consumido en vivo en lb y gal (AVGAS 6 lb/gal)', async () => {
@@ -155,33 +164,33 @@ describe('Registrar vuelo: pantalla', () => {
   it('valida visual + instrumentos, tiempo de vuelo y combustible al guardar', async () => {
     renderizar()
     await llenarVuelo()
-    escribir('Tiempo visual (H:MM)', '1:00')
-    escribir('Tiempo instrumentos (H:MM)', '0:45')
+    escribir('Tiempo visual (HH:MM)', '01:00')
+    escribir('Tiempo instrumentos (HH:MM)', '00:45')
     escribir('Tipo de combustible', 'jet_a1')
     escribir('Total en aeronave', '100')
     escribir('Remanente', '120')
     guardar()
-    expect(await screen.findByText(/Visual \+ instrumentos \(1:45\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/Visual \+ instrumentos \(01:45\)/)).toBeInTheDocument()
     expect(
       screen.getByText('El remanente no puede superar el total en la aeronave.'),
     ).toBeInTheDocument()
     expect(controlSimulado.filas('vuelos')).toHaveLength(0)
   })
 
-  it('H-04: «0200» en visual e instrumentos se ve como 2:00 y se guarda en minutos', async () => {
+  it('H-04: «0200» en visual e instrumentos se ve como 02:00 y se guarda en minutos', async () => {
     renderizar()
     await llenarVuelo()
     escribir('Hora encendido', '0800')
     escribir('Hora apagado', '1300')
     escribir('Hora despegue', '0810')
     escribir('Hora aterrizaje', '1250')
-    for (const etiqueta of ['Tiempo visual (H:MM)', 'Tiempo instrumentos (H:MM)']) {
+    for (const etiqueta of ['Tiempo visual (HH:MM)', 'Tiempo instrumentos (HH:MM)']) {
       const campo = screen.getByLabelText(etiqueta)
       expect(campo).toHaveAttribute('inputmode', 'decimal')
       escribir(etiqueta, '0200')
       expect(campo).toHaveValue('0200')
       fireEvent.blur(campo)
-      expect(campo).toHaveValue('2:00')
+      expect(campo).toHaveValue('02:00')
     }
     guardar()
     await waitFor(() => expect(controlSimulado.filas('vuelos')).toHaveLength(1))
@@ -391,7 +400,7 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
     expect(controlSimulado.filas('vuelos')).toHaveLength(1)
   })
 
-  it('límite del día: 8 h previas + este vuelo de 1:30 supera las 9 h', async () => {
+  it('límite del día: 8 h previas + este vuelo de 01:30 supera las 9 h', async () => {
     renderizar()
     controlSimulado.definirFuncion('horas_para_limites', () => [
       { tripulante_id: 't-ana', fecha: hoy, minutos: 480, origen: 'vuelo' },
@@ -400,7 +409,7 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
     guardar()
     const dialogo = await screen.findByRole('dialog')
     expect(dialogo).toHaveTextContent(
-      'Ana Rojas superaría el límite del día: 9:30 de 9:00 h (105 %).',
+      'Ana Rojas superaría el límite del día: 09:30 de 09:00 h (105 %).',
     )
     expect(dialogo).not.toHaveTextContent('Beto Díaz')
   })
@@ -411,10 +420,10 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
       { tripulante_id: 't-ana', fecha: hoy, minutos: 240, origen: 'vuelo' },
     ])
     await llenarVuelo()
-    // 4:00 previas + 1:30 de este vuelo = 5:30 de 9:00 h (61 %).
+    // 04:00 previas + 01:30 de este vuelo = 05:30 de 09:00 h (61 %).
     const nota = await screen.findByRole('status', { name: 'Nota sobre límites de horas' })
     expect(nota).toHaveTextContent(
-      'Ana Rojas llegaría al 61 % del límite del día (5:30 de 9:00 h).',
+      'Ana Rojas llegaría al 61 % del límite del día (05:30 de 09:00 h).',
     )
     expect(nota).not.toHaveTextContent('Beto Díaz')
     guardar()
@@ -425,7 +434,7 @@ describe('Registrar vuelo: avisos antes de guardar', () => {
   it('sin horas previas no hay nota ámbar', async () => {
     renderizar()
     await llenarVuelo()
-    await waitFor(() => expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('1:30'))
+    await waitFor(() => expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('01:30'))
     expect(
       screen.queryByRole('status', { name: 'Nota sobre límites de horas' }),
     ).not.toBeInTheDocument()

@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { limitesCercanosConVuelo, horasPreviasSinVuelo } from '@/domain/avisosVuelo'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { calcularCombustible } from '@/domain/combustible'
-import { diferenciaMinutos, formatearDuracion } from '@/domain/tiempos'
+import { diferenciaMinutos, formatearDuracion, formatearTiempoEscrito } from '@/domain/tiempos'
 import type { Aeropuerto } from '@/features/direccion'
 import type { Aeronave } from '@/features/mantenimiento'
 import { useSesion } from '@/features/sesion'
 import {
   Boton,
   CampoSeleccion,
-  CampoDuracion,
+  CampoTiempo,
   CampoTexto,
   DialogoConfirmacion,
   MensajeError,
@@ -30,7 +30,6 @@ import {
   type VueloGuardado,
 } from '../types'
 import { CampoAeropuerto } from './CampoAeropuerto'
-import { CampoHora } from './CampoHora'
 import {
   textoDuracion,
   validarVuelo,
@@ -142,8 +141,9 @@ export function FormularioVuelo({
   const nombreDe = (id: string) => tripulacion.find((t) => t.id === id)?.nombre ?? 'Tripulante'
 
   // Cálculo en vivo (total, vuelo) y combustible consumido.
-  const totalMin = diferenciaMinutos(v.horaEncendido, v.horaApagado)
-  const vueloMin = diferenciaMinutos(v.horaDespegue, v.horaAterrizaje)
+  const hora = (texto: string) => formatearTiempoEscrito(texto, 'hora')
+  const totalMin = diferenciaMinutos(hora(v.horaEncendido), hora(v.horaApagado))
+  const vueloMin = diferenciaMinutos(hora(v.horaDespegue), hora(v.horaAterrizaje))
   const textoTotal = textoDuracion(totalMin ?? undefined)
   const textoVuelo = textoDuracion(vueloMin ?? undefined)
   const vistoTotal = totalMin
@@ -376,25 +376,29 @@ export function FormularioVuelo({
 
       <Tarjeta titulo="Horas del vuelo (24 h)">
         <div className={estilos.rejilla}>
-          <CampoHora
+          <CampoTiempo
+            tipo="hora"
             etiqueta="Hora encendido"
-            registro={register('horaEncendido')}
             error={errores.horaEncendido}
+            {...register('horaEncendido')}
           />
-          <CampoHora
+          <CampoTiempo
+            tipo="hora"
             etiqueta="Hora apagado"
-            registro={register('horaApagado')}
             error={errores.horaApagado}
+            {...register('horaApagado')}
           />
-          <CampoHora
+          <CampoTiempo
+            tipo="hora"
             etiqueta="Hora despegue"
-            registro={register('horaDespegue')}
             error={errores.horaDespegue}
+            {...register('horaDespegue')}
           />
-          <CampoHora
+          <CampoTiempo
+            tipo="hora"
             etiqueta="Hora aterrizaje"
-            registro={register('horaAterrizaje')}
             error={errores.horaAterrizaje}
+            {...register('horaAterrizaje')}
           />
         </div>
         <p className={estilos.resultado} aria-live="polite" data-testid="calculo-tiempos">
@@ -402,17 +406,15 @@ export function FormularioVuelo({
           <strong>{textoVuelo ?? '—'}</strong>
         </p>
         <div className={estilos.rejillaPareja}>
-          <CampoDuracion
-            etiqueta="Tiempo visual (H:MM)"
-            placeholder="0:00"
-            maxLength={5}
+          <CampoTiempo
+            tipo="duracion"
+            etiqueta="Tiempo visual (HH:MM)"
             error={errores.tiempoVisual}
             {...register('tiempoVisual')}
           />
-          <CampoDuracion
-            etiqueta="Tiempo instrumentos (H:MM)"
-            placeholder="0:00"
-            maxLength={5}
+          <CampoTiempo
+            tipo="duracion"
+            etiqueta="Tiempo instrumentos (HH:MM)"
             error={errores.tiempoInstrumentos}
             ayuda={
               vistoTotal !== null

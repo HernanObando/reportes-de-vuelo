@@ -1,5 +1,5 @@
 /**
- * Mantenimiento: el admin crea una aeronave (horas en H:MM y «Faltan para el próximo servicio»),
+ * Mantenimiento: el admin crea una aeronave (horas en HH:MM y «Faltan para el próximo servicio»),
  * la edita, registra un servicio con documento (el contador vuelve a cero), hace un ajuste manual,
  * filtra por tipo y la elimina. El director edita pero no crea ni elimina; el piloto solo consulta.
  */
@@ -27,7 +27,7 @@ test.describe.configure({ mode: 'serial' })
 test.describe('admin', () => {
   test.use(comoRol('admin'))
 
-  test('crear aeronave: H:MM, «Faltan» calculado y validaciones', async ({ page }) => {
+  test('crear aeronave: HH:MM, «Faltan» calculado y validaciones', async ({ page }) => {
     await page.goto('/mantenimiento')
     await page.getByRole('button', { name: '+ Nueva aeronave' }).click()
     const d = dialogo(page, 'Nueva aeronave')
@@ -38,14 +38,14 @@ test.describe('admin', () => {
     await d.getByLabel('Matrícula').fill(MATRICULA)
     await d.getByLabel('Modelo').fill('E2E-C172')
     await d.getByLabel('Servicio cada').selectOption({ label: '50 h' })
-    await d.getByLabel('Horas iniciales (H:MM)').fill('1250:75')
+    await d.getByLabel('Horas iniciales (HH:MM)').fill('1250:75')
     await d.getByRole('button', { name: 'Guardar' }).click()
-    await expect(d.getByText('Los minutos van de 00 a 59 (H:MM).')).toBeVisible()
+    await expect(d.getByText('Los minutos van de 00 a 59')).toBeVisible()
 
-    await d.getByLabel('Horas iniciales (H:MM)').fill('1250:30')
-    await d.getByLabel('Horas al último servicio (H:MM)').fill('1220:30')
+    await d.getByLabel('Horas iniciales (HH:MM)').fill('1250:30')
+    await d.getByLabel('Horas al último servicio (HH:MM)').fill('1220:30')
     // 1250:30 − 1220:30 = 30:00 desde el servicio → faltan 20:00 de 50 h.
-    await expect(d.getByLabel('Faltan para el próximo servicio (H:MM)')).toHaveValue('20:00')
+    await expect(d.getByLabel('Faltan para el próximo servicio (HH:MM)')).toHaveValue('20:00')
     await d.getByRole('button', { name: 'Guardar' }).click()
     await esperarAviso(page, 'Aeronave agregada.')
 
@@ -64,7 +64,7 @@ test.describe('admin', () => {
     const d = dialogo(page, 'Nueva aeronave')
     await d.getByLabel('Matrícula').fill(MATRICULA)
     await d.getByLabel('Servicio cada').selectOption({ label: '100 h' })
-    await d.getByLabel('Horas iniciales (H:MM)').fill('10:00')
+    await d.getByLabel('Horas iniciales (HH:MM)').fill('10:00')
     await d.getByRole('button', { name: 'Guardar' }).click()
     await expect(d.getByRole('alert')).toContainText(
       `Ya existe una aeronave con la matrícula ${MATRICULA}.`,
@@ -76,15 +76,15 @@ test.describe('admin', () => {
     await page.goto('/mantenimiento')
     await page.getByRole('button', { name: `Editar ${MATRICULA}` }).click()
     const d = dialogo(page, `Editar aeronave ${MATRICULA}`)
-    await expect(d.getByLabel('Faltan para el próximo servicio (H:MM)')).toHaveValue('20:00')
-    await d.getByLabel('Faltan para el próximo servicio (H:MM)').fill('4:00')
-    // Base = 1250:30 − (50:00 − 4:00) = 1204:30.
-    await expect(d.getByLabel('Horas al último servicio (H:MM)')).toHaveValue('1204:30')
+    await expect(d.getByLabel('Faltan para el próximo servicio (HH:MM)')).toHaveValue('20:00')
+    await d.getByLabel('Faltan para el próximo servicio (HH:MM)').fill('04:00')
+    // Base = 1250:30 − (50:00 − 04:00) = 1204:30.
+    await expect(d.getByLabel('Horas al último servicio (HH:MM)')).toHaveValue('1204:30')
     await d.getByRole('button', { name: 'Guardar' }).click()
     await esperarAviso(page, 'Aeronave actualizada.')
     const estado = filaDe(page, MATRICULA).locator('[data-nivel]')
     await expect(estado).toHaveAttribute('data-nivel', 'ambar')
-    await expect(estado).toHaveText(/Servicio próximo · faltan 4:00/)
+    await expect(estado).toHaveText(/Servicio próximo · faltan 04:00/)
   })
 
   test('registrar un servicio con documento: el contador vuelve a cero', async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe('admin', () => {
     await page.getByRole('button', { name: 'Registrar servicio realizado' }).first().click()
     const d = dialogo(page, `Registrar servicio · ${MATRICULA}`)
     await expect(d.getByLabel('Fecha del servicio')).toHaveValue(hoy)
-    await expect(d.getByLabel('Horas de la aeronave (H:MM)')).toHaveValue('1250:30')
+    await expect(d.getByLabel('Horas de la aeronave (HH:MM)')).toHaveValue('1250:30')
     await d.getByLabel('Descripción / notas').fill('E2E servicio de 50 horas')
     await d
       .getByLabel('Documentos del servicio')
@@ -106,7 +106,7 @@ test.describe('admin', () => {
     await esperarAviso(page, `Servicio registrado en ${MATRICULA} con 1 documento(s).`)
 
     const resumen = page.getByRole('region', { name: 'Estado de mantenimiento' })
-    await expect(resumen).toContainText('Desde el último servicio 0:00')
+    await expect(resumen).toContainText('Desde el último servicio 00:00')
     await expect(resumen.locator('[data-nivel]')).toHaveText(/Al día · faltan 50:00/)
     const tabla = page.getByRole('table', { name: 'Servicios realizados' })
     await expect(tabla).toContainText(fechaCorta(hoy))
@@ -122,9 +122,9 @@ test.describe('admin', () => {
     await page.goto('/mantenimiento')
     await page.getByRole('button', { name: `Editar ${MATRICULA}` }).click()
     const d = dialogo(page, `Editar aeronave ${MATRICULA}`)
-    await expect(d.getByLabel('Horas al último servicio (H:MM)')).toHaveAttribute('readonly', '')
-    await expect(d.getByLabel('Faltan para el próximo servicio (H:MM)')).toHaveValue('50:00')
-    await d.getByLabel('Faltan para el próximo servicio (H:MM)').fill('30:00')
+    await expect(d.getByLabel('Horas al último servicio (HH:MM)')).toHaveAttribute('readonly', '')
+    await expect(d.getByLabel('Faltan para el próximo servicio (HH:MM)')).toHaveValue('50:00')
+    await d.getByLabel('Faltan para el próximo servicio (HH:MM)').fill('30:00')
     await d.getByRole('button', { name: 'Guardar' }).click()
     await esperarAviso(page, 'Aeronave actualizada.')
     await expect(filaDe(page, MATRICULA).locator('[data-nivel]')).toHaveText(/faltan 30:00/)

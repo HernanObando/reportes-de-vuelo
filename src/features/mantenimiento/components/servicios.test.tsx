@@ -183,9 +183,9 @@ describe('Registrar un servicio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrar servicio realizado' }))
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByLabelText('Fecha del servicio')).toHaveValue(hoy)
-    expect(within(dialogo).getByLabelText('Horas de la aeronave (H:MM)')).toHaveValue('120:00')
+    expect(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')).toHaveValue('120:00')
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (H:MM)'), {
+    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
       target: { value: '118:30' },
     })
     fireEvent.change(within(dialogo).getByLabelText('Descripción / notas'), {
@@ -216,12 +216,12 @@ describe('Registrar un servicio', () => {
     expect(String(adjunto?.ruta).startsWith(`${nuevo?.id}/`)).toBe(true)
   })
 
-  it('H-04: las horas escritas solo con números quedan en H:MM y se guardan en minutos', async () => {
+  it('H-04: las horas escritas solo con números quedan en HH:MM y se guardan en minutos', async () => {
     renderizar('director')
     await historial()
     fireEvent.click(screen.getByRole('button', { name: 'Registrar servicio realizado' }))
     const dialogo = await screen.findByRole('dialog')
-    const horas = within(dialogo).getByLabelText('Horas de la aeronave (H:MM)')
+    const horas = within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')
     expect(horas).toHaveAttribute('inputmode', 'decimal')
     fireEvent.change(horas, { target: { value: '11830' } })
     fireEvent.blur(horas)
@@ -241,7 +241,7 @@ describe('Registrar un servicio', () => {
     const guardar = () =>
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar servicio' }))
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (H:MM)'), {
+    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
       target: { value: '999:00' },
     })
     guardar()
@@ -249,7 +249,7 @@ describe('Registrar un servicio', () => {
       await within(dialogo).findByText(/No pueden ser más que las horas totales/),
     ).toBeInTheDocument()
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (H:MM)'), {
+    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
       target: { value: '' },
     })
     guardar()
@@ -280,7 +280,7 @@ describe('Editar y eliminar', () => {
     await historial()
     fireEvent.click(screen.getAllByRole('button', { name: /^Editar/ })[0])
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByLabelText('Horas de la aeronave (H:MM)')).toHaveValue('100:00')
+    expect(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')).toHaveValue('100:00')
     fireEvent.change(within(dialogo).getByLabelText('Descripción / notas'), {
       target: { value: 'Corregido' },
     })

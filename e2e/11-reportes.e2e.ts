@@ -31,7 +31,7 @@ test('vista previa del mes: vuelos, horas por piloto y programación cumplida', 
   await expect(vuelos).toContainText('QQED')
   const horas = page.getByRole('table', { name: 'Tabla de horas por piloto' })
   await expect(horas).toContainText(TRIPULANTES.ana.nombre)
-  await expect(horas).toContainText('6:30')
+  await expect(horas).toContainText('06:30')
   await expect(page.getByRole('table', { name: 'Tabla de programación cumplida' })).toBeVisible()
 })
 

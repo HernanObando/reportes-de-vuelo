@@ -38,7 +38,7 @@ describe('exportación', () => {
     expect(textoDeCelda(90)).toBe('90')
     expect(textoDeCelda('SKAR')).toBe('SKAR')
     expect(textoDeCelda({ duracionMin: 3000 })).toBe('50:00')
-    expect(textoDeCelda({ duracionMin: 5 })).toBe('0:05')
+    expect(textoDeCelda({ duracionMin: 5 })).toBe('00:05')
   })
 
   it('un tiempo es null sin dato y se reconoce como tiempo', () => {

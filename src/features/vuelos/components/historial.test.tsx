@@ -170,8 +170,8 @@ describe('Historial', () => {
     expect(f[1]).toHaveTextContent('Beto Díaz')
     expect(f[1]).toHaveTextContent('SKAR → SKBO')
     expect(totales()).toHaveTextContent('2 vuelos')
-    expect(totales()).toHaveTextContent('Tiempo total: 2:30')
-    expect(totales()).toHaveTextContent('Tiempo de vuelo: 2:10')
+    expect(totales()).toHaveTextContent('Tiempo total: 02:30')
+    expect(totales()).toHaveTextContent('Tiempo de vuelo: 02:10')
   })
 
   it('sin mes muestra todos los meses', async () => {
@@ -181,7 +181,7 @@ describe('Historial', () => {
     await waitFor(() => expect(filas()).toHaveLength(3))
     expect(filas()[2]).toHaveTextContent('Otro: Fotografía')
     expect(totales()).toHaveTextContent('3 vuelos')
-    expect(totales()).toHaveTextContent('Tiempo total: 4:00')
+    expect(totales()).toHaveTextContent('Tiempo total: 04:00')
   })
 
   it('filtra por aeronave, tripulante (piloto o copiloto) y tipo, y actualiza totales', async () => {
@@ -264,7 +264,7 @@ describe('Detalle del vuelo', () => {
     expect(await screen.findByRole('heading', { name: /Vuelo del .* · HK900/ })).toBeInTheDocument()
     expect(screen.getByText('Oscar Operador')).toBeInTheDocument()
     expect(screen.getByText('123')).toBeInTheDocument()
-    expect(screen.getByText('Visual 1:00 · Instrumentos 0:30')).toBeInTheDocument()
+    expect(screen.getByText('Visual 01:00 · Instrumentos 00:30')).toBeInTheDocument()
     expect(screen.getByText('AVGAS · consumido 60 lb · 10 gal')).toBeInTheDocument()
     expect(screen.getByText('Sin novedad')).toBeInTheDocument()
     const docs = await screen.findByRole('list', { name: 'Documentos del vuelo' })
@@ -394,7 +394,7 @@ describe('Editar vuelo', () => {
     expect(screen.getByLabelText('Hora encendido')).toHaveValue('08:00')
     expect(screen.getByLabelText('Aeronave')).toHaveValue('av-900')
     expect(screen.getByLabelText('Piloto')).toHaveValue('t-ana')
-    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 1:30')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
 
     fireEvent.change(screen.getByLabelText('Hora apagado'), { target: { value: '1000' } })
     fireEvent.change(screen.getByLabelText('Hora aterrizaje'), { target: { value: '0955' } })
@@ -418,7 +418,9 @@ describe('Editar vuelo', () => {
     await screen.findByLabelText('Hora aterrizaje')
     fireEvent.change(screen.getByLabelText('Hora aterrizaje'), { target: { value: '1200' } })
     guardarCambios()
-    expect(await screen.findByText(/no puede superar el tiempo total \(1:30\)/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/no puede superar el tiempo total \(01:30\)/),
+    ).toBeInTheDocument()
     expect(controlSimulado.filas('vuelos').find((f) => f.id === 'v-1')).toMatchObject({
       hora_aterrizaje: '09:25',
     })
@@ -454,7 +456,7 @@ describe('Editar vuelo', () => {
     expect(screen.getByLabelText('Hora apagado')).toHaveValue('09:30')
     expect(screen.getByLabelText('Hora despegue')).toHaveValue('08:05')
     expect(screen.getByLabelText('Hora aterrizaje')).toHaveValue('09:25')
-    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 1:30')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
     fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '78' } })
     guardarCambios()
     expect(await screen.findByText('Vuelo actualizado correctamente.')).toBeInTheDocument()
@@ -512,16 +514,16 @@ describe('Editar vuelo', () => {
   })
 
   it('el límite no cuenta dos veces el vuelo que se edita', async () => {
-    // Ana ya tiene 4 h de otros vuelos ese día + este vuelo guardado (1:30): la base suma 5:30.
+    // Ana ya tiene 4 h de otros vuelos ese día + este vuelo guardado (01:30): la base suma 05:30.
     controlSimulado.definirFuncion('horas_para_limites', () => [
       { tripulante_id: 't-ana', fecha: `${mesActual}-02`, minutos: 330, origen: 'vuelo' },
     ])
     renderizar('/historial/v-1/editar')
     await screen.findByLabelText('Hora aterrizaje')
-    // 4:00 previas + 1:30 de este vuelo = 5:30 (61 %): ámbar, no 7:00 (77 %).
+    // 04:00 previas + 01:30 de este vuelo = 05:30 (61 %): ámbar, no 07:00 (77 %).
     const nota = await screen.findByRole('status', { name: 'Nota sobre límites de horas' })
     expect(nota).toHaveTextContent(
-      'Ana Rojas llegaría al 61 % del límite del día (5:30 de 9:00 h).',
+      'Ana Rojas llegaría al 61 % del límite del día (05:30 de 09:00 h).',
     )
   })
 

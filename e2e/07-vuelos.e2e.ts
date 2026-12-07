@@ -1,10 +1,10 @@
 /**
  * Registrar vuelo (marzo de 2031, aeronave HKE2E1). Quedan registrados estos vuelos, que usan las
  * pruebas siguientes (historial, horas, programación, reportes y cartas):
- *   V1  02/03  Ana + Carla  08:00–13:00 (5:00; vuelo 4:40)  QQEA→QQEB  Survey, combustible y PDF
- *   V2  05/03  Ana          23:30–01:00 (1:30; vuelo 1:10)  QQEB→QQED  cruza la medianoche; QQED se crea solo
- *   V4  20/03  Beto         10:00–11:00 (1:00; vuelo 0:50)  día LIBRE  (08-historial lo edita y lo elimina)
- *   V6  12/03  PRUEBA Piloto (lo registra el piloto) 09:00–10:00 (1:00; vuelo 0:50)
+ *   V1  02/03  Ana + Carla  08:00–13:00 (05:00; vuelo 04:40)  QQEA→QQEB  Survey, combustible y PDF
+ *   V2  05/03  Ana          23:30–01:00 (01:30; vuelo 01:10)  QQEB→QQED  cruza la medianoche; QQED se crea solo
+ *   V4  20/03  Beto         10:00–11:00 (01:00; vuelo 00:50)  día LIBRE  (08-historial lo edita y lo elimina)
+ *   V6  12/03  PRUEBA Piloto (lo registra el piloto) 09:00–10:00 (01:00; vuelo 00:50)
  */
 import { expect, test, type Page } from '@playwright/test'
 import { AERONAVES, AEROPUERTOS, TRIPULANTES } from './apoyo/constantes.ts'
@@ -83,16 +83,16 @@ test.describe('director registra vuelos', () => {
     // El origen escrito en minúsculas pasa a mayúsculas; la hora «0800» queda «08:00».
     await expect(page.getByLabel('Origen')).toHaveValue(AEROPUERTOS.a.codigo)
     await expect(page.getByLabel('Hora encendido')).toHaveValue('08:00')
-    await expect(calculo(page)).toHaveText('Tiempo total: 5:00 · Tiempo de vuelo: 4:40')
+    await expect(calculo(page)).toHaveText('Tiempo total: 05:00 · Tiempo de vuelo: 04:40')
 
     // Visual + instrumentos mayor que el tiempo total: error.
-    await page.getByLabel('Tiempo visual (H:MM)').fill('4:00')
-    await page.getByLabel('Tiempo instrumentos (H:MM)').fill('2:00')
+    await page.getByLabel('Tiempo visual (HH:MM)').fill('04:00')
+    await page.getByLabel('Tiempo instrumentos (HH:MM)').fill('02:00')
     await guardar(page)
     await expect(
-      page.getByText('Visual + instrumentos (6:00) no pueden superar el tiempo total (5:00).'),
+      page.getByText('Visual + instrumentos (06:00) no pueden superar el tiempo total (05:00).'),
     ).toBeVisible()
-    await page.getByLabel('Tiempo instrumentos (H:MM)').fill('1:00')
+    await page.getByLabel('Tiempo instrumentos (HH:MM)').fill('01:00')
 
     // Combustible en lb y gal: 1000 lb − 120 gal × 6,7 = 196 lb (29,3 gal).
     await page.getByLabel('Tipo de combustible').selectOption({ label: 'Jet A1' })
@@ -112,13 +112,13 @@ test.describe('director registra vuelos', () => {
       .getByRole('textbox', { name: 'Observaciones' })
       .fill('E2E vuelo 1 con combustible y documento')
 
-    // Nota ámbar (sin diálogo): 5:00 de 9:00 h = 55 % del límite del día.
+    // Nota ámbar (sin diálogo): 05:00 de 09:00 h = 55 % del límite del día.
     const nota = page.getByRole('status', { name: 'Nota sobre límites de horas' })
     await expect(nota).toContainText(
-      `${TRIPULANTES.ana.nombre} llegaría al 55 % del límite del día (5:00 de 9:00 h).`,
+      `${TRIPULANTES.ana.nombre} llegaría al 55 % del límite del día (05:00 de 09:00 h).`,
     )
     await expect(nota).toContainText(
-      `${TRIPULANTES.carla.nombre} llegaría al 55 % del límite del día (5:00 de 9:00 h).`,
+      `${TRIPULANTES.carla.nombre} llegaría al 55 % del límite del día (05:00 de 09:00 h).`,
     )
 
     await guardar(page)
@@ -137,7 +137,7 @@ test.describe('director registra vuelos', () => {
       piloto: TRIPULANTES.ana.nombre,
       horas: ['23:30', '01:00', '23:40', '00:50'],
     })
-    await expect(calculo(page)).toHaveText('Tiempo total: 1:30 · Tiempo de vuelo: 1:10')
+    await expect(calculo(page)).toHaveText('Tiempo total: 01:30 · Tiempo de vuelo: 01:10')
     await guardar(page)
     await esperarAviso(page, 'Vuelo registrado correctamente.')
 
@@ -163,7 +163,7 @@ test.describe('director registra vuelos', () => {
     await guardar(page)
     const d = dialogo(page, 'Revisa antes de guardar')
     await expect(d).toContainText(
-      `${TRIPULANTES.ana.nombre} superaría el límite del día: 9:30 de 9:00 h (105 %).`,
+      `${TRIPULANTES.ana.nombre} superaría el límite del día: 09:30 de 09:00 h (105 %).`,
     )
     await d.getByRole('button', { name: 'Cancelar' }).click()
     await expect(d).toHaveCount(0)
@@ -227,7 +227,7 @@ test.describe('piloto registra su vuelo', () => {
       destino: AEROPUERTOS.b.codigo,
       horas: ['09:00', '10:00', '09:05', '09:55'],
     })
-    await expect(calculo(page)).toHaveText('Tiempo total: 1:00 · Tiempo de vuelo: 0:50')
+    await expect(calculo(page)).toHaveText('Tiempo total: 01:00 · Tiempo de vuelo: 00:50')
     await guardar(page)
     await esperarAviso(page, 'Vuelo registrado correctamente.')
   })

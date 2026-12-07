@@ -49,7 +49,7 @@ export function BasesDeDatosPage() {
     >
       <p className={estilos.nota}>
         Vista de solo lectura. «Exportar a Excel» descarga un solo libro con una hoja por tabla. Los
-        tiempos van en horas y minutos (H:MM).
+        tiempos van en horas y minutos (HH:MM).
       </p>
       {bases.isPending && <Cargando texto="Cargando las tablas…" />}
       {bases.isError && (

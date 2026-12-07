@@ -181,29 +181,29 @@ describe('EstadisticasPage', () => {
     renderizar(<EstadisticasPage />)
     expect(await screen.findByText('Indicadores · Diciembre de 2026', {}, ESPERA)).toBeVisible()
     expect(valor('Vuelos')).toBe('2')
-    expect(valor('Tiempo total')).toBe('2:30')
-    expect(valor('Tiempo de vuelo')).toBe('2:10')
-    expect(valor('Visual')).toBe('0:00')
-    expect(valor('Instrumentos')).toBe('0:00')
+    expect(valor('Tiempo total')).toBe('02:30')
+    expect(valor('Tiempo de vuelo')).toBe('02:10')
+    expect(valor('Visual')).toBe('00:00')
+    expect(valor('Instrumentos')).toBe('00:00')
     expect(valor('Combustible tanqueado')).toBe('100,0 gal · 670,0 lb')
 
     expect(celdas(filaDe('Estadística por aeronave', 'HK900'))).toEqual([
       'HK900',
       '2',
-      '2:30',
-      '2:10',
+      '02:30',
+      '02:10',
     ])
     expect(celdas(filaDe('Estadística por tipo de vuelo', 'Ferry'))).toEqual([
       'Ferry',
       '1',
-      '1:30',
-      '1:20',
+      '01:30',
+      '01:20',
     ])
     expect(celdas(filaDe('Estadística por tipo de vuelo', 'Sin tipo'))).toEqual([
       'Sin tipo',
       '1',
-      '1:00',
-      '0:50',
+      '01:00',
+      '00:50',
     ])
 
     // «Detalle · mes»: solo estas columnas, sin descanso ni día libre.
@@ -215,17 +215,17 @@ describe('EstadisticasPage', () => {
     ).toEqual(['Piloto', 'Quincena 1', 'Quincena 2', 'Mes', 'Vuelos', 'Días de vuelo'])
     expect(celdas(filaDe('Detalle del mes por tripulante', 'PRUEBA Piloto'))).toEqual([
       'PRUEBA Piloto',
-      '1:30',
-      '1:00',
-      '2:30',
+      '01:30',
+      '01:00',
+      '02:30',
       '2',
       '2',
     ])
     expect(celdas(filaDe('Detalle del mes por tripulante', 'PRUEBA Copiloto'))).toEqual([
       'PRUEBA Copiloto',
-      '1:30',
-      '0:00',
-      '1:30',
+      '01:30',
+      '00:00',
+      '01:30',
       '1',
       '1',
     ])
@@ -237,18 +237,18 @@ describe('EstadisticasPage', () => {
     expect(celdas(filaDe(nombre, 'Dic 2026')).slice(0, 4)).toEqual([
       'Dic 2026',
       '2',
-      '2:30',
-      '2:10',
+      '02:30',
+      '02:10',
     ])
     expect(celdas(filaDe(nombre, 'Nov 2026')).slice(0, 4)).toEqual([
       'Nov 2026',
       '1',
-      '0:30',
-      '0:25',
+      '00:30',
+      '00:25',
     ])
     expect(
       within(comparacion).getByRole('progressbar', { name: 'Tiempo total de Dic 2026' }),
-    ).toHaveAttribute('aria-valuetext', '2:30')
+    ).toHaveAttribute('aria-valuetext', '02:30')
     expect(
       within(comparacion).getByRole('progressbar', { name: 'Tiempo total de Ene 2026' }),
     ).toHaveAttribute('aria-valuenow', '0')
@@ -373,8 +373,8 @@ describe('BasesDeDatosPage', () => {
       'HK900',
       'C208',
       '50:00',
-      '0:00',
-      '0:00',
+      '00:00',
+      '00:00',
       'Sí',
     ])
 

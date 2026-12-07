@@ -131,17 +131,17 @@ test('el director ve la del piloto con «Generada por el tripulante»', async ({
 test('estadísticas del mes', async ({ page }) => {
   await page.goto('/direccion/aerocivil/estadisticas')
   await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
-  // V1 5:00 (vuelo 4:40), V2 1:30 (1:10) y V6 1:00 (0:50).
+  // V1 05:00 (vuelo 04:40), V2 01:30 (01:10) y V6 01:00 (00:50).
   await expect(indicador(page, 'Vuelos')).toHaveText('3')
-  await expect(indicador(page, 'Tiempo total')).toHaveText('7:30')
-  await expect(indicador(page, 'Tiempo de vuelo')).toHaveText('6:40')
-  await expect(indicador(page, 'Visual')).toHaveText('4:00')
-  await expect(indicador(page, 'Instrumentos')).toHaveText('1:00')
+  await expect(indicador(page, 'Tiempo total')).toHaveText('07:30')
+  await expect(indicador(page, 'Tiempo de vuelo')).toHaveText('06:40')
+  await expect(indicador(page, 'Visual')).toHaveText('04:00')
+  await expect(indicador(page, 'Instrumentos')).toHaveText('01:00')
   const porAeronave = page.getByRole('table', { name: 'Estadística por aeronave' })
-  await expect(porAeronave.getByRole('row').filter({ hasText: MATRICULA })).toContainText('7:30')
+  await expect(porAeronave.getByRole('row').filter({ hasText: MATRICULA })).toContainText('07:30')
   const detalle = page.getByRole('table', { name: 'Detalle del mes por tripulante' })
   await expect(detalle.getByRole('row').filter({ hasText: TRIPULANTES.ana.nombre })).toContainText(
-    '6:30',
+    '06:30',
   )
 })
 

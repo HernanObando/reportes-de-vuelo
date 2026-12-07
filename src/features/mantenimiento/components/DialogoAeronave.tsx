@@ -8,10 +8,15 @@ import {
   horasTotalesMin,
   notaDeAjusteManual,
 } from '@/domain/mantenimiento'
-import { errorDeDuracion, formatearDuracion, minutosDeDuracion } from '@/domain/tiempos'
+import {
+  ERROR_DE_FORMATO_DE_TIEMPO,
+  errorDeTiempo,
+  formatearDuracion,
+  minutosDeDuracion,
+} from '@/domain/tiempos'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { useHoy } from '@/shared/hooks/useHoy'
-import { Boton, CampoDuracion, CampoSeleccion, CampoTexto, Casilla, Dialogo } from '@/shared/ui'
+import { Boton, CampoSeleccion, CampoTexto, CampoTiempo, Casilla, Dialogo } from '@/shared/ui'
 import { useGuardarAeronave } from '../hooks/useMutacionesAeronaves'
 import { useRegistrarServicio } from '../hooks/useMutacionesServicios'
 import { useTieneServicios } from '../hooks/useServicios'
@@ -19,8 +24,8 @@ import type { Aeronave } from '../types'
 import { OPCIONES_INTERVALO } from './formato'
 import estilos from './mantenimiento.module.css'
 
-const FORMATO_HORAS = 'Escribe las horas en formato H:MM (ej. 1250:30).'
-const errorDeHoras = (texto: string) => errorDeDuracion(texto, FORMATO_HORAS) ?? FORMATO_HORAS
+const errorDeHoras = (texto: string) =>
+  errorDeTiempo(texto, 'duracion') ?? ERROR_DE_FORMATO_DE_TIEMPO
 
 /** «Faltan» de una aeronave guardada, en H:MM; vacío si está vencida o no se puede calcular. */
 function textoFaltan(aeronave: Aeronave | undefined, minutosVuelo: number): string {
@@ -75,7 +80,7 @@ function esquemaPara(minutosVuelo: number) {
             `No pueden ser más que las horas totales de la aeronave (${formatearDuracion(total)}).`,
           )
         }
-        // «Faltan para el próximo servicio»: 0:00 a intervalo, y la base que resulta no puede ser negativa.
+        // «Faltan para el próximo servicio»: 00:00 a intervalo, y la base que resulta no puede ser negativa.
         const faltan = v.faltan.trim() === '' ? undefined : minutosDeDuracion(v.faltan)
         const intervalo = Number(v.intervalo)
         if (faltan === null) error('faltan', errorDeHoras(v.faltan))
@@ -240,14 +245,16 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             error={errors.intervalo?.message}
             {...register('intervalo', { onChange: actualizarFaltan })}
           />
-          <CampoDuracion
-            etiqueta="Horas iniciales (H:MM)"
-            ayuda="Ej. 1250:30. Con solo números, los dos últimos son los minutos: 125030."
+          <CampoTiempo
+            tipo="duracion"
+            etiqueta="Horas iniciales (HH:MM)"
+            ayuda="Ej. 1250:30"
             error={errors.horasIniciales?.message}
             {...register('horasIniciales', { onChange: actualizarFaltan })}
           />
-          <CampoDuracion
-            etiqueta="Horas al último servicio (H:MM)"
+          <CampoTiempo
+            tipo="duracion"
+            etiqueta="Horas al último servicio (HH:MM)"
             readOnly={baseBloqueada}
             ayuda={
               totalActual === null
@@ -261,13 +268,14 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             error={errors.servicioBase?.message}
             {...register('servicioBase', { onChange: actualizarFaltan })}
           />
-          <CampoDuracion
-            etiqueta="Faltan para el próximo servicio (H:MM)"
+          <CampoTiempo
+            tipo="duracion"
+            etiqueta="Faltan para el próximo servicio (HH:MM)"
             readOnly={servicios.isPending && aeronave !== undefined}
             ayuda={
               baseBloqueada
                 ? 'Si lo cambias, se registra en «Servicios» un ajuste manual de hoy (la base sale del servicio más reciente).'
-                : 'Entre 0:00 y el intervalo. Se calcula con la base de servicio y al revés: escribirlo cambia «Horas al último servicio».'
+                : 'Entre 00:00 y el intervalo. Se calcula con la base de servicio y al revés: escribirlo cambia «Horas al último servicio».'
             }
             error={errors.faltan?.message}
             {...register('faltan', { onChange: (e) => actualizarBase(e.target.value) })}

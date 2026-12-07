@@ -162,10 +162,10 @@ export function horasPorAeronave(
 export const totalDeHoras = (filas: readonly HorasDeAeronave[]): number =>
   filas.reduce((suma, f) => suma + f.totalMin, 0)
 
-/** Cuadro de la certificación: aeronave y horas voladas (H:MM), con la fila «Total» en negrita. */
+/** Cuadro de la certificación: aeronave y horas voladas (HH:MM), con la fila «Total» en negrita. */
 export function tablaDeCertificacion(filas: readonly HorasDeAeronave[]): TablaDeCarta {
   return {
-    encabezados: ['Aeronave', 'Horas voladas (H:MM)'],
+    encabezados: ['Aeronave', 'Horas voladas (HH:MM)'],
     filas: [
       ...filas.map((f) => [f.aeronave, formatearDuracion(f.totalMin)]),
       ['Total', formatearDuracion(totalDeHoras(filas))],

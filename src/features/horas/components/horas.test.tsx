@@ -182,7 +182,7 @@ describe('Horas: panel de un tripulante', () => {
     })
     // Valores concretos, escritos a mano (no calculados por el mismo código).
     expect(items[0]).toHaveTextContent('10:00 · Límite: 9 h')
-    expect(items[0]).toHaveTextContent('Límite excedido por 1:00')
+    expect(items[0]).toHaveTextContent('Límite excedido por 01:00')
     expect(items[1]).toHaveTextContent('10:00 · Límite: 50 h')
     expect(items[2]).toHaveTextContent('60:00 · Límite: 90 h')
     expect(items[2]).toHaveTextContent('Atención: 66 % del límite')
@@ -204,7 +204,7 @@ describe('Horas: panel de un tripulante', () => {
     const tabla = await screen.findByRole('region', { name: 'Horas por mes de 2026' })
     const filas = within(tabla).getAllByRole('row').slice(1)
     expect(filas).toHaveLength(13)
-    // Trimestre móvil (el mes y los dos anteriores): marzo a mayo de Ana = 60:00; enero y febrero, 0:00.
+    // Trimestre móvil (el mes y los dos anteriores): marzo a mayo de Ana = 60:00; enero y febrero, 00:00.
     expect(within(filas[4]).getAllByRole('progressbar')).toHaveLength(2)
     expect(
       within(filas[4]).getByRole('progressbar', { name: 'Trimestre que termina en Mayo 2026' }),
@@ -214,11 +214,11 @@ describe('Horas: panel de un tripulante', () => {
     ).toHaveAttribute('aria-valuetext', '60:00 de 270:00 h (22 %)')
     expect(
       within(filas[7]).getByRole('progressbar', { name: 'Trimestre que termina en Agosto 2026' }),
-    ).toHaveAttribute('aria-valuetext', '0:00 de 270:00 h (0 %)')
+    ).toHaveAttribute('aria-valuetext', '00:00 de 270:00 h (0 %)')
     expect(filas[4]).toHaveTextContent('Mayo')
     expect(filas[4]).toHaveTextContent('60:00')
     expect(within(filas[4]).getByRole('progressbar', { name: 'Mayo 2026' })).toBeInTheDocument()
-    expect(filas[0]).toHaveTextContent('0:00')
+    expect(filas[0]).toHaveTextContent('00:00')
     expect(filas[12]).toHaveTextContent('Total del año')
     expect(filas[12]).toHaveTextContent('60:00')
     expect(screen.getByRole('heading', { name: 'Días de Mayo sobre 9 h' })).toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('Horas: panel de un tripulante', () => {
   it('tiempo por aeronave: total y de vuelo por periodo', async () => {
     renderizar(`/horas?fecha=${REF}`)
     const tabla = await screen.findByRole('region', { name: 'Tiempo volado por aeronave' })
-    // Ana en mayo: HK901 50:00 (vuelo 49:30) y HK900 10:00 (vuelo 9:30).
+    // Ana en mayo: HK901 50:00 (vuelo 49:30) y HK900 10:00 (vuelo 09:30).
     const filas = () => within(tabla).getAllByRole('row').slice(1)
     expect(filas()[0]).toHaveTextContent('HK901')
     expect(filas()[0]).toHaveTextContent('50:00')
@@ -276,7 +276,7 @@ describe('Horas: fecha de referencia', () => {
       target: { value: '2027-01-10' },
     })
     expect(await screen.findByRole('region', { name: 'Horas por mes de 2027' })).toBeInTheDocument()
-    expect(metros()[4]).toHaveTextContent('0:00 · Límite: 1000 h')
+    expect(metros()[4]).toHaveTextContent('00:00 · Límite: 1000 h')
     expect(metros()[3]).toHaveTextContent('Normal: disponible 270:00')
   })
 
@@ -296,7 +296,7 @@ describe('Horas: horas importadas (regla fh)', () => {
     const esperado = calcularPanelHoras('t-piloto', vuelosDominio(), importadasDominio(), REF)
     // Mayo: 120 min de vuelo; las 500 importadas de mayo no suman.
     expect(esperado.acumulados.mes).toBe(120)
-    expect(metros()[2]).toHaveTextContent('2:00 · Límite: 90 h')
+    expect(metros()[2]).toHaveTextContent('02:00 · Límite: 90 h')
     // Trimestre (marzo a mayo): 120 + 13000; las 300 de febrero quedan fuera.
     expect(metros()[3]).toHaveTextContent('218:40 · Límite: 270 h')
     // Año: 120 + 13000 + 300 de febrero.
@@ -309,9 +309,9 @@ describe('Horas: horas importadas (regla fh)', () => {
     fireEvent.change(screen.getByLabelText('Periodo'), { target: { value: 'trimestre' } })
     const tabla = screen.getByRole('region', { name: 'Tiempo volado por aeronave' })
     const importadas = within(tabla).getByRole('row', { name: /Importadas de Excel/ })
-    expect(importadas).toHaveTextContent('3:20')
+    expect(importadas).toHaveTextContent('03:20')
     expect(importadas).toHaveTextContent('—')
-    // Beto: 10:00 de mayo (copiloto) + 3:20 importadas de abril.
+    // Beto: 10:00 de mayo (copiloto) + 03:20 importadas de abril.
     expect(within(tabla).getByRole('row', { name: /Total/ })).toHaveTextContent('13:20')
   })
 })
@@ -323,7 +323,7 @@ describe('Horas: permisos en pantalla', () => {
     expect(screen.queryByLabelText('Tripulante')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Ver control de todos' })).not.toBeInTheDocument()
     expect(screen.queryByText('Ana Rojas')).not.toBeInTheDocument()
-    expect(metros()[0]).toHaveTextContent('2:00 · Límite: 9 h')
+    expect(metros()[0]).toHaveTextContent('02:00 · Límite: 9 h')
   })
 
   it('el piloto no puede ver a otro cambiando la dirección', async () => {
@@ -332,7 +332,7 @@ describe('Horas: permisos en pantalla', () => {
       await screen.findByRole('region', { name: 'Horas de Prueba Piloto' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Horas de Ana Rojas' })).not.toBeInTheDocument()
-    expect(metros()[0]).toHaveTextContent('2:00 · Límite: 9 h')
+    expect(metros()[0]).toHaveTextContent('02:00 · Límite: 9 h')
   })
 
   it('un piloto sin tripulante vinculado lo dice y no calcula nada', async () => {
@@ -445,7 +445,7 @@ describe('Control de horas', () => {
     expect(router.state.location.pathname).toBe('/horas')
     expect((screen.getByLabelText('Fecha de referencia') as HTMLInputElement).value).toBe(REF)
     const enPanel = metros().map((m) => (m.textContent ?? '').match(/\d+:\d{2}/)?.[0])
-    // "2:00" y "0:00 / 0:00%" salen del texto de la celda: se compara solo la hora.
+    // "02:00" y "00:00 / 00:00%" salen del texto de la celda: se compara solo la hora.
     expect(enPanel).toEqual(enControl.map((t) => t.match(/\d+:\d{2}/)?.[0]))
   })
 

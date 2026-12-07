@@ -39,6 +39,8 @@ function Pie({ id, error, ayuda }: { id: string; error?: string; ayuda?: ReactNo
 
 export interface CampoTextoProps extends BaseCampo, InputHTMLAttributes<HTMLInputElement> {
   ref?: Ref<HTMLInputElement>
+  /** Control al lado del campo (un botón); recibe el id de la etiqueta para describirse. */
+  junto?: (idEtiqueta: string) => ReactNode
 }
 
 /** Campo de texto, fecha, número o correo con su etiqueta. */
@@ -49,23 +51,35 @@ export function CampoTexto({
   id,
   className,
   ref,
+  junto,
   ...resto
 }: CampoTextoProps) {
   const generado = useId()
   const idCampo = id ?? generado
+  const idEtiqueta = `${idCampo}-etiqueta`
+  const control = (
+    <input
+      id={idCampo}
+      ref={ref}
+      className={estilos.control}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={idsDescripcion(idCampo, error, ayuda)}
+      {...resto}
+    />
+  )
   return (
     <div className={[estilos.campo, className].filter(Boolean).join(' ')}>
-      <label htmlFor={idCampo} className={estilos.etiqueta}>
+      <label id={idEtiqueta} htmlFor={idCampo} className={estilos.etiqueta}>
         {etiqueta}
       </label>
-      <input
-        id={idCampo}
-        ref={ref}
-        className={estilos.control}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={idsDescripcion(idCampo, error, ayuda)}
-        {...resto}
-      />
+      {junto ? (
+        <div className={estilos.conBoton}>
+          {control}
+          {junto(idEtiqueta)}
+        </div>
+      ) : (
+        control
+      )}
       <Pie id={idCampo} error={error} ayuda={ayuda} />
     </div>
   )

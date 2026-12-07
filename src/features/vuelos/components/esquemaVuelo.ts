@@ -10,9 +10,10 @@ import {
 } from '@/domain/combustible'
 import {
   calcularTiemposVuelo,
-  errorDeDuracion,
+  ERROR_DE_FORMATO_DE_TIEMPO,
+  errorDeTiempo,
   formatearDuracion,
-  parsearHora,
+  formatearTiempoEscrito,
   type ResultadoTiemposVuelo,
 } from '@/domain/tiempos'
 import { MAX_OBSERVACIONES, TIPOS_VUELO, type DatosVuelo, type TipoVuelo } from '../types'
@@ -87,8 +88,6 @@ export type ResultadoValidacion =
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 const OACI = new RegExp('^[A-Z]{4}$')
 const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
-const MENSAJE_HORA = 'Escribe la hora como HH:MM, en formato de 24 horas.'
-const MENSAJE_DURACION = 'Escribe la duración como H:MM (por ejemplo 1:30).'
 
 function esFechaReal(fecha: string): boolean {
   if (!FECHA.test(fecha)) return false
@@ -136,24 +135,27 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
   // Horas: cada una en su campo; si todas son válidas se calculan los tiempos.
   const horas = ['horaEncendido', 'horaApagado', 'horaDespegue', 'horaAterrizaje'] as const
   for (const campo of horas) {
-    if (parsearHora(v[campo]) === null) e[campo] = MENSAJE_HORA
+    const error = errorDeTiempo(v[campo], 'hora')
+    if (error) e[campo] = error
   }
+  // "800" y "8:00" se guardan como "08:00" (también si se envía sin salir del campo).
+  const hora = (campo: (typeof horas)[number]) => formatearTiempoEscrito(v[campo], 'hora')
   const condiciones = [
     ['tiempoVisual', v.tiempoVisual],
     ['tiempoInstrumentos', v.tiempoInstrumentos],
   ] as const
   for (const [campo, texto] of condiciones) {
-    const error = errorDeDuracion(texto, MENSAJE_DURACION)
+    const error = errorDeTiempo(texto, 'duracion')
     if (error) e[campo] = error
   }
 
   let tiempos: ResultadoTiemposVuelo | null = null
   if (!horas.some((c) => e[c]) && !e.tiempoVisual && !e.tiempoInstrumentos) {
     tiempos = calcularTiemposVuelo({
-      encendido: v.horaEncendido,
-      apagado: v.horaApagado,
-      despegue: v.horaDespegue,
-      aterrizaje: v.horaAterrizaje,
+      encendido: hora('horaEncendido'),
+      apagado: hora('horaApagado'),
+      despegue: hora('horaDespegue'),
+      aterrizaje: hora('horaAterrizaje'),
       visual: v.tiempoVisual,
       instrumentos: v.tiempoInstrumentos,
     })
@@ -163,7 +165,7 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
       } else if (tiempos.error === 'condiciones_superan_total') {
         e.tiempoInstrumentos = `Visual + instrumentos (${formatearDuracion(tiempos.sumaCondicionesMin ?? 0)}) no pueden superar el tiempo total (${formatearDuracion(tiempos.tiempoTotalMin ?? 0)}).`
       } else {
-        e.horaEncendido = MENSAJE_HORA
+        e.horaEncendido = ERROR_DE_FORMATO_DE_TIEMPO
       }
     }
   }
@@ -203,10 +205,10 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
     operador: v.operador.trim() === '' ? null : v.operador.trim(),
     origen,
     destino,
-    horaEncendido: v.horaEncendido,
-    horaApagado: v.horaApagado,
-    horaDespegue: v.horaDespegue,
-    horaAterrizaje: v.horaAterrizaje,
+    horaEncendido: hora('horaEncendido'),
+    horaApagado: hora('horaApagado'),
+    horaDespegue: hora('horaDespegue'),
+    horaAterrizaje: hora('horaAterrizaje'),
     tiempoTotalMin: tiempos.tiempoTotalMin,
     tiempoVueloMin: tiempos.tiempoVueloMin,
     tiempoVisualMin: v.tiempoVisual.trim() === '' ? null : tiempos.tiempoVisualMin,

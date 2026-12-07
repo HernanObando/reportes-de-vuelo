@@ -33,6 +33,30 @@
   border-color: var(--color-rojo-texto);
 }
 
+.conBoton {
+  display: flex;
+  gap: var(--espacio-1);
+}
+
+.conBoton .control {
+  min-width: 0;
+}
+
+/* Botón ":" de los campos de tiempo: grande para el dedo. */
+.dosPuntos {
+  flex: none;
+  width: 48px;
+  min-height: var(--alto-control);
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 1.4rem;
+  font-weight: 700;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
 .ayuda {
   margin: 0;
   font-size: 0.8rem;

@@ -23,12 +23,6 @@ export function formatoCombustible(libras: number, galones: number): string {
   return `${f(libras)} lb · ${f(galones)} gal`
 }
 
-/** "1430" → "14:30": inserta los dos puntos al escribir y deja solo dígitos (como `fmt` del prototipo). */
-export function formatearHoraEscrita(texto: string): string {
-  const digitos = texto.replace(/\D/g, '').slice(0, 4)
-  return digitos.length <= 2 ? digitos : `${digitos.slice(0, 2)}:${digitos.slice(2)}`
-}
-
 /** Nota ámbar: "Ana Rojas llegaría al 55 % del límite del día (5:00 de 9:00 h)." */
 export function textoNotaCercana(nombre: string, e: EvaluacionLimite): string {
   return `${nombre} llegaría al ${Math.floor(e.porcentaje)} % del límite ${ETIQUETA_PERIODO[e.periodo]} (${formatearDuracion(e.usadoMin)} de ${formatearDuracion(e.limiteMin)} h).`

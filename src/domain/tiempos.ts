@@ -48,10 +48,14 @@ export function diferenciaMinutos(inicio: string, fin: string): number | null {
   return d < 0 ? d + MINUTOS_POR_DIA : d
 }
 
-/** Minutos → "H:MM" sin límite de 24 h (75030 → "1250:30"). Prototipo: `hm()`. */
+/**
+ * Minutos → "HH:MM", con dos dígitos o más en la hora y sin límite de 24 h (45 → "00:45",
+ * 75030 → "1250:30"). Es como la app muestra todos los tiempos. Prototipo: `hm()`, que no rellenaba
+ * la hora (ADR-0003).
+ */
 export function formatearDuracion(minutos: number): string {
   exigirMinutosEnteros(minutos, 'La duración')
-  return `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, '0')}`
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 }
 
 /** Minutos → "HH:MM" con dos dígitos en la hora (90 → "01:30"). Prototipo: `hmS()`. */
@@ -60,52 +64,62 @@ export function formatearHora(minutos: number): string {
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 }
 
-// --- Duraciones escritas a mano (H-04) -------------------------------------------------------
+// --- Tiempos escritos por el usuario (H-04) --------------------------------------------------
 
-/** Mensaje cuando los minutos pasan de 59. */
-export const ERROR_MINUTOS_DE_DURACION = 'Los minutos van de 00 a 59 (H:MM).'
+/** Hora del día (00:00 a 23:59) o duración (horas sin límite). */
+export type TipoDeTiempo = 'hora' | 'duracion'
+
+export const ERROR_DE_FORMATO_DE_TIEMPO = 'Escribe la hora como HH:MM, por ejemplo 10:00'
+export const ERROR_DE_MINUTOS = 'Los minutos van de 00 a 59'
 
 /**
- * Lee una duración escrita a mano. El teclado numérico del iPhone no tiene ":", así que:
- * - Solo dígitos: los **dos últimos son los minutos** y el resto las horas ("0200" y "200" →
- *   2:00, "130" → 1:30, "125030" → 1250:30). Con **1 o 2 dígitos son solo minutos** ("45" →
- *   0:45, "5" → 0:05).
- * - Con ":": horas y 1 o 2 dígitos de minutos ("2:00", "1250:5" → 1250:05).
- * - Con "." o "," (teclado decimal): exactamente 2 dígitos de minutos ("2.00", "2,30"). "2.5" se
- *   rechaza para que no se confunda con dos horas y media.
- * Vacío = 0.
+ * Lee un tiempo como lo escribe la persona y devuelve minutos:
+ * - Con ":" ("10:00", "1:15", "25159:16"), o con "." o "," y dos dígitos ("10.00", "10,00").
+ * - Solo dígitos: los dos puntos van antes de los dos últimos ("1000" → 10:00, "800" → 08:00).
+ *
+ * En una **hora del día** hay 1 o 2 dígitos de hora (hasta 23), siempre 2 de minutos, y se
+ * necesitan 3 o 4 dígitos: "8" o "45" no se sabe qué hora son. En una **duración** las horas no
+ * tienen límite, 1 o 2 dígitos son minutos ("45" → 00:45), "1250:5" vale y vacío = 0.
  */
-function leerDuracion(texto: string | null | undefined): number | 'formato' | 'minutos' {
+function leerTiempo(
+  texto: string | null | undefined,
+  tipo: TipoDeTiempo,
+): number | 'formato' | 'minutos' {
   const limpio = (texto ?? '').trim()
-  if (limpio === '') return 0
-  // Con separador, o solo dígitos (grupo de horas vacío cuando hay 1 o 2).
+  const esHora = tipo === 'hora'
+  if (limpio === '') return esHora ? 'formato' : 0
   const partes =
-    /^(\d+):(\d{1,2})$/.exec(limpio) ??
+    (esHora ? /^(\d{1,2}):(\d{2})$/ : /^(\d+):(\d{1,2})$/).exec(limpio) ??
     /^(\d+)[.,](\d{2})$/.exec(limpio) ??
-    /^(\d*?)(\d{1,2})$/.exec(limpio)
+    // Solo dígitos: el grupo de las horas queda vacío cuando hay 1 o 2.
+    (esHora ? /^(\d{1,2})(\d{2})$/ : /^(\d*?)(\d{1,2})$/).exec(limpio)
   if (!partes) return 'formato'
   const horas = Number(partes[1])
   const minutos = Number(partes[2])
-  return minutos > 59 ? 'minutos' : horas * 60 + minutos
+  if (minutos > 59) return 'minutos'
+  return esHora && horas > 23 ? 'formato' : horas * 60 + minutos
 }
 
-/** Minutos de una duración escrita (ver `leerDuracion`); null si no es válida. */
+/** Minutos de una duración escrita; vacío = 0; null si no es válida. */
 export function minutosDeDuracion(texto: string | null | undefined): number | null {
-  const leida = leerDuracion(texto)
-  return typeof leida === 'number' ? leida : null
+  const leido = leerTiempo(texto, 'duracion')
+  return typeof leido === 'number' ? leido : null
 }
 
-/** Error de una duración escrita para mostrar en el campo, o null si es válida. */
-export function errorDeDuracion(texto: string, errorDeFormato: string): string | null {
-  const leida = leerDuracion(texto)
-  if (typeof leida === 'number') return null
-  return leida === 'minutos' ? ERROR_MINUTOS_DE_DURACION : errorDeFormato
+/** Mensaje para mostrar en el campo, o null si lo escrito es válido. */
+export function errorDeTiempo(texto: string, tipo: TipoDeTiempo): string | null {
+  const leido = leerTiempo(texto, tipo)
+  if (typeof leido === 'number') return null
+  return leido === 'minutos' ? ERROR_DE_MINUTOS : ERROR_DE_FORMATO_DE_TIEMPO
 }
 
-/** Lo escrito → "H:MM". Si está vacío o no es válido queda igual, para que se vea y se corrija. */
-export function formatearDuracionEscrita(texto: string): string {
-  const minutos = minutosDeDuracion(texto)
-  return texto.trim() === '' || minutos === null ? texto : formatearDuracion(minutos)
+/**
+ * Lo escrito → "HH:MM", para que la persona vea lo que quedó. Si está vacío o no es válido queda
+ * igual, para que se vea y se corrija.
+ */
+export function formatearTiempoEscrito(texto: string, tipo: TipoDeTiempo): string {
+  const leido = leerTiempo(texto, tipo)
+  return texto.trim() === '' || typeof leido !== 'number' ? texto : formatearDuracion(leido)
 }
 
 /** Fecha de calendario "YYYY-MM-DD" de un instante en Colombia. Prototipo: `hoyB()`. */

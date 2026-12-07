@@ -21,15 +21,21 @@ test.describe('director en el historial', () => {
 
   test('totales del mes y filtros', async ({ page }) => {
     await listaDelMes(page, '/historial')
-    // V1 5:00 + V2 1:30 + V4 1:00 + V6 1:00 = 8:30; vuelo 4:40 + 1:10 + 0:50 + 0:50 = 7:30.
-    await expect(totales(page)).toHaveText('4 vuelos · Tiempo total: 8:30 · Tiempo de vuelo: 7:30')
+    // V1 05:00 + V2 01:30 + V4 01:00 + V6 01:00 = 08:30; vuelo 04:40 + 01:10 + 00:50 + 00:50 = 07:30.
+    await expect(totales(page)).toHaveText(
+      '4 vuelos · Tiempo total: 08:30 · Tiempo de vuelo: 07:30',
+    )
 
     await page.getByLabel('Tripulante').selectOption({ label: TRIPULANTES.ana.nombre })
-    await expect(totales(page)).toHaveText('2 vuelos · Tiempo total: 6:30 · Tiempo de vuelo: 5:50')
+    await expect(totales(page)).toHaveText(
+      '2 vuelos · Tiempo total: 06:30 · Tiempo de vuelo: 05:50',
+    )
     await page.getByLabel('Tripulante').selectOption({ label: '(Todos)' })
 
     await page.getByLabel('Tipo de vuelo').selectOption({ label: 'Ferry' })
-    await expect(totales(page)).toHaveText('2 vuelos · Tiempo total: 2:00 · Tiempo de vuelo: 1:40')
+    await expect(totales(page)).toHaveText(
+      '2 vuelos · Tiempo total: 02:00 · Tiempo de vuelo: 01:40',
+    )
     await page.getByLabel('Tipo de vuelo').selectOption({ label: '(Todos)' })
 
     await page.getByLabel('Aeronave', { exact: true }).selectOption({ label: MATRICULA })
@@ -45,7 +51,7 @@ test.describe('director en el historial', () => {
       page.getByRole('heading', { name: `Vuelo del 02/03/2031 · ${MATRICULA}` }),
     ).toBeVisible()
     await expect(page.getByText('Jet A1 · consumido 196 lb · 29,3 gal')).toBeVisible()
-    await expect(page.getByText('Visual 4:00 · Instrumentos 1:00')).toBeVisible()
+    await expect(page.getByText('Visual 04:00 · Instrumentos 01:00')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Documentos del vuelo' })).toContainText(
       'e2e-hoja-vuelo.pdf',
     )
@@ -85,7 +91,9 @@ test.describe('director en el historial', () => {
     await dialogo(page, 'Eliminar vuelo').getByRole('button', { name: 'Eliminar vuelo' }).click()
     await esperarAviso(page, 'Vuelo eliminado.')
     await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
-    await expect(totales(page)).toHaveText('3 vuelos · Tiempo total: 7:30 · Tiempo de vuelo: 6:40')
+    await expect(totales(page)).toHaveText(
+      '3 vuelos · Tiempo total: 07:30 · Tiempo de vuelo: 06:40',
+    )
   })
 })
 
@@ -94,7 +102,7 @@ test.describe('piloto en «Mis vuelos»', () => {
 
   test('ve solo sus vuelos y sin botones de editar o eliminar', async ({ page }) => {
     await listaDelMes(page, '/mis-vuelos')
-    await expect(totales(page)).toHaveText('1 vuelo · Tiempo total: 1:00 · Tiempo de vuelo: 0:50')
+    await expect(totales(page)).toHaveText('1 vuelo · Tiempo total: 01:00 · Tiempo de vuelo: 00:50')
     await expect(page.getByLabel('Tripulante')).toHaveCount(0)
     await page
       .getByRole('link', { name: `Ver vuelo del 12/03/2031 de ${MATRICULA}, QQEA a QQEB` })

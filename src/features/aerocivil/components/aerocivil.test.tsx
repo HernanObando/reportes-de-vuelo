@@ -123,8 +123,8 @@ describe('Aerocivil → Reportes', () => {
     )
     expect(within(vuelos).getByText('04/12/2026')).toBeInTheDocument()
     expect(within(vuelos).getByText('HK900')).toBeInTheDocument()
-    expect(within(vuelos).getByText('5:00')).toBeInTheDocument()
-    expect(within(vuelos).getByText('4:40')).toBeInTheDocument()
+    expect(within(vuelos).getByText('05:00')).toBeInTheDocument()
+    expect(within(vuelos).getByText('04:40')).toBeInTheDocument()
     // Como en el Excel: «Capt.» antes del nombre.
     expect(within(vuelos).getByText('Capt. Ana Piloto')).toBeInTheDocument()
 

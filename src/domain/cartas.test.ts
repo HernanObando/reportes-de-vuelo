@@ -134,15 +134,15 @@ describe('certificación de horas', () => {
     }
   })
 
-  it('cuadro: aeronave y horas voladas en H:MM, con el total en negrita', () => {
+  it('cuadro: aeronave y horas voladas en HH:MM, con el total en negrita', () => {
     expect(tablaDeCertificacion(horasPorAeronave(vuelos, 'p', diciembre, aeronaves))).toEqual({
-      encabezados: ['Aeronave', 'Horas voladas (H:MM)'],
+      encabezados: ['Aeronave', 'Horas voladas (HH:MM)'],
       filas: [
-        ['HK900 · B200', '1:31'],
-        ['HK901 · C208B', '1:44'],
-        ['HK1000', '0:45'],
-        ['sin-registro', '0:15'],
-        ['Total', '4:15'],
+        ['HK900 · B200', '01:31'],
+        ['HK901 · C208B', '01:44'],
+        ['HK1000', '00:45'],
+        ['sin-registro', '00:15'],
+        ['Total', '04:15'],
       ],
       anchos: [0.65, 0.35],
       alineacion: ['izquierda', 'derecha'],
@@ -390,13 +390,18 @@ describe('estadística del mes', () => {
     const indicadores = bloques[1]
     expect('tabla' in indicadores && indicadores.tabla.filas).toEqual([
       ['Vuelos realizados', '4'],
-      ['Tiempo total (encendido a apagado)', '5:50'],
-      ['Tiempo de vuelo (despegue a aterrizaje)', '4:40'],
-      ['Tiempo en condiciones visuales', '3:30'],
-      ['Tiempo en condiciones instrumentales', '0:30'],
+      ['Tiempo total (encendido a apagado)', '05:50'],
+      ['Tiempo de vuelo (despegue a aterrizaje)', '04:40'],
+      ['Tiempo en condiciones visuales', '03:30'],
+      ['Tiempo en condiciones instrumentales', '00:30'],
     ])
     const aeronaves = bloques[3]
-    expect('tabla' in aeronaves && aeronaves.tabla.filas[1]).toEqual(['HK900', '2', '2:30', '2:00'])
+    expect('tabla' in aeronaves && aeronaves.tabla.filas[1]).toEqual([
+      'HK900',
+      '2',
+      '02:30',
+      '02:00',
+    ])
     expect(nombreDeArchivoDeEstadistica('2026-12')).toBe('ESTADISTICA_MENSUAL_2026-12.pdf')
     expect(() => nombreDeArchivoDeEstadistica('2026')).toThrow('Mes inválido')
   })

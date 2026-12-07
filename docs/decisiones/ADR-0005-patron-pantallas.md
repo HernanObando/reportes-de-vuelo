@@ -125,19 +125,26 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
   - Los controles miden 44 px de alto (36 px las acciones pequeñas).
 - **Componentes de `src/shared/ui`:**
 
-  | Componente                                | Uso                                                                                              |
-  | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-  | `Boton`, `EnlaceBoton`                    | Variantes primario, secundario, peligro y texto. `type="button"` por defecto. Estado de carga.   |
-  | `CampoTexto`, `CampoSeleccion`, `Casilla` | Etiqueta asociada, ayuda y error (`aria-invalid`, `aria-describedby`, error con `role="alert"`). |
-  | `Tarjeta`                                 | `section` con título (h2 o h3) y acciones.                                                       |
-  | `Tabla`                                   | Región desplazable con nombre y `<caption>` oculto.                                              |
-  | `InsigniaAlerta`                          | Verde, ámbar, rojo o neutro. Siempre con texto y símbolo, nunca solo color.                      |
-  | `Dialogo`, `DialogoConfirmacion`          | Modal accesible: foco atrapado, Escape, devuelve el foco. Reemplazan `alert()` y `confirm()`.    |
-  | `ProveedorAvisos` + `useAvisos`           | Avisos breves: `role="status"`, o `role="alert"` si es un error. Se cierran solos.               |
-  | `Cargando`, `EstadoVacio`, `MensajeError` | Estados de carga, lista vacía y error con "Reintentar".                                          |
-  | `EncabezadoPagina`                        | h1 de la página con subtítulo y acciones.                                                        |
+  | Componente                                | Uso                                                                                                                                                 |
+  | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `Boton`, `EnlaceBoton`                    | Variantes primario, secundario, peligro y texto. `type="button"` por defecto. Estado de carga.                                                      |
+  | `CampoTexto`, `CampoSeleccion`, `Casilla` | Etiqueta asociada, ayuda y error (`aria-invalid`, `aria-describedby`, error con `role="alert"`).                                                    |
+  | `CampoTiempo`                             | Horas y duraciones `HH:MM` (ADR-0003, H-04): teclado numérico con un botón «:» al lado, selecciona todo al tocarlo y muestra lo que quedó al salir. |
+  | `Tarjeta`                                 | `section` con título (h2 o h3) y acciones.                                                                                                          |
+  | `Tabla`                                   | Región desplazable con nombre y `<caption>` oculto.                                                                                                 |
+  | `InsigniaAlerta`                          | Verde, ámbar, rojo o neutro. Siempre con texto y símbolo, nunca solo color.                                                                         |
+  | `Dialogo`, `DialogoConfirmacion`          | Modal accesible: foco atrapado, Escape, devuelve el foco. Reemplazan `alert()` y `confirm()`.                                                       |
+  | `ProveedorAvisos` + `useAvisos`           | Avisos breves: `role="status"`, o `role="alert"` si es un error. Se cierran solos.                                                                  |
+  | `Cargando`, `EstadoVacio`, `MensajeError` | Estados de carga, lista vacía y error con "Reintentar".                                                                                             |
+  | `EncabezadoPagina`                        | h1 de la página con subtítulo y acciones.                                                                                                           |
 
 - **Prohibido** usar `alert()`, `confirm()` y `prompt()` del navegador.
+
+**Por qué `CampoTiempo` lleva un botón «:» (H-04).** La referencia de `inputmode` de MDN describe `numeric`
+como los dígitos, `decimal` como dígitos y separador decimal y `tel` con `*` y `#`; de `text` solo dice que es
+el teclado estándar del idioma. Ninguna asegura la tecla «:» en iPhone (las páginas de Apple no se pudieron
+leer), y `type="time"` no sirve para duraciones de más de 24 h. Se usa `inputmode="decimal"` y el botón.
+Fuente: <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inputmode>.
 
 ## 2. Patrón de datos (receta para cada módulo)
 
@@ -307,7 +314,7 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
   no trae nada, porque no hay vuelos. Cuando la Fase 4 registre vuelos, la pantalla los sumará sin cambios.
   La suma está en el dominio (`horasTotalesMin`), que usan la situación y el formulario.
 - **Formulario** (prototipo: `avi` y `guardaAv`):
-  - horas iniciales y horas al último servicio en H:MM, con `minutosDeDuracion` (vacío = 0; ADR-0004); se guardan en
+  - horas iniciales y horas al último servicio en HH:MM, con `CampoTiempo` (vacío = 0; ADR-0003); se guardan en
     minutos;
   - las horas al último servicio no pueden superar las horas totales, porque "desde el último servicio"
     quedaría negativo (el prototipo no lo validaba);

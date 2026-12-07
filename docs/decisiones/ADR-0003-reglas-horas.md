@@ -30,19 +30,43 @@ Los números de línea son de `docs/legacy/reportes_vuelo.html`.
 | --------------------------------------------------------------------------- | ---------------------- | --------------------------------------- |
 | Hora `HH:MM` de 24 h (00:00–23:59, dos dígitos en la hora) → minutos        | `parsearHora`          | `m` (l. 105)                            |
 | Diferencia fin − inicio; si es negativa se suman 1440 (23:30 → 01:00 = 90)  | `diferenciaMinutos`    | `diff` (l. 107)                         |
-| Minutos → `H:MM` sin límite de 24 h (75030 → `1250:30`)                     | `formatearDuracion`    | `hm` (l. 108)                           |
+| Minutos → `HH:MM` sin límite de 24 h (45 → `00:45`, 75030 → `1250:30`)      | `formatearDuracion`    | `hm` (l. 108)                           |
 | Minutos → `HH:MM` (90 → `01:30`)                                            | `formatearHora`        | `hmS` (l. 455)                          |
 | Fecha de hoy en Colombia                                                    | `fechaEnBogota`        | `hoyB`                                  |
 | Tiempo total = encendido → apagado; tiempo de vuelo = despegue → aterrizaje | `calcularTiemposVuelo` | `guardar` (l. 252–253), `calc` (l. 251) |
 
 Validaciones de tiempos, en el orden del prototipo; se devuelve la primera que falla:
 
-| Error nuevo                 | Regla                                                                                       | Prototipo y mensaje original                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `hora_invalida`             | Las 4 horas deben ser `HH:MM` de 24 h                                                       | `guardar` / `guardaEdit`: "Ingrese todas las horas en formato 24 h (HH:MM, ej. 14:35)." |
-| `vuelo_supera_total`        | Tiempo de vuelo ≤ tiempo total                                                              | `guardar` / `guardaEdit`: "El tiempo de vuelo no puede superar el tiempo total."        |
-| `condicion_invalida`        | Visual e instrumentos son opcionales (vacío = 0); si se escriben, duración (ADR-0004, H-04) | `readCond` (l. 425): "Tiempo Visual e Instrumentos: use formato 24 h (HH:MM)."          |
-| `condiciones_superan_total` | Visual + instrumentos ≤ tiempo total                                                        | `readCond` (l. 426): "Visual + Instrumentos (…) no puede superar el tiempo total…"      |
+| Error nuevo                 | Regla                                                                                  | Prototipo y mensaje original                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `hora_invalida`             | Las 4 horas deben ser `HH:MM` de 24 h                                                  | `guardar` / `guardaEdit`: "Ingrese todas las horas en formato 24 h (HH:MM, ej. 14:35)." |
+| `vuelo_supera_total`        | Tiempo de vuelo ≤ tiempo total                                                         | `guardar` / `guardaEdit`: "El tiempo de vuelo no puede superar el tiempo total."        |
+| `condicion_invalida`        | Visual e instrumentos son opcionales (vacío = 0); si se escriben, duración (ver abajo) | `readCond` (l. 425): "Tiempo Visual e Instrumentos: use formato 24 h (HH:MM)."          |
+| `condiciones_superan_total` | Visual + instrumentos ≤ tiempo total                                                   | `readCond` (l. 426): "Visual + Instrumentos (…) no puede superar el tiempo total…"      |
+
+#### Cómo se escriben y se muestran los tiempos (decisión de Darío, 7 de diciembre de 2026, H-04)
+
+Muchas personas usan la app y no hay que explicarles reglas: escriben el tiempo como siempre, en `HH:MM`
+con dos puntos. Una sola lógica en `tiempos.ts` (`errorDeTiempo`, `formatearTiempoEscrito`,
+`minutosDeDuracion`) y un solo campo (`CampoTiempo`) para los diez campos de tiempo de la app.
+
+| Se acepta                                  | Hora del día (00:00–23:59)  | Duración (horas sin límite)   |
+| ------------------------------------------ | --------------------------- | ----------------------------- |
+| Con `:`                                    | `10:00`, `01:15`, `1:15`    | también `1025:25`, `25159:16` |
+| Con `.` o `,` y dos dígitos                | `10.00`, `10,00`            | `10.00`, `10,00`              |
+| Solo dígitos: `:` antes de los dos últimos | `1000`, `800` (3 o 4)       | `0200`, `125030`              |
+| 1 o 2 dígitos                              | no (no se sabe qué hora es) | son minutos (`45` → `00:45`)  |
+| Vacío                                      | falta                       | 0                             |
+
+- Mensajes: «Escribe la hora como HH:MM, por ejemplo 10:00» y «Los minutos van de 00 a 59».
+- No hay máscara que inserte los dos puntos al escribir: al salir del campo se muestra lo que quedó.
+- Se sigue guardando en minutos (las horas del día, como `HH:MM`).
+- La app muestra todos los tiempos con dos dígitos o más en la hora (`02:00`, `00:45`, `1250:30`): formularios,
+  tablas, totales, paneles, mantenimiento, historial, estadísticas, bases de datos y cartas.
+- **Pendiente para la Fase 9:** los formatos de las plantillas Excel y PDF de la Aerocivil (`h:mm`, `[h]:mm`)
+  y el del Excel de «Bases de datos» no se cambiaron; se revisan con los formatos definitivos.
+- Diferencias con el prototipo: `hm()` no rellenaba la hora y `hmIn()` leía `1250` como 1250 horas; ahora son
+  `12:50` (las pruebas de paridad lo documentan).
 
 Otras validaciones del registro de vuelo encontradas en `guardar` / `guardaEdit` que **no** son de tiempos y
 quedan para la fase de registro de vuelo:
@@ -121,7 +145,7 @@ Las cuatro primeras salen de decisiones confirmadas en el ADR-0002 y están docu
 
 - **Panel de horas (Fase 5):** acumulados por mes y trimestres móviles del año, y días por encima del límite
   diario (`meses`, `tris`, `diasSobre` de `hCalc`).
-- **Horas de aeronave (Fases 3 y 5):** lectura de `H:MM` sin límite (`hmIn`, l. 91), ahora en minutos con `minutosDeDuracion` (ADR-0004).
+- **Horas de aeronave (Fases 3 y 5):** lectura de `H:MM` sin límite (`hmIn`, l. 91), ahora en minutos con `minutosDeDuracion` (ver arriba).
 - **Registro de vuelo (Fase 4):** validaciones que no son de tiempos (lista arriba).
 - **Pregunta para la Fase 7 (Excel de horas):** con 5 límites, qué valores usar en la hoja mensual.
   - El prototipo usaba el día máximo del mes y las dos quincenas.

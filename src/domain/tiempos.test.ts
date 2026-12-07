@@ -1,11 +1,12 @@
 import {
   calcularTiemposVuelo,
   diferenciaMinutos,
-  ERROR_MINUTOS_DE_DURACION,
-  errorDeDuracion,
+  ERROR_DE_FORMATO_DE_TIEMPO,
+  ERROR_DE_MINUTOS,
+  errorDeTiempo,
   fechaEnBogota,
   formatearDuracion,
-  formatearDuracionEscrita,
+  formatearTiempoEscrito,
   formatearHora,
   horaDeLaBase,
   minutosDeDuracion,
@@ -83,12 +84,12 @@ describe('diferenciaMinutos', () => {
   })
 })
 
-describe('formatearDuracion (H:MM sin límite de 24 h)', () => {
+describe('formatearDuracion (HH:MM sin límite de 24 h)', () => {
   it.each([
-    [0, '0:00'],
-    [5, '0:05'],
-    [59, '0:59'],
-    [60, '1:00'],
+    [0, '00:00'],
+    [5, '00:05'],
+    [59, '00:59'],
+    [60, '01:00'],
     [1439, '23:59'],
     [1440, '24:00'],
     [75030, '1250:30'],
@@ -102,60 +103,93 @@ describe('formatearDuracion (H:MM sin límite de 24 h)', () => {
   })
 })
 
-describe('duraciones escritas a mano (H-04)', () => {
-  it.each([
-    // Solo números (teclado del iPhone): los dos últimos son los minutos.
-    ['0200', '2:00'],
-    ['200', '2:00'],
-    ['130', '1:30'],
-    ['0045', '0:45'],
-    ['125030', '1250:30'],
-    ['125000', '1250:00'],
-    ['1250', '12:50'],
-    // Con 1 o 2 dígitos son solo minutos.
-    ['45', '0:45'],
-    ['5', '0:05'],
-    ['0', '0:00'],
-    ['59', '0:59'],
-    // Con separador.
-    ['2:00', '2:00'],
-    ['02:00', '2:00'],
-    ['1250:5', '1250:05'],
-    ['2.00', '2:00'],
-    ['2,30', '2:30'],
-    ['1250.30', '1250:30'],
-    ['0:00', '0:00'],
-    [' 7:05 ', '7:05'],
-  ])('%j → %s', (texto, esperado) => {
-    expect(formatearDuracionEscrita(texto)).toBe(esperado)
-    expect(formatearDuracion(minutosDeDuracion(texto)!)).toBe(esperado)
-    expect(errorDeDuracion(texto, 'formato')).toBeNull()
+describe('tiempos escritos por el usuario (H-04)', () => {
+  it('los mensajes son los que pidió Darío', () => {
+    expect(ERROR_DE_FORMATO_DE_TIEMPO).toBe('Escribe la hora como HH:MM, por ejemplo 10:00')
+    expect(ERROR_DE_MINUTOS).toBe('Los minutos van de 00 a 59')
   })
 
-  it.each(['60', '90', '175', '0260', '1:60', '12:75', '2.60', '1250,99'])(
-    '%j: los minutos pasan de 59',
+  it.each([
+    // Los ejemplos de Darío.
+    ['10:00', '10:00'],
+    ['01:15', '01:15'],
+    ['1:15', '01:15'],
+    ['1025:25', '1025:25'],
+    ['25159:16', '25159:16'],
+    // Con punto, coma o solo números.
+    ['10.00', '10:00'],
+    ['10,00', '10:00'],
+    ['1000', '10:00'],
+    ['0200', '02:00'],
+    ['130', '01:30'],
+    ['125030', '1250:30'],
+    // 1 o 2 dígitos son minutos.
+    ['45', '00:45'],
+    ['5', '00:05'],
+    ['0', '00:00'],
+    ['1250:5', '1250:05'],
+    [' 7:05 ', '07:05'],
+  ])('duración %j → %s', (texto, esperado) => {
+    expect(formatearTiempoEscrito(texto, 'duracion')).toBe(esperado)
+    expect(formatearDuracion(minutosDeDuracion(texto)!)).toBe(esperado)
+    expect(errorDeTiempo(texto, 'duracion')).toBeNull()
+  })
+
+  it.each([
+    ['10:00', '10:00'],
+    ['01:15', '01:15'],
+    ['1:15', '01:15'],
+    ['10.00', '10:00'],
+    ['10,00', '10:00'],
+    ['1000', '10:00'],
+    ['800', '08:00'],
+    ['0000', '00:00'],
+    ['23:59', '23:59'],
+    [' 2359 ', '23:59'],
+  ])('hora del día %j → %s', (texto, esperado) => {
+    expect(formatearTiempoEscrito(texto, 'hora')).toBe(esperado)
+    expect(parsearHora(formatearTiempoEscrito(texto, 'hora'))).not.toBeNull()
+    expect(errorDeTiempo(texto, 'hora')).toBeNull()
+  })
+
+  it.each([
+    ['10:60', 'hora'],
+    ['1075', 'hora'],
+    ['10.99', 'hora'],
+    ['1:60', 'duracion'],
+    ['1250:75', 'duracion'],
+    ['90', 'duracion'],
+    ['0260', 'duracion'],
+  ] as const)('%j (%s): los minutos pasan de 59', (texto, tipo) => {
+    expect(errorDeTiempo(texto, tipo)).toBe(ERROR_DE_MINUTOS)
+    expect(formatearTiempoEscrito(texto, tipo)).toBe(texto)
+  })
+
+  it.each(['24:00', '2400', '25159:16', '8', '45', '10:5', '12345', '10:', ':30', '10-00', 'diez'])(
+    'hora del día %j: no es válida',
     (texto) => {
-      expect(minutosDeDuracion(texto)).toBeNull()
-      expect(errorDeDuracion(texto, 'formato')).toBe(ERROR_MINUTOS_DE_DURACION)
-      expect(formatearDuracionEscrita(texto)).toBe(texto)
+      expect(errorDeTiempo(texto, 'hora')).toBe(ERROR_DE_FORMATO_DE_TIEMPO)
+      expect(formatearTiempoEscrito(texto, 'hora')).toBe(texto)
     },
   )
 
   it.each(['abc', '-3', '2:', ':30', '2.', '2.5', '12,5', '1.250', '1:00:00', '2 00', '2:000'])(
-    '%j: formato inválido',
+    'duración %j: formato inválido',
     (texto) => {
       expect(minutosDeDuracion(texto)).toBeNull()
-      expect(errorDeDuracion(texto, 'formato')).toBe('formato')
-      expect(formatearDuracionEscrita(texto)).toBe(texto)
+      expect(errorDeTiempo(texto, 'duracion')).toBe(ERROR_DE_FORMATO_DE_TIEMPO)
+      expect(formatearTiempoEscrito(texto, 'duracion')).toBe(texto)
     },
   )
 
-  it('vacío, null o undefined = 0 minutos, y vacío no se rellena', () => {
+  it('vacío: en una duración son 0 minutos, en una hora falta; nunca se rellena', () => {
     expect(minutosDeDuracion('')).toBe(0)
-    expect(minutosDeDuracion('  ')).toBe(0)
     expect(minutosDeDuracion(null)).toBe(0)
     expect(minutosDeDuracion(undefined)).toBe(0)
-    expect(formatearDuracionEscrita('')).toBe('')
+    expect(errorDeTiempo('  ', 'duracion')).toBeNull()
+    expect(errorDeTiempo('', 'hora')).toBe(ERROR_DE_FORMATO_DE_TIEMPO)
+    expect(formatearTiempoEscrito('', 'hora')).toBe('')
+    expect(formatearTiempoEscrito('', 'duracion')).toBe('')
   })
 })
 

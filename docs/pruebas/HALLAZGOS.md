@@ -127,11 +127,13 @@ pruebas pasaron en 4,8 minutos y la limpieza dejó la base sin datos de la prueb
 - **Causa:** los campos de duración solo aceptaban el texto con «:». Las horas de 24 h sí funcionaban
   porque insertan los dos puntos solas.
 - **Prueba:** la encontró Darío en la prueba manual; la automática escribía las duraciones con «:». Ahora
-  `pantallas-pequenas.e2e.ts` las escribe solo con números en iPad y iPhone emulados.
-- **Estado: corregido** en el commit «Corrige H-04: duraciones H:MM con teclado numérico». Una sola función
-  (`minutosDeDuracion`, `src/domain/tiempos.ts`; regla en el ADR-0004) y un solo campo (`CampoDuracion`)
-  para los seis campos de duración: tiempo visual, tiempo instrumentos, horas iniciales, horas al último
-  servicio, «faltan para el próximo servicio» y horas del servicio de mantenimiento. El campo muestra H:MM
-  al salir y se sigue guardando en minutos. Cambio de comportamiento: en las horas de aeronave, `1250` ya no
-  son 1250 horas sino 12:50.
-- **Por confirmar:** revisarlo en el iPhone real.
+  `pantallas-pequenas.e2e.ts` usa el botón «:» y escribe con punto y solo con números en iPad y iPhone emulados.
+- **Estado: corregido.** Primero en el commit `33ad241` (solo números) y luego, por decisión de Darío, en
+  «Tiempos HH:MM escritos con dos puntos»: los diez campos de tiempo usan `CampoTiempo` y la lógica de
+  `src/domain/tiempos.ts` (reglas en el ADR-0003). La persona escribe como siempre (`10:00`, `1:15`,
+  `25159:16`); también valen punto, coma y solo números. Al lado de cada campo hay un botón «:», porque el
+  teclado numérico del iPhone no lo trae; al tocar un campo se selecciona todo y al salir se muestra en
+  HH:MM. Se sigue guardando en minutos. Cambio de comportamiento: en las horas de aeronave, `1250` ya no son
+  1250 horas sino 12:50.
+- **Por confirmar en el iPhone real:** que el botón «:» escriba sin cerrar el teclado y que al tocar un campo
+  con valor quede todo seleccionado (la prueba automática emula el iPhone en Chromium, no en Safari).
