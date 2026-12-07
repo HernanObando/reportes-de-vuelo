@@ -107,6 +107,54 @@ npm install
 npm run dev
 ```
 
+## Usar la app sin VS Code
+
+Para abrir y cerrar la app con doble clic, sin VS Code ni comandos, la carpeta `scripts/` trae tres
+lanzadores de Windows (archivos `.bat`):
+
+| Archivo                     | Qué hace                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `iniciar-app.bat`           | Prepara la app (`npm run build`), la sirve en http://localhost:4173/ y abre el navegador |
+| `detener-app.bat`           | Cierra la app: detiene solo el programa que la sirve en el puerto 4173                   |
+| `iniciar-app-red-local.bat` | Igual que `iniciar-app.bat`, pero también para el iPad o el iPhone en la misma wifi      |
+
+Pasos:
+
+1. Requisitos (una sola vez): Node.js instalado, el archivo `.env.local` en la carpeta del proyecto y las
+   librerías instaladas (`npm install`). Si falta algo, el lanzador lo dice y espera una tecla.
+2. **Abrir:** doble clic en «Iniciar Reportes de Vuelo» del escritorio (o en `scripts/iniciar-app.bat`).
+   Tarda unos 15 segundos en prepararse (compila la versión final) y luego abre el navegador en la app.
+   En la barra de tareas queda una ventana minimizada, «Reportes de Vuelo - servidor»: no la cierre
+   mientras use la app.
+3. Si la app ya estaba abierta, el mismo doble clic solo abre otra pestaña del navegador.
+4. **Cerrar:** doble clic en «Detener Reportes de Vuelo» (o en `scripts/detener-app.bat`). Dice si la
+   detuvo o si no estaba corriendo. No cierra otros programas de Node (por ejemplo, `npm run dev` u
+   otras herramientas).
+
+Desde el iPad o el iPhone (opcional):
+
+1. Si la app está abierta sin red local, ciérrela primero con «Detener Reportes de Vuelo».
+2. Doble clic en `scripts/iniciar-app-red-local.bat`. La ventana muestra la dirección para escribir en
+   Safari, por ejemplo `http://192.168.1.85:4173/`. El iPad o el iPhone deben estar en la misma wifi.
+3. La primera vez, Windows puede pedir permiso en el Firewall: marque «Redes privadas» y permita el
+   acceso. La wifi debe estar configurada en Windows como red privada.
+4. Limitación: por esa dirección (sin https) el navegador no permite `crypto.randomUUID`, así que desde
+   el iPad o el iPhone **no se pueden subir documentos, archivar reportes PDF ni crear respaldos**. Eso
+   se hace desde el computador.
+
+Los lanzadores son `.bat` porque en este computador PowerShell bloquea los scripts `.ps1`, y no `.exe`
+porque Windows y el antivirus suelen bloquear los `.exe` sin firma. El puerto es el 4173 (el que usa
+`vite preview` por omisión), con `--strictPort`: si está ocupado por otro programa, el lanzador lo avisa en
+vez de usar otro puerto. El servidor se arranca llamando a Vite directamente (`node
+node_modules\vite\bin\vite.js preview`), que es lo mismo que `npm run preview`, para que la ventana
+conserve su nombre: npm abre por dentro otro `cmd` que se lo cambia.
+
+Los accesos directos del escritorio apuntan a esos `.bat`, con la carpeta del proyecto en «Iniciar en», y
+usan íconos de Windows (`%SystemRoot%\System32\shell32.dll`): el 137 (play azul) para iniciar y el 27
+(botón de encendido rojo) para detener. Para crearlos a mano: clic derecho en el `.bat` → «Mostrar más
+opciones» → «Enviar a» → «Escritorio (crear acceso directo)»; luego, en las propiedades del acceso,
+«Cambiar icono…».
+
 ## Comandos
 
 | Comando                  | Uso                                               |
