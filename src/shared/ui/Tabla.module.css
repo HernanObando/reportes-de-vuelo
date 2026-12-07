@@ -1,4 +1,7 @@
 .contenedor {
+  /* Posicionado: así recorta también el texto oculto para lectores de pantalla (.solo-lector, que
+     es absoluto); si no, se sale y la página se desplaza de lado en pantallas pequeñas (H-02). */
+  position: relative;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: var(--radio);
