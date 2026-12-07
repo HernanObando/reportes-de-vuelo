@@ -33,7 +33,18 @@ export async function leerArchivoDeExcel(archivo: File): Promise<ArchivoLeido> {
   // JSZip se carga bajo demanda: no suma peso a la carga inicial de la app.
   const excel = await import('@/lib/excel')
   try {
-    return leerArchivo(archivo.name, await excel.leerLibro(await archivo.arrayBuffer()))
+    const [hojas, flota] = await Promise.all([
+      excel.leerLibro(await archivo.arrayBuffer()),
+      // Las matrículas de la flota: así se reconoce la hoja de cualquier aeronave (H-03).
+      leerTodas((d, h) =>
+        supabase.from('aeronaves').select('matricula').order('matricula').range(d, h),
+      ),
+    ])
+    return leerArchivo(
+      archivo.name,
+      hojas,
+      flota.map((a) => a.matricula),
+    )
   } catch (error) {
     if (error instanceof excel.ErrorDeLectura) {
       throw new ErrorDeDatos('datos_invalidos', error.message, error)

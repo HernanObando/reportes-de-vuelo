@@ -73,11 +73,18 @@ const NOTA_SIN_MES = 'No se pudo leer el mes (celda B9): la hoja no se importa.'
 const NOTA_CUMPLIDA = 'Es la programación cumplida: solo se importa la programada.'
 const NOTA_NO_ES_DE_DATOS = 'No es una hoja de datos: se ignora.'
 const NOTA_SIN_MATRICULA =
-  'Tiene la tabla de vuelos pero su nombre no trae la matrícula: se ignora (los vuelos se leen de la hoja de cada aeronave).'
+  'Tiene la tabla de vuelos pero su nombre no trae la matrícula de una aeronave de la flota: se ignora (los vuelos se leen de la hoja de cada aeronave).'
 
-/** Reconoce el libro y lee las hojas de datos (paso 1 del flujo: subir y detectar). */
-export function leerArchivo(nombre: string, hojas: readonly HojaLeida[]): ArchivoLeido {
-  const detectado = detectarArchivo(hojas)
+/**
+ * Reconoce el libro y lee las hojas de datos (paso 1 del flujo: subir y detectar). `flota`: las
+ * matrículas registradas, para reconocer la hoja de cualquier aeronave de la flota (H-03).
+ */
+export function leerArchivo(
+  nombre: string,
+  hojas: readonly HojaLeida[],
+  flota: readonly string[] = [],
+): ArchivoLeido {
+  const detectado = detectarArchivo(hojas, flota)
   const archivo: ArchivoLeido = {
     nombre,
     tipo: detectado.tipo,
@@ -99,7 +106,7 @@ export function leerArchivo(nombre: string, hojas: readonly HojaLeida[]): Archiv
       const nota = detectada.sinMatricula ? NOTA_SIN_MATRICULA : NOTA_NO_ES_DE_DATOS
       archivo.hojas.push({ ...resumen, cantidad: 0, nota })
     } else if (detectada.tipo === 'control') {
-      const vuelos = leerVuelos(hoja)
+      const vuelos = leerVuelos(hoja, detectada.matricula ?? '')
       archivo.vuelos.push(...vuelos)
       archivo.hojas.push({ ...resumen, cantidad: vuelos.length, nota: null })
     } else if (detectada.cumplida) {

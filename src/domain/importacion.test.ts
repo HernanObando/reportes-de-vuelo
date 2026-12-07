@@ -146,6 +146,36 @@ describe('leerArchivo', () => {
     ])
   })
 
+  it('H-03: lee la hoja de una aeronave de la flota cuya matrícula no es «HK» + números', () => {
+    // Sin matrícula en la columna F: sale de la hoja.
+    const fila: ValorLeido[] = [
+      1,
+      185,
+      46360,
+      'diciembre',
+      'C208',
+      null,
+      'SKBO',
+      'SKAR',
+      null,
+      null,
+      0.05,
+      null,
+      null,
+      0.04,
+      'Capt. ANA',
+    ]
+    const hojas = [hojaControl('C208 N123AB', [fila])]
+    expect(leerArchivo('control.xlsx', hojas).tipo).toBeNull()
+    const a = leerArchivo('control.xlsx', hojas, ['HK900', 'N123AB'])
+    expect(a.tipo).toBe('control')
+    expect(a.vuelos).toHaveLength(1)
+    expect(a.vuelos[0].matricula).toBe('N123AB')
+    expect(a.hojas).toEqual([
+      { nombre: 'C208 N123AB', tipo: 'control', anioMes: null, cantidad: 1, nota: null },
+    ])
+  })
+
   it('CONTROL: lee las hojas de aeronave e ignora las demás con su motivo', () => {
     const fila: ValorLeido[] = [
       1,

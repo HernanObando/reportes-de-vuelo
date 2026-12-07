@@ -38,7 +38,7 @@ function celdaXml(referencia: string, valor: string | number): string {
 }
 
 /** Libro con una hoja «B200 HK900»: encabezado en la fila 11 y un vuelo en la 12. */
-async function libroDeControl(): Promise<Uint8Array> {
+async function libroDeControl(hoja = 'B200 HK900', matricula = 'HK900'): Promise<Uint8Array> {
   const letras = 'ABCDEFGHIJKLMNOPQR'.split('')
   const vuelo: (string | number)[] = [
     1,
@@ -46,7 +46,7 @@ async function libroDeControl(): Promise<Uint8Array> {
     46360,
     'diciembre',
     'B200',
-    'HK900',
+    matricula,
     'SKBO',
     'SKAR',
     0.6319444444444444,
@@ -65,7 +65,7 @@ async function libroDeControl(): Promise<Uint8Array> {
   const zip = new JSZip()
   zip.file(
     'xl/workbook.xml',
-    `<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="B200 HK900" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    `<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="${hoja}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
   )
   zip.file(
     'xl/_rels/workbook.xml.rels',
@@ -96,6 +96,19 @@ describe('leerArchivoDeExcel', () => {
       totalMin: 104,
       operador: '',
     })
+  })
+
+  it('H-03: reconoce la hoja de una aeronave de la flota aunque su matrícula no sea «HK» + números', async () => {
+    controlSimulado.sembrar('aeronaves', [
+      { id: 'a1', matricula: 'HK900' },
+      { id: 'a2', matricula: 'N-123AB' },
+    ])
+    const archivo = await leerArchivoDeExcel(
+      archivoFalso('control.xlsx', await libroDeControl('C208 N123AB', 'N123AB')),
+    )
+    expect(archivo.tipo).toBe('control')
+    expect(archivo.vuelos).toHaveLength(1)
+    expect(archivo.vuelos[0].matricula).toBe('N123AB')
   })
 
   it('rechaza lo que no es .xlsx, lo demasiado grande y lo que no es un libro', async () => {

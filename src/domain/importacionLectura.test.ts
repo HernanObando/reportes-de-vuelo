@@ -9,6 +9,7 @@ import {
   leerHoras,
   leerProgramacion,
   leerVuelos,
+  matriculaDeLaHoja,
   nombreNormalizado,
   normalizarTexto,
   textoDeCelda,
@@ -140,6 +141,29 @@ describe('fechas y duraciones', () => {
   })
 })
 
+describe('matriculaDeLaHoja (H-03)', () => {
+  it('busca las matrículas de la flota sin importar guiones, espacios ni mayúsculas', () => {
+    expect(matriculaDeLaHoja('E2E-B200 HKE2E1', ['HKE2E1'])).toBe('HKE2E1')
+    expect(matriculaDeLaHoja('C208 n-123ab', ['N123AB'])).toBe('N123AB')
+    expect(matriculaDeLaHoja('C208-HK 900', ['hk-900'])).toBe('HK900')
+    expect(matriculaDeLaHoja('TEXTRON GRAND CARAVAN HK-5429', ['HK5429'])).toBe('HK5429')
+  })
+
+  it('la matrícula va como palabra completa y gana la más larga', () => {
+    expect(matriculaDeLaHoja('C208 HK9001', ['HK900', 'HK9001'])).toBe('HK9001')
+    // HK900 no cuenta dentro de «HK9001»: se toma la matrícula colombiana del nombre.
+    expect(matriculaDeLaHoja('C208 HK9001', ['HK900'])).toBe('HK9001')
+    expect(matriculaDeLaHoja('B200 XHKE2E1', ['HKE2E1'])).toBeNull()
+  })
+
+  it('sin la aeronave en la flota acepta matrículas colombianas «HK» y «HJ» + números', () => {
+    expect(matriculaDeLaHoja('TEXTRON GRAND CARAVAN HK-5429')).toBe('HK5429')
+    expect(matriculaDeLaHoja('C208 hj-1234', [])).toBe('HJ1234')
+    expect(matriculaDeLaHoja('E2E-B200 HKE2E1', ['HK900'])).toBeNull()
+    expect(matriculaDeLaHoja('Resumen Vuelos', ['HK900', ''])).toBeNull()
+  })
+})
+
 describe('detección de hojas', () => {
   it('reconoce la tabla de CONTROL por su encabezado y la matrícula del nombre', () => {
     const hoja = hojaDeControl([])
@@ -152,6 +176,18 @@ describe('detección de hojas', () => {
       tipo: null,
       sinMatricula: true,
     })
+  })
+
+  it('H-03: con la flota reconoce la hoja de cualquier aeronave, no solo «HK» + números', () => {
+    const hoja = hojaDeControl([vueloFila({ 5: null })], 'E2E-B200 HKE2E1')
+    expect(clasificarHoja(hoja)).toMatchObject({ tipo: null, sinMatricula: true })
+    expect(clasificarHoja(hoja, ['HKE2E1'])).toMatchObject({
+      tipo: 'control',
+      matricula: 'HKE2E1',
+    })
+    expect(detectarArchivo([hoja], ['HKE2E1']).tipo).toBe('control')
+    const [v] = leerVuelos(hoja, 'HKE2E1')
+    expect(v.matricula).toBe('HKE2E1')
   })
 
   it('no encuentra encabezado si no es «Vuelo | Hoja»', () => {
@@ -168,6 +204,7 @@ describe('detección de hojas', () => {
       anioMes: '2026-12',
       cumplida: false,
       sinMatricula: false,
+      matricula: null,
     })
     expect(
       clasificarHoja(hojaDeMes('DIC', 'PROGRAMACION PILOTOS  DICIEMBRE 2026', 46357, [])),

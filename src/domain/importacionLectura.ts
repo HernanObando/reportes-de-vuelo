@@ -16,7 +16,7 @@
  * - Se rechaza la programación «cumplida»: solo se importa la programada.
  */
 import { PLANTILLA_HORAS, PLANTILLA_PROGRAMACION } from './plantillas'
-import { LETRA_DE_ESTADO, matriculaDeHoja, normalizarMatricula } from './reportesAerocivil'
+import { LETRA_DE_ESTADO, normalizarMatricula } from './reportesAerocivil'
 import { diasDelMes } from './horas'
 import type { EstadoProgramacion } from './programacion'
 import { MINUTOS_POR_DIA } from './tiempos'
@@ -145,6 +145,8 @@ export interface HojaDetectada {
    * vuelos de las hojas de aeronave): se ignora para no leer los vuelos dos veces.
    */
   sinMatricula: boolean
+  /** Matrícula (sin guion, en mayúsculas) de una hoja de aeronave de CONTROL; null en las demás. */
+  matricula: string | null
 }
 
 const COLUMNAS_DEL_TITULO = 16
@@ -173,12 +175,50 @@ function mesDeLaHoja(hoja: HojaLeida): string | null {
   return fecha === null ? null : fecha.slice(0, 7)
 }
 
-export function clasificarHoja(hoja: HojaLeida): HojaDetectada {
-  const base = { nombre: hoja.nombre, anioMes: null, cumplida: false, sinMatricula: false }
+/** Matrículas colombianas que se reconocen sin la flota: «HK» o «HJ» seguidas de números. */
+const PATRON_MATRICULA_COLOMBIANA = /(H[KJ])-?(\d+)/i
+
+const escaparRegExp = (texto: string) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Matrícula (sin guion, en mayúsculas) de una hoja de aeronave a partir de su nombre (H-03).
+ * Primero, una aeronave de la flota cuya matrícula esté en el nombre de la hoja sin importar
+ * guiones, espacios ni mayúsculas («E2E-B200 HKE2E1» → «HKE2E1», «C208 hj-1234» → «HJ1234»), como
+ * palabra completa (HK900 no cuenta dentro de «HK9001»); si caben varias, la más larga. Si
+ * ninguna, una matrícula colombiana «HK»/«HJ» + números aunque no esté en la flota: se lee y la
+ * revisión avisa que la aeronave no está registrada. null si el nombre no trae matrícula.
+ */
+export function matriculaDeLaHoja(
+  nombreHoja: string,
+  flota: readonly string[] = [],
+): string | null {
+  const nombre = nombreHoja.toUpperCase()
+  const deLaFlota = [...new Set(flota.map(normalizarMatricula))]
+    .filter((m) => m !== '')
+    .sort((a, b) => b.length - a.length)
+    .find((m) => {
+      const conSeparadores = [...m].map(escaparRegExp).join('[-\\s]?')
+      return new RegExp(`(^|[^A-Z0-9])${conSeparadores}($|[^A-Z0-9])`).test(nombre)
+    })
+  if (deLaFlota) return deLaFlota
+  const m = PATRON_MATRICULA_COLOMBIANA.exec(nombreHoja)
+  return m ? `${m[1].toUpperCase()}${m[2]}` : null
+}
+
+/** Qué es una hoja. `flota`: matrículas registradas, para reconocer las hojas de aeronave. */
+export function clasificarHoja(hoja: HojaLeida, flota: readonly string[] = []): HojaDetectada {
+  const base = {
+    nombre: hoja.nombre,
+    anioMes: null,
+    cumplida: false,
+    sinMatricula: false,
+    matricula: null,
+  }
   if (filaDeEncabezadoDeControl(hoja) !== null) {
-    return matriculaDeHoja(hoja.nombre) === null
+    const matricula = matriculaDeLaHoja(hoja.nombre, flota)
+    return matricula === null
       ? { ...base, tipo: null, sinMatricula: true }
-      : { ...base, tipo: 'control' }
+      : { ...base, tipo: 'control', matricula }
   }
   const titulo = tituloDeLaHoja(hoja)
   if (titulo.includes('PROGRAMACION')) {
@@ -208,8 +248,11 @@ export const NOMBRE_DEL_TIPO: Record<TipoDeArchivo, string> = {
 }
 
 /** Reconoce qué libro es a partir de sus hojas. */
-export function detectarArchivo(hojas: readonly HojaLeida[]): ArchivoDetectado {
-  const detectadas = hojas.map(clasificarHoja)
+export function detectarArchivo(
+  hojas: readonly HojaLeida[],
+  flota: readonly string[] = [],
+): ArchivoDetectado {
+  const detectadas = hojas.map((h) => clasificarHoja(h, flota))
   const tipos = [...new Set(detectadas.flatMap((h) => (h.tipo === null ? [] : [h.tipo])))]
   if (tipos.length === 0) {
     return {
@@ -293,10 +336,12 @@ function columnasDeCombustible(
 }
 
 /** Lee los vuelos de una hoja de aeronave de CONTROL DE VUELOS (columnas A–R de la plantilla). */
-export function leerVuelos(hoja: HojaLeida): VueloLeido[] {
+export function leerVuelos(
+  hoja: HojaLeida,
+  matriculaPorDefecto: string = matriculaDeLaHoja(hoja.nombre) ?? '',
+): VueloLeido[] {
   const encabezado = filaDeEncabezadoDeControl(hoja)
   if (encabezado === null) return []
-  const matriculaDeLaHoja = matriculaDeHoja(hoja.nombre) ?? ''
   const combustibles = columnasDeCombustible(hoja.filas[encabezado])
   const vuelos: VueloLeido[] = []
   for (let i = encabezado + 1; i < hoja.filas.length; i++) {
@@ -325,7 +370,7 @@ export function leerVuelos(hoja: HojaLeida): VueloLeido[] {
       numero: numeroDeCelda(c(0)),
       numeroHoja: numeroDeCelda(c(1)),
       fecha,
-      matricula: normalizarMatricula(textoDeCelda(c(5))) || matriculaDeLaHoja,
+      matricula: normalizarMatricula(textoDeCelda(c(5))) || matriculaPorDefecto,
       origen,
       destino,
       encendido,
