@@ -37,12 +37,12 @@ Los números de línea son de `docs/legacy/reportes_vuelo.html`.
 
 Validaciones de tiempos, en el orden del prototipo; se devuelve la primera que falla:
 
-| Error nuevo                 | Regla                                                                     | Prototipo y mensaje original                                                            |
-| --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `hora_invalida`             | Las 4 horas deben ser `HH:MM` de 24 h                                     | `guardar` / `guardaEdit`: "Ingrese todas las horas en formato 24 h (HH:MM, ej. 14:35)." |
-| `vuelo_supera_total`        | Tiempo de vuelo ≤ tiempo total                                            | `guardar` / `guardaEdit`: "El tiempo de vuelo no puede superar el tiempo total."        |
-| `condicion_invalida`        | Visual e instrumentos son opcionales (vacío = 0); si se escriben, `HH:MM` | `readCond` (l. 425): "Tiempo Visual e Instrumentos: use formato 24 h (HH:MM)."          |
-| `condiciones_superan_total` | Visual + instrumentos ≤ tiempo total                                      | `readCond` (l. 426): "Visual + Instrumentos (…) no puede superar el tiempo total…"      |
+| Error nuevo                 | Regla                                                                                       | Prototipo y mensaje original                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `hora_invalida`             | Las 4 horas deben ser `HH:MM` de 24 h                                                       | `guardar` / `guardaEdit`: "Ingrese todas las horas en formato 24 h (HH:MM, ej. 14:35)." |
+| `vuelo_supera_total`        | Tiempo de vuelo ≤ tiempo total                                                              | `guardar` / `guardaEdit`: "El tiempo de vuelo no puede superar el tiempo total."        |
+| `condicion_invalida`        | Visual e instrumentos son opcionales (vacío = 0); si se escriben, duración (ADR-0004, H-04) | `readCond` (l. 425): "Tiempo Visual e Instrumentos: use formato 24 h (HH:MM)."          |
+| `condiciones_superan_total` | Visual + instrumentos ≤ tiempo total                                                        | `readCond` (l. 426): "Visual + Instrumentos (…) no puede superar el tiempo total…"      |
 
 Otras validaciones del registro de vuelo encontradas en `guardar` / `guardaEdit` que **no** son de tiempos y
 quedan para la fase de registro de vuelo:
@@ -121,7 +121,7 @@ Las cuatro primeras salen de decisiones confirmadas en el ADR-0002 y están docu
 
 - **Panel de horas (Fase 5):** acumulados por mes y trimestres móviles del año, y días por encima del límite
   diario (`meses`, `tris`, `diasSobre` de `hCalc`).
-- **Horas de aeronave (Fases 3 y 5):** lectura de `H:MM` sin límite (`hmIn`, l. 91), ahora en minutos.
+- **Horas de aeronave (Fases 3 y 5):** lectura de `H:MM` sin límite (`hmIn`, l. 91), ahora en minutos con `minutosDeDuracion` (ADR-0004).
 - **Registro de vuelo (Fase 4):** validaciones que no son de tiempos (lista arriba).
 - **Pregunta para la Fase 7 (Excel de horas):** con 5 límites, qué valores usar en la hoja mensual.
   - El prototipo usaba el día máximo del mes y las dos quincenas.

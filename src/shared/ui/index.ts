@@ -1,6 +1,7 @@
 // Componentes visuales reutilizables (Fase 3.1, ADR-0005). Sin datos ni reglas de negocio.
 export { BarraProgreso } from './BarraProgreso'
 export { Boton, EnlaceBoton, type BotonProps, type VarianteBoton } from './Boton'
+export { CampoDuracion } from './CampoDuracion'
 export { CampoSeleccion, CampoTexto, Casilla, type OpcionSeleccion } from './Campo'
 export { Dialogo } from './Dialogo'
 export { DialogoConfirmacion } from './DialogoConfirmacion'

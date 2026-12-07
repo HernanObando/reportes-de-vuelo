@@ -169,7 +169,7 @@ describe('Crear, editar y eliminar', () => {
     const dialogo = screen.getByRole('dialog', { name: 'Nueva aeronave' })
 
     fireEvent.change(within(dialogo).getByLabelText('Horas iniciales (H:MM)'), {
-      target: { value: '12:75' },
+      target: { value: '12.5' },
     })
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
     expect(await within(dialogo).findByText('Escribe la matrícula.')).toBeInTheDocument()
@@ -189,7 +189,7 @@ describe('Crear, editar y eliminar', () => {
       target: { value: '1250:30' },
     })
     fireEvent.change(within(dialogo).getByLabelText('Horas al último servicio (H:MM)'), {
-      target: { value: '1300' },
+      target: { value: '130000' },
     })
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
     expect(
@@ -327,6 +327,52 @@ describe('Crear, editar y eliminar', () => {
       })
       // 10:00 más de horas totales con la misma base: faltan 10:00 menos.
       expect(faltan).toHaveValue('')
+    })
+
+    it('H-04: se escriben solo con números y al salir quedan en H:MM', async () => {
+      sembrarFlota()
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
+      const iniciales = within(dialogo).getByLabelText('Horas iniciales (H:MM)')
+      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
+      for (const campo of [iniciales, base, faltan]) {
+        expect(campo).toHaveAttribute('inputmode', 'decimal')
+      }
+      const escribirYSalir = (campo: HTMLElement, value: string) => {
+        fireEvent.change(campo, { target: { value } })
+        fireEvent.blur(campo)
+      }
+
+      escribirYSalir(iniciales, '126030')
+      expect(iniciales).toHaveValue('1260:30')
+      escribirYSalir(base, '134000')
+      expect(base).toHaveValue('1340:00')
+      escribirYSalir(faltan, '7000')
+      expect(faltan).toHaveValue('70:00')
+      // 1260:30 + 91:40 = 1352:10 en total; 1352:10 − (100:00 − 70:00) = 1322:10.
+      expect(base).toHaveValue('1322:10')
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
+      expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
+        horas_iniciales_min: 75630,
+        servicio_base_min: 79330,
+      })
+    })
+
+    it('H-04: minutos de más de 59, mensaje claro', async () => {
+      sembrarFlota()
+      const dialogo = await abrirHK5094()
+      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
+      fireEvent.change(faltan, { target: { value: '7075' } })
+      fireEvent.blur(faltan)
+      expect(faltan).toHaveValue('7075')
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+      expect(
+        await within(dialogo).findByText('Los minutos van de 00 a 59 (H:MM).'),
+      ).toBeInTheDocument()
     })
 
     it('valida el rango, el formato y que la base no quede negativa', async () => {

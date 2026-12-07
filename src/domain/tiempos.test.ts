@@ -1,10 +1,14 @@
 import {
   calcularTiemposVuelo,
   diferenciaMinutos,
+  ERROR_MINUTOS_DE_DURACION,
+  errorDeDuracion,
   fechaEnBogota,
   formatearDuracion,
+  formatearDuracionEscrita,
   formatearHora,
   horaDeLaBase,
+  minutosDeDuracion,
   parsearHora,
   relojDeVuelo,
 } from './tiempos'
@@ -98,6 +102,63 @@ describe('formatearDuracion (H:MM sin límite de 24 h)', () => {
   })
 })
 
+describe('duraciones escritas a mano (H-04)', () => {
+  it.each([
+    // Solo números (teclado del iPhone): los dos últimos son los minutos.
+    ['0200', '2:00'],
+    ['200', '2:00'],
+    ['130', '1:30'],
+    ['0045', '0:45'],
+    ['125030', '1250:30'],
+    ['125000', '1250:00'],
+    ['1250', '12:50'],
+    // Con 1 o 2 dígitos son solo minutos.
+    ['45', '0:45'],
+    ['5', '0:05'],
+    ['0', '0:00'],
+    ['59', '0:59'],
+    // Con separador.
+    ['2:00', '2:00'],
+    ['02:00', '2:00'],
+    ['1250:5', '1250:05'],
+    ['2.00', '2:00'],
+    ['2,30', '2:30'],
+    ['1250.30', '1250:30'],
+    ['0:00', '0:00'],
+    [' 7:05 ', '7:05'],
+  ])('%j → %s', (texto, esperado) => {
+    expect(formatearDuracionEscrita(texto)).toBe(esperado)
+    expect(formatearDuracion(minutosDeDuracion(texto)!)).toBe(esperado)
+    expect(errorDeDuracion(texto, 'formato')).toBeNull()
+  })
+
+  it.each(['60', '90', '175', '0260', '1:60', '12:75', '2.60', '1250,99'])(
+    '%j: los minutos pasan de 59',
+    (texto) => {
+      expect(minutosDeDuracion(texto)).toBeNull()
+      expect(errorDeDuracion(texto, 'formato')).toBe(ERROR_MINUTOS_DE_DURACION)
+      expect(formatearDuracionEscrita(texto)).toBe(texto)
+    },
+  )
+
+  it.each(['abc', '-3', '2:', ':30', '2.', '2.5', '12,5', '1.250', '1:00:00', '2 00', '2:000'])(
+    '%j: formato inválido',
+    (texto) => {
+      expect(minutosDeDuracion(texto)).toBeNull()
+      expect(errorDeDuracion(texto, 'formato')).toBe('formato')
+      expect(formatearDuracionEscrita(texto)).toBe(texto)
+    },
+  )
+
+  it('vacío, null o undefined = 0 minutos, y vacío no se rellena', () => {
+    expect(minutosDeDuracion('')).toBe(0)
+    expect(minutosDeDuracion('  ')).toBe(0)
+    expect(minutosDeDuracion(null)).toBe(0)
+    expect(minutosDeDuracion(undefined)).toBe(0)
+    expect(formatearDuracionEscrita('')).toBe('')
+  })
+})
+
 describe('formatearHora (HH:MM)', () => {
   it.each([
     [0, '00:00'],
@@ -148,6 +209,11 @@ describe('calcularTiemposVuelo', () => {
     expect(r).toMatchObject({ ok: true, tiempoVisualMin: 60, tiempoInstrumentosMin: 30 })
   })
 
+  it('H-04: visual e instrumentos escritos solo con números', () => {
+    const r = calcularTiemposVuelo({ ...base, visual: '100', instrumentos: '45' })
+    expect(r).toMatchObject({ ok: true, tiempoVisualMin: 60, tiempoInstrumentosMin: 45 })
+  })
+
   it('visual + instrumentos igual al total es válido', () => {
     const r = calcularTiemposVuelo({ ...base, visual: '01:30', instrumentos: '00:30' })
     expect(r.ok).toBe(true)
@@ -170,7 +236,7 @@ describe('calcularTiemposVuelo', () => {
   })
 
   it('visual con formato inválido → condicion_invalida', () => {
-    expect(calcularTiemposVuelo({ ...base, visual: '1:00' })).toEqual({
+    expect(calcularTiemposVuelo({ ...base, visual: '1:60' })).toEqual({
       ok: false,
       error: 'condicion_invalida',
     })

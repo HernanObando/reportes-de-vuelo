@@ -150,6 +150,10 @@ Usa una matrícula de prueba que no esté en la flota (por ejemplo HK903). No ca
   - Esperado: Queda en el historial de servicios y el contador cambia.
   - Notas:
 
+- [ ] En el iPhone, en «Editar aeronave», escribe «Horas iniciales» solo con números (125030) y sal del campo. Revisa también «Registrar servicio».
+  - Esperado: El teclado es numérico y el campo queda en 1250:30. Los dos últimos dígitos son los minutos: 1250 es 12:50, así que 1250 horas exactas se escriben 125000.
+  - Notas:
+
 - [ ] Filtra el historial de servicios por tipo.
   - Esperado: Solo se ven los del tipo elegido.
   - Notas:
@@ -196,6 +200,14 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
 
 - [ ] Pon más tiempo visual + instrumentos que tiempo de vuelo.
   - Esperado: Sale un error y no deja guardar.
+  - Notas:
+
+- [ ] En el iPhone, en «Registrar vuelo», escribe 0200 en «Tiempo visual» y en «Tiempo instrumentos» y sal de cada campo. Prueba también 130, 45 y 90.
+  - Esperado: El teclado es numérico y queda 2:00 sin error de formato. 130 queda 1:30 y 45 queda 0:45. Con 90, al guardar dice «Los minutos van de 00 a 59 (H:MM).»
+  - Notas:
+
+- [ ] En el iPhone, escribe las cuatro horas del vuelo solo con números y con 4 dígitos (0800, 1300…).
+  - Esperado: Cada hora se va formateando sola: 08:00, 13:00…
   - Notas:
 
 - [ ] Llena el combustible en libras y en galones.

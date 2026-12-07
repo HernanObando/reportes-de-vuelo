@@ -18,6 +18,32 @@ const PANTALLAS: [ruta: string, titulo: string][] = [
   ['/direccion/aerocivil/reportes', 'Aerocivil · Reportes'],
 ]
 
+// H-04: el teclado numérico del iPhone no tiene «:». No guarda nada (el formulario queda incompleto).
+test('registrar vuelo: horas y duraciones escritas solo con números', async ({ page }) => {
+  await page.goto('/vuelo')
+  for (const [etiqueta, teclas, esperado] of [
+    ['Hora encendido', '0800', '08:00'],
+    ['Hora apagado', '1300', '13:00'],
+    ['Hora despegue', '0810', '08:10'],
+    ['Hora aterrizaje', '1250', '12:50'],
+  ]) {
+    const campo = page.getByLabel(etiqueta)
+    await expect(campo).toHaveAttribute('inputmode', 'numeric')
+    await campo.pressSequentially(teclas)
+    await expect(campo).toHaveValue(esperado)
+  }
+  for (const etiqueta of ['Tiempo visual (H:MM)', 'Tiempo instrumentos (H:MM)']) {
+    const campo = page.getByLabel(etiqueta)
+    await expect(campo).toHaveAttribute('inputmode', 'decimal')
+    await campo.pressSequentially('0200')
+    await campo.blur()
+    await expect(campo).toHaveValue('2:00')
+  }
+  await page.getByRole('button', { name: 'Guardar reporte' }).click()
+  await expect(page.getByText('Elige la aeronave.')).toBeVisible()
+  await expect(page.getByText(/Escribe la duración|Los minutos van|Escribe la hora/)).toHaveCount(0)
+})
+
 test('el menú se abre con «Menú» y se cierra al navegar', async ({ page }) => {
   await page.goto('/vuelo')
   const boton = page.getByRole('button', { name: 'Menú' })

@@ -5,7 +5,7 @@
  * (ADR-0002, decisión 4).
  */
 import { esFechaValida } from './horas'
-import { formatearDuracion } from './tiempos'
+import { errorDeDuracion, formatearDuracion, minutosDeDuracion } from './tiempos'
 
 /** Intervalos de servicio permitidos: 50 h y 100 h, en minutos. */
 export const INTERVALOS_SERVICIO_MIN = [50 * 60, 100 * 60] as const
@@ -72,21 +72,6 @@ export function situacionDeMantenimiento(
   }
 }
 
-/**
- * Lee horas escritas como "1250:30" (horas sin límite y minutos) o como horas enteras
- * ("1250") y devuelve minutos. Vacío = 0; formato inválido = null. Como `hmIn` (l. 91), que
- * devolvía horas decimales: aquí minutos = horas × 60 (ADR-0002, decisión 4).
- */
-export function leerHorasYMinutos(texto: string | null | undefined): number | null {
-  const limpio = String(texto ?? '')
-    .trim()
-    .replace(',', '.')
-  if (limpio === '') return 0
-  const partes = /^(\d+):([0-5]?\d)$/.exec(limpio)
-  if (partes) return Number(partes[1]) * 60 + Number(partes[2])
-  return /^\d+$/.test(limpio) ? Number(limpio) * 60 : null
-}
-
 // --- Servicios realizados (Fase 5.2, ADR-0008) ---
 
 /** Máximo de caracteres de las notas de un servicio (como `maxlength` del prototipo). */
@@ -129,7 +114,7 @@ export function baseDeServicioTrasCambio(
 export interface EntradaServicio {
   /** "AAAA-MM-DD" tal como se escribió. */
   fecha: string
-  /** "H:MM" (o horas enteras) tal como se escribió. */
+  /** Duración tal como se escribió ("1250:30" o "125030", ver `minutosDeDuracion`). */
   horasTexto: string
   notas: string
   /** Horas totales actuales de la aeronave: el servicio no puede declarar más. */
@@ -151,9 +136,10 @@ export function validarServicio(entrada: EntradaServicio): ResultadoServicio {
   if (!esFechaValida(entrada.fecha)) errores.fecha = 'Elige la fecha del servicio.'
   else if (entrada.fecha > entrada.hoy) errores.fecha = 'La fecha del servicio no puede ser futura.'
 
-  const horas = entrada.horasTexto.trim() === '' ? null : leerHorasYMinutos(entrada.horasTexto)
+  const horas = entrada.horasTexto.trim() === '' ? null : minutosDeDuracion(entrada.horasTexto)
   if (horas === null) {
-    errores.horas = 'Escribe las horas de la aeronave en formato H:MM (ej. 1250:30).'
+    const formato = 'Escribe las horas de la aeronave en formato H:MM (ej. 1250:30).'
+    errores.horas = errorDeDuracion(entrada.horasTexto, formato) ?? formato
   } else if (horas > entrada.totalMin) {
     errores.horas = `No pueden ser más que las horas totales de la aeronave (${formatearDuracion(entrada.totalMin)}).`
   }

@@ -96,6 +96,13 @@ describe('validarVuelo', () => {
     expect(e.horaAterrizaje).toMatch(/no puede superar el tiempo total \(1:30\)/)
   })
 
+  it('H-04: visual e instrumentos solo con números se guardan en minutos', () => {
+    const r = validarVuelo({ ...valido, tiempoVisual: '0100', tiempoInstrumentos: '30' }, contexto)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.datos).toMatchObject({ tiempoVisualMin: 60, tiempoInstrumentosMin: 30 })
+    expect(errores({ tiempoVisual: '075' }).tiempoVisual).toBe('Los minutos van de 00 a 59 (H:MM).')
+  })
+
   it('visual e instrumentos: formato y suma', () => {
     expect(errores({ tiempoVisual: 'abc' }).tiempoVisual).toMatch(/H:MM/)
     expect(errores({ tiempoInstrumentos: '9:99' }).tiempoInstrumentos).toMatch(/H:MM/)

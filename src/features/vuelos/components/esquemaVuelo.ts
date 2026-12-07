@@ -10,6 +10,7 @@ import {
 } from '@/domain/combustible'
 import {
   calcularTiemposVuelo,
+  errorDeDuracion,
   formatearDuracion,
   parsearHora,
   type ResultadoTiemposVuelo,
@@ -89,12 +90,6 @@ const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
 const MENSAJE_HORA = 'Escribe la hora como HH:MM, en formato de 24 horas.'
 const MENSAJE_DURACION = 'Escribe la duración como H:MM (por ejemplo 1:30).'
 
-/** "1:30" → "01:30" para reutilizar parsearHora; vacío sigue vacío. */
-function normalizarDuracion(texto: string): string {
-  const limpio = texto.trim()
-  return limpio === '' ? '' : limpio.padStart(5, '0')
-}
-
 function esFechaReal(fecha: string): boolean {
   if (!FECHA.test(fecha)) return false
   const d = new Date(`${fecha}T00:00:00Z`)
@@ -148,9 +143,8 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
     ['tiempoInstrumentos', v.tiempoInstrumentos],
   ] as const
   for (const [campo, texto] of condiciones) {
-    if (texto.trim() !== '' && parsearHora(normalizarDuracion(texto)) === null) {
-      e[campo] = MENSAJE_DURACION
-    }
+    const error = errorDeDuracion(texto, MENSAJE_DURACION)
+    if (error) e[campo] = error
   }
 
   let tiempos: ResultadoTiemposVuelo | null = null
@@ -160,8 +154,8 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
       apagado: v.horaApagado,
       despegue: v.horaDespegue,
       aterrizaje: v.horaAterrizaje,
-      visual: normalizarDuracion(v.tiempoVisual),
-      instrumentos: normalizarDuracion(v.tiempoInstrumentos),
+      visual: v.tiempoVisual,
+      instrumentos: v.tiempoInstrumentos,
     })
     if (!tiempos.ok) {
       if (tiempos.error === 'vuelo_supera_total') {

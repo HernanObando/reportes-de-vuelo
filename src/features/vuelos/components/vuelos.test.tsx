@@ -168,6 +168,30 @@ describe('Registrar vuelo: pantalla', () => {
     expect(controlSimulado.filas('vuelos')).toHaveLength(0)
   })
 
+  it('H-04: «0200» en visual e instrumentos se ve como 2:00 y se guarda en minutos', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Hora encendido', '0800')
+    escribir('Hora apagado', '1300')
+    escribir('Hora despegue', '0810')
+    escribir('Hora aterrizaje', '1250')
+    for (const etiqueta of ['Tiempo visual (H:MM)', 'Tiempo instrumentos (H:MM)']) {
+      const campo = screen.getByLabelText(etiqueta)
+      expect(campo).toHaveAttribute('inputmode', 'decimal')
+      escribir(etiqueta, '0200')
+      expect(campo).toHaveValue('0200')
+      fireEvent.blur(campo)
+      expect(campo).toHaveValue('2:00')
+    }
+    guardar()
+    await waitFor(() => expect(controlSimulado.filas('vuelos')).toHaveLength(1))
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      hora_encendido: '08:00',
+      tiempo_visual_min: 120,
+      tiempo_instrumentos_min: 120,
+    })
+  })
+
   it('el tipo "Otro" pide que se especifique', async () => {
     renderizar()
     await llenarVuelo()

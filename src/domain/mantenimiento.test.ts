@@ -4,7 +4,6 @@ import {
   faltanDesdeBase,
   horasTotalesMin,
   INTERVALOS_SERVICIO_MIN,
-  leerHorasYMinutos,
   notaDeAjusteManual,
   ordenarServicios,
   servicioMasReciente,
@@ -51,26 +50,6 @@ describe('situacionDeMantenimiento (acHours + vista de mantenimiento)', () => {
   })
 })
 
-describe('leerHorasYMinutos (hmIn, en minutos)', () => {
-  it.each([
-    ['1250:30', 75030],
-    ['1250:5', 75005],
-    [' 7:05 ', 425],
-    ['0:00', 0],
-    ['1250', 75000],
-    ['', 0],
-    ['1250:60', null],
-    ['12.5', null],
-    ['12,5', null],
-    ['-3', null],
-    ['abc', null],
-  ])('%j → %j', (texto, esperado) => expect(leerHorasYMinutos(texto)).toBe(esperado))
-  it('null o undefined = 0, como hmIn', () => {
-    expect(leerHorasYMinutos(null)).toBe(0)
-    expect(leerHorasYMinutos(undefined)).toBe(0)
-  })
-})
-
 describe('servicios: orden y base de servicio', () => {
   const s = (fecha: string, creadoEn: string, horasAeronaveMin: number) => ({
     fecha,
@@ -114,10 +93,14 @@ describe('validarServicio', () => {
     })
   })
 
-  it('acepta horas enteras, notas vacías y el mismo total', () => {
-    expect(validarServicio({ ...base, horasTexto: '10', notas: '' })).toEqual({
+  it('acepta horas solo con números, notas vacías y el mismo total', () => {
+    expect(validarServicio({ ...base, horasTexto: '1000', notas: '' })).toEqual({
       ok: true,
       datos: { fecha: '2026-12-04', horasAeronaveMin: 600, notas: null },
+    })
+    // Con 1 o 2 dígitos son minutos.
+    expect(validarServicio({ ...base, horasTexto: '10' })).toMatchObject({
+      datos: { horasAeronaveMin: 10 },
     })
   })
 
@@ -140,6 +123,13 @@ describe('validarServicio', () => {
         errores: { horas: expect.stringContaining('H:MM') },
       })
     }
+    expect(validarServicio({ ...base, horasTexto: '125075' })).toMatchObject({
+      errores: { horas: 'Los minutos van de 00 a 59 (H:MM).' },
+    })
+    // H-04: solo con números, los dos últimos son los minutos.
+    expect(validarServicio({ ...base, horasTexto: '125030' })).toMatchObject({
+      datos: { horasAeronaveMin: 75030 },
+    })
     expect(validarServicio({ ...base, horasTexto: '1250:31' })).toMatchObject({
       ok: false,
       errores: { horas: 'No pueden ser más que las horas totales de la aeronave (1250:30).' },

@@ -216,6 +216,23 @@ describe('Registrar un servicio', () => {
     expect(String(adjunto?.ruta).startsWith(`${nuevo?.id}/`)).toBe(true)
   })
 
+  it('H-04: las horas escritas solo con números quedan en H:MM y se guardan en minutos', async () => {
+    renderizar('director')
+    await historial()
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar servicio realizado' }))
+    const dialogo = await screen.findByRole('dialog')
+    const horas = within(dialogo).getByLabelText('Horas de la aeronave (H:MM)')
+    expect(horas).toHaveAttribute('inputmode', 'decimal')
+    fireEvent.change(horas, { target: { value: '11830' } })
+    fireEvent.blur(horas)
+    expect(horas).toHaveValue('118:30')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar servicio' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(
+      controlSimulado.filas('servicios_mantenimiento').map((s) => s.horas_aeronave_min),
+    ).toContain(7110)
+  })
+
   it('rechaza horas por encima de las totales, fecha futura y horas vacías', async () => {
     renderizar('director')
     await historial()

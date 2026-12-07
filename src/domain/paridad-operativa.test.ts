@@ -27,7 +27,8 @@ import {
   type EntradaCombustible,
   type TipoCombustible,
 } from './combustible'
-import { leerHorasYMinutos, situacionDeMantenimiento } from './mantenimiento'
+import { situacionDeMantenimiento } from './mantenimiento'
+import { minutosDeDuracion } from './tiempos'
 import {
   alertasDeTripulante,
   certificadosVigentes,
@@ -539,12 +540,11 @@ describe('Paridad: mantenimiento', () => {
     expect(situacion.totalMin).toBe(P.acHours('HK-5001').tot)
   })
 
-  it('leerHorasYMinutos = hmIn() × 60', () => {
+  it('minutosDeDuracion = hmIn() × 60 con H:MM, vacío y textos inválidos', () => {
     const { P } = crearPrototipo()
     for (const t of [
       '',
       '0',
-      '1250',
       '1250:30',
       '1250:5',
       '1250:60',
@@ -556,8 +556,14 @@ describe('Paridad: mantenimiento', () => {
       '99999:59',
     ]) {
       const horas = P.hmIn(t)
-      expect(leerHorasYMinutos(t), t).toBe(horas === null ? null : Math.round(horas * 60))
+      expect(minutosDeDuracion(t), t).toBe(horas === null ? null : Math.round(horas * 60))
     }
+  })
+
+  it('diferencia aprobada (H-04): solo con números, los dos últimos son minutos, no horas', () => {
+    const { P } = crearPrototipo()
+    expect(P.hmIn('1250')).toBe(1250)
+    expect(minutosDeDuracion('1250')).toBe(12 * 60 + 50)
   })
 })
 

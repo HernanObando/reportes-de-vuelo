@@ -40,9 +40,7 @@ test.describe('admin', () => {
     await d.getByLabel('Servicio cada').selectOption({ label: '50 h' })
     await d.getByLabel('Horas iniciales (H:MM)').fill('1250:75')
     await d.getByRole('button', { name: 'Guardar' }).click()
-    await expect(
-      d.getByText('Escribe las horas en formato H:MM (ej. 1250:30).').first(),
-    ).toBeVisible()
+    await expect(d.getByText('Los minutos van de 00 a 59 (H:MM).')).toBeVisible()
 
     await d.getByLabel('Horas iniciales (H:MM)').fill('1250:30')
     await d.getByLabel('Horas al último servicio (H:MM)').fill('1220:30')

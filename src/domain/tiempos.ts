@@ -60,6 +60,54 @@ export function formatearHora(minutos: number): string {
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 }
 
+// --- Duraciones escritas a mano (H-04) -------------------------------------------------------
+
+/** Mensaje cuando los minutos pasan de 59. */
+export const ERROR_MINUTOS_DE_DURACION = 'Los minutos van de 00 a 59 (H:MM).'
+
+/**
+ * Lee una duración escrita a mano. El teclado numérico del iPhone no tiene ":", así que:
+ * - Solo dígitos: los **dos últimos son los minutos** y el resto las horas ("0200" y "200" →
+ *   2:00, "130" → 1:30, "125030" → 1250:30). Con **1 o 2 dígitos son solo minutos** ("45" →
+ *   0:45, "5" → 0:05).
+ * - Con ":": horas y 1 o 2 dígitos de minutos ("2:00", "1250:5" → 1250:05).
+ * - Con "." o "," (teclado decimal): exactamente 2 dígitos de minutos ("2.00", "2,30"). "2.5" se
+ *   rechaza para que no se confunda con dos horas y media.
+ * Vacío = 0.
+ */
+function leerDuracion(texto: string | null | undefined): number | 'formato' | 'minutos' {
+  const limpio = (texto ?? '').trim()
+  if (limpio === '') return 0
+  // Con separador, o solo dígitos (grupo de horas vacío cuando hay 1 o 2).
+  const partes =
+    /^(\d+):(\d{1,2})$/.exec(limpio) ??
+    /^(\d+)[.,](\d{2})$/.exec(limpio) ??
+    /^(\d*?)(\d{1,2})$/.exec(limpio)
+  if (!partes) return 'formato'
+  const horas = Number(partes[1])
+  const minutos = Number(partes[2])
+  return minutos > 59 ? 'minutos' : horas * 60 + minutos
+}
+
+/** Minutos de una duración escrita (ver `leerDuracion`); null si no es válida. */
+export function minutosDeDuracion(texto: string | null | undefined): number | null {
+  const leida = leerDuracion(texto)
+  return typeof leida === 'number' ? leida : null
+}
+
+/** Error de una duración escrita para mostrar en el campo, o null si es válida. */
+export function errorDeDuracion(texto: string, errorDeFormato: string): string | null {
+  const leida = leerDuracion(texto)
+  if (typeof leida === 'number') return null
+  return leida === 'minutos' ? ERROR_MINUTOS_DE_DURACION : errorDeFormato
+}
+
+/** Lo escrito → "H:MM". Si está vacío o no es válido queda igual, para que se vea y se corrija. */
+export function formatearDuracionEscrita(texto: string): string {
+  const minutos = minutosDeDuracion(texto)
+  return texto.trim() === '' || minutos === null ? texto : formatearDuracion(minutos)
+}
+
 /** Fecha de calendario "YYYY-MM-DD" de un instante en Colombia. Prototipo: `hoyB()`. */
 export function fechaEnBogota(instante: Date): string {
   return instante.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -81,7 +129,7 @@ export type ErrorTiemposVuelo =
   | 'hora_invalida'
   /** Tiempo de vuelo mayor que el total (guardar / guardaEdit). */
   | 'vuelo_supera_total'
-  /** Visual o instrumentos escritos pero no son "HH:MM" (readCond). */
+  /** Visual o instrumentos escritos pero no son una duración válida (readCond). */
   | 'condicion_invalida'
   /** Visual + instrumentos mayor que el total (readCond). */
   | 'condiciones_superan_total'
@@ -96,11 +144,6 @@ export type ResultadoTiemposVuelo =
     }
   | { ok: false; error: ErrorTiemposVuelo; tiempoTotalMin?: number; sumaCondicionesMin?: number }
 
-function minutosDeCondicion(texto: string | null | undefined): number | null {
-  const limpio = (texto ?? '').trim()
-  return limpio === '' ? 0 : parsearHora(limpio)
-}
-
 /**
  * Calcula y valida los tiempos de un vuelo en el mismo orden que el prototipo
  * (`guardar` / `guardaEdit` y luego `readCond`) y devuelve el primer error.
@@ -112,8 +155,8 @@ export function calcularTiemposVuelo(entrada: EntradaTiemposVuelo): ResultadoTie
   if (total === null || vuelo === null) return { ok: false, error: 'hora_invalida' }
   if (vuelo > total) return { ok: false, error: 'vuelo_supera_total', tiempoTotalMin: total }
 
-  const visual = minutosDeCondicion(entrada.visual)
-  const instrumentos = minutosDeCondicion(entrada.instrumentos)
+  const visual = minutosDeDuracion(entrada.visual)
+  const instrumentos = minutosDeDuracion(entrada.instrumentos)
   if (visual === null || instrumentos === null) return { ok: false, error: 'condicion_invalida' }
   if (visual + instrumentos > total) {
     return {

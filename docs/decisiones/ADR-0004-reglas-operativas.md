@@ -146,8 +146,14 @@ Validaciones (`validarCombustible`, prototipo `cbRead` l. 441–445), en este or
 - **Intervalos:** 50 h y 100 h (3000 y 6000 min).
 - **Registrar un servicio** pone la base de servicio en las horas totales actuales. Ya lo hace el trigger
   `actualizar_servicio_base` (Fase 1.2).
-- **Lectura de horas** "1250:30" o "1250" (`leerHorasYMinutos`, prototipo `hmIn` l. 91): devuelve minutos;
-  vacío = 0; formato inválido = nulo. El prototipo devolvía horas decimales; aquí minutos = horas × 60.
+- **Lectura de duraciones** (`minutosDeDuracion` en `tiempos.ts`; sirve para las horas de aeronave y para el
+  tiempo visual y de instrumentos del vuelo). Devuelve minutos; vacío = 0; inválido = nulo. Regla de Darío
+  (7 de diciembre de 2026, H-04), porque el teclado numérico del iPhone no tiene «:»:
+  - solo dígitos: los **dos últimos son los minutos** (`0200` → 2:00, `130` → 1:30, `125030` → 1250:30);
+  - con **1 o 2 dígitos son solo minutos** (`45` → 0:45);
+  - con «:» (`2:00`), o con «.» o «,» y exactamente dos dígitos (`2.00`); `2.5` se rechaza para que no se
+    lea como dos horas y media;
+  - minutos de 00 a 59; si pasan, el campo lo dice.
 
 ## 4. Vencimientos de tripulación (`vencimientos.ts`)
 
@@ -170,7 +176,9 @@ cursos es ámbar.
    lo documenta con dos chequeos del mismo avión: el prototipo daba dos alertas y ahora da una.
 2. **VUELO/ESCUELA = VUELO** (decisión P12). El prototipo ya lo trataba igual al mostrarlo y al contar
    asignaciones.
-3. **Horas de aeronave en minutos:** `hmIn` devolvía horas decimales (ADR-0002, decisión 4).
+3. **Horas de aeronave en minutos:** `hmIn` devolvía horas decimales (ADR-0002, decisión 4). Además, `hmIn`
+   leía un número sin «:» como horas enteras (`1250` → 1250 h); desde H-04 es 12:50 y las 1250 horas se
+   escriben `125000` (decisión de Darío; la prueba de paridad documenta la diferencia).
 4. **Chequeo sin efecto en `candProg`:** el prototipo descarta repartos con un bloque de trabajo de más de 5
    días, pero eso nunca ocurre: con 20 días como máximo, cada bloque es de 5 o menos. Se omitió; la prueba de
    paridad confirma que los candidatos son los mismos.

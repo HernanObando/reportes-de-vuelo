@@ -9,6 +9,7 @@ import { useSesion } from '@/features/sesion'
 import {
   Boton,
   CampoSeleccion,
+  CampoDuracion,
   CampoTexto,
   DialogoConfirmacion,
   MensajeError,
@@ -401,21 +402,17 @@ export function FormularioVuelo({
           <strong>{textoVuelo ?? '—'}</strong>
         </p>
         <div className={estilos.rejillaPareja}>
-          <CampoTexto
+          <CampoDuracion
             etiqueta="Tiempo visual (H:MM)"
-            inputMode="numeric"
             placeholder="0:00"
             maxLength={5}
-            autoComplete="off"
             error={errores.tiempoVisual}
             {...register('tiempoVisual')}
           />
-          <CampoTexto
+          <CampoDuracion
             etiqueta="Tiempo instrumentos (H:MM)"
-            inputMode="numeric"
             placeholder="0:00"
             maxLength={5}
-            autoComplete="off"
             error={errores.tiempoInstrumentos}
             ayuda={
               vistoTotal !== null

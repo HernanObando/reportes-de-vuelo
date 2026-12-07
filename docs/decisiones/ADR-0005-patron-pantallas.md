@@ -307,7 +307,7 @@ la misma matriz que la RLS de cada tabla (ADR-0002); la seguridad real la pone l
   no trae nada, porque no hay vuelos. Cuando la Fase 4 registre vuelos, la pantalla los sumará sin cambios.
   La suma está en el dominio (`horasTotalesMin`), que usan la situación y el formulario.
 - **Formulario** (prototipo: `avi` y `guardaAv`):
-  - horas iniciales y horas al último servicio en H:MM, con `leerHorasYMinutos` (vacío = 0); se guardan en
+  - horas iniciales y horas al último servicio en H:MM, con `minutosDeDuracion` (vacío = 0; ADR-0004); se guardan en
     minutos;
   - las horas al último servicio no pueden superar las horas totales, porque "desde el último servicio"
     quedaría negativo (el prototipo no lo validaba);

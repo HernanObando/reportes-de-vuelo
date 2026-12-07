@@ -3,7 +3,7 @@ import { MAX_NOTAS_SERVICIO, validarServicio, type ErroresServicio } from '@/dom
 import { formatearDuracion } from '@/domain/tiempos'
 import { useHoy } from '@/shared/hooks/useHoy'
 import { useAvisos } from '@/shared/hooks/useAvisos'
-import { Boton, CampoTexto, Dialogo, SelectorArchivos } from '@/shared/ui'
+import { Boton, CampoDuracion, CampoTexto, Dialogo, SelectorArchivos } from '@/shared/ui'
 import { useActualizarServicio, useRegistrarServicio } from '../hooks/useMutacionesServicios'
 import type { AdjuntoDeServicio, ServicioMantenimiento } from '../types'
 import estilos from './mantenimiento.module.css'
@@ -133,10 +133,8 @@ export function DialogoServicio({
             onChange={(e) => setFecha(e.target.value)}
             error={errores.fecha}
           />
-          <CampoTexto
+          <CampoDuracion
             etiqueta="Horas de la aeronave (H:MM)"
-            autoComplete="off"
-            placeholder="H:MM"
             value={horas}
             onChange={(e) => setHoras(e.target.value)}
             ayuda={`Horas totales actuales: ${formatearDuracion(totalMin)}`}

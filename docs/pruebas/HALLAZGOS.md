@@ -6,6 +6,7 @@ se corrigen en una tarea aparte.
 
 **Estado:** H-01, H-02 y H-03 están **corregidos** (cada uno en su commit, con una prueba unitaria o de
 componente que habría detectado el error). La corrida 8 lo confirma: pasan las 109 pruebas.
+**H-04** (encontrado por Darío en un iPhone real) también está **corregido**.
 
 Formato de cada hallazgo:
 
@@ -113,3 +114,24 @@ pruebas pasaron en 4,8 minutos y la limpieza dejó la base sin datos de la prueb
 - **Pendiente (fuera de este hallazgo):** el generador del Excel de control de vuelos
   (`src/lib/excel/controlVuelos.ts`) todavía reconoce solo «HK» + números en los nombres de las hojas
   de la plantilla. Con las plantillas actuales no afecta.
+
+### H-04 · En iPhone no se pueden llenar el tiempo visual ni el de instrumentos
+
+- **Dónde:** Registrar vuelo y Editar vuelo, en iPhone. Lo mismo pasaba con las horas de aeronave
+  (Mantenimiento), que además abrían el teclado de letras.
+- **Gravedad:** alta. Desde el teléfono no se podían registrar las condiciones del vuelo.
+- **Pasos:** en un iPhone, abre «Registrar vuelo» y escribe `0200` en «Tiempo visual (H:MM)».
+- **Esperado:** queda 2:00.
+- **Obtenido:** el teclado numérico no tiene «:» y salía «Escribe la duración como H:MM (por ejemplo
+  1:30).»
+- **Causa:** los campos de duración solo aceptaban el texto con «:». Las horas de 24 h sí funcionaban
+  porque insertan los dos puntos solas.
+- **Prueba:** la encontró Darío en la prueba manual; la automática escribía las duraciones con «:». Ahora
+  `pantallas-pequenas.e2e.ts` las escribe solo con números en iPad y iPhone emulados.
+- **Estado: corregido** en el commit «Corrige H-04: duraciones H:MM con teclado numérico». Una sola función
+  (`minutosDeDuracion`, `src/domain/tiempos.ts`; regla en el ADR-0004) y un solo campo (`CampoDuracion`)
+  para los seis campos de duración: tiempo visual, tiempo instrumentos, horas iniciales, horas al último
+  servicio, «faltan para el próximo servicio» y horas del servicio de mantenimiento. El campo muestra H:MM
+  al salir y se sigue guardando en minutos. Cambio de comportamiento: en las horas de aeronave, `1250` ya no
+  son 1250 horas sino 12:50.
+- **Por confirmar:** revisarlo en el iPhone real.
