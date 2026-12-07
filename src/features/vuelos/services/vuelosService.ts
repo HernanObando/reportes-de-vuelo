@@ -8,6 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
 import type { TipoCombustible, UnidadCombustible } from '@/domain/combustible'
+import { horaDeLaBase } from '@/domain/tiempos'
 import { aErrorDeDatos, exigirFila, type MotivoError } from '@/lib/errores'
 import type { DiaProgramado, HorasPrevias } from '@/domain/avisosVuelo'
 import {
@@ -229,10 +230,11 @@ function deFilaVuelo(f: FilaVuelo): VueloGuardado {
     operador: f.operador,
     origen: f.origen,
     destino: f.destino,
-    horaEncendido: f.hora_encendido ?? '',
-    horaApagado: f.hora_apagado ?? '',
-    horaDespegue: f.hora_despegue ?? '',
-    horaAterrizaje: f.hora_aterrizaje ?? '',
+    // La base devuelve las horas como «HH:MM:SS»; la app trabaja en «HH:MM» (H-01).
+    horaEncendido: horaDeLaBase(f.hora_encendido),
+    horaApagado: horaDeLaBase(f.hora_apagado),
+    horaDespegue: horaDeLaBase(f.hora_despegue),
+    horaAterrizaje: horaDeLaBase(f.hora_aterrizaje),
     tiempoTotalMin: f.tiempo_total_min,
     tiempoVueloMin: f.tiempo_vuelo_min,
     tiempoVisualMin: f.tiempo_visual_min,

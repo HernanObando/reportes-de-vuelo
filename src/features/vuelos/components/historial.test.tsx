@@ -439,6 +439,34 @@ describe('Editar vuelo', () => {
     })
   })
 
+  it('H-01: las horas llegan de la base como HH:MM:SS y se guarda sin reescribirlas', async () => {
+    renderizar('/historial/v-seg/editar', 'director', {
+      vuelos: [
+        vuelo('v-seg', {
+          hora_encendido: '08:00:00',
+          hora_apagado: '09:30:00',
+          hora_despegue: '08:05:00',
+          hora_aterrizaje: '09:25:00',
+        }),
+      ],
+    })
+    expect(await screen.findByLabelText('Hora encendido')).toHaveValue('08:00')
+    expect(screen.getByLabelText('Hora apagado')).toHaveValue('09:30')
+    expect(screen.getByLabelText('Hora despegue')).toHaveValue('08:05')
+    expect(screen.getByLabelText('Hora aterrizaje')).toHaveValue('09:25')
+    expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 1:30')
+    fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '78' } })
+    guardarCambios()
+    expect(await screen.findByText('Vuelo actualizado correctamente.')).toBeInTheDocument()
+    expect(screen.queryByText(/Escribe la hora como HH:MM/)).not.toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      numero_hoja: '78',
+      hora_encendido: '08:00',
+      tiempo_total_min: 90,
+      tiempo_vuelo_min: 80,
+    })
+  })
+
   it('agrega y quita documentos', async () => {
     renderizar('/historial/v-1/editar', 'director', {
       antes: () => {

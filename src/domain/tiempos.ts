@@ -22,6 +22,20 @@ export function parsearHora(texto: string | null | undefined): number | null {
   return horas * 60 + minutos
 }
 
+/** "HH:MM:SS" (o con fracción de segundo), como devuelve las horas la base de datos. */
+const PATRON_HORA_DE_LA_BASE = /^(([01]\d|2[0-3]):[0-5]\d):[0-5]\d(\.\d+)?$/
+
+/**
+ * Hora como la devuelve la base ("08:00:00") → "HH:MM" para los formularios (H-01). Una hora que
+ * ya viene como "HH:MM" o cualquier otro texto queda igual (si no es válida, el formulario lo
+ * dice); null o vacío → "".
+ */
+export function horaDeLaBase(texto: string | null | undefined): string {
+  const limpio = (texto ?? '').trim()
+  const m = PATRON_HORA_DE_LA_BASE.exec(limpio)
+  return m ? m[1] : limpio
+}
+
 /**
  * Minutos de `inicio` a `fin`. Si la resta es negativa, el vuelo cruzó la medianoche y se
  * suman 1440 (23:30 → 01:00 = 90). null si alguna hora no es válida. Prototipo: `diff()`.

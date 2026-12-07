@@ -4,6 +4,7 @@ import {
   fechaEnBogota,
   formatearDuracion,
   formatearHora,
+  horaDeLaBase,
   parsearHora,
   relojDeVuelo,
 } from './tiempos'
@@ -33,6 +34,33 @@ describe('parsearHora', () => {
     undefined,
   ])('rechaza %j', (texto) => {
     expect(parsearHora(texto)).toBeNull()
+  })
+})
+
+describe('horaDeLaBase (H-01: horas de la base para el formulario)', () => {
+  it.each([
+    ['08:00:00', '08:00'],
+    ['23:59:59', '23:59'],
+    ['00:05:00.000000', '00:05'],
+    [' 10:30:00 ', '10:30'],
+  ])('%s → %s', (texto, esperado) => {
+    expect(horaDeLaBase(texto)).toBe(esperado)
+    expect(parsearHora(horaDeLaBase(texto))).not.toBeNull()
+  })
+
+  it('deja igual una hora que ya viene como HH:MM', () => {
+    expect(horaDeLaBase('09:25')).toBe('09:25')
+  })
+
+  it('null, undefined o vacío → ""', () => {
+    expect(horaDeLaBase(null)).toBe('')
+    expect(horaDeLaBase(undefined)).toBe('')
+    expect(horaDeLaBase('')).toBe('')
+  })
+
+  it('no disfraza una hora inválida: queda igual para que el formulario la rechace', () => {
+    expect(horaDeLaBase('24:00:00')).toBe('24:00:00')
+    expect(horaDeLaBase('8:00:00')).toBe('8:00:00')
   })
 })
 
