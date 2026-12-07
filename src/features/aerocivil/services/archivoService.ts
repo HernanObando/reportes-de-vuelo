@@ -155,12 +155,19 @@ export async function consultarArchivoMensual(): Promise<MesArchivado[]> {
   }))
 }
 
-/** Certificaciones archivadas, de la más reciente a la más antigua. */
-export async function consultarCertificaciones(): Promise<CertificacionArchivada[]> {
-  const { data, error } = await supabase
+/**
+ * Certificaciones archivadas, de la más reciente a la más antigua. Con `solicitanteId`, solo las
+ * que pidió ese tripulante desde «Mis Datos».
+ */
+export async function consultarCertificaciones(
+  solicitanteId?: string,
+): Promise<CertificacionArchivada[]> {
+  let consulta = supabase
     .from('documentos')
     .select('id, nombre, fecha, ruta, created_at, tripulante_solicitante_id')
     .eq('categoria', CATEGORIA_CERTIFICACION)
+  if (solicitanteId) consulta = consulta.eq('tripulante_solicitante_id', solicitanteId)
+  const { data, error } = await consulta
     .order('fecha', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw aErrorDeDatos(error)

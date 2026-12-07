@@ -237,6 +237,17 @@ export const textoDeExpedicion = (hoy: string): string =>
 export const nombreDeArchivoDeCertificacion = (nombre: string, { desde, hasta }: Periodo) =>
   `CERTIFICACION_HORAS_${paraArchivo(nombre)}_${desde}_${hasta}.pdf`
 
+/**
+ * Periodo certificado, leído del final del nombre del archivo (la tabla documentos no lo guarda
+ * aparte). null si el nombre no termina en un periodo válido.
+ */
+export function periodoDeCertificacion(nombre: string): Periodo | null {
+  const m = /_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.pdf$/.exec(nombre)
+  if (!m) return null
+  const periodo = { desde: m[1], hasta: m[2] }
+  return errorDelPeriodo(periodo) ? null : periodo
+}
+
 // --- Estadística del mes --------------------------------------------------------------------
 
 /** Vuelo con lo que necesita la estadística del mes. */

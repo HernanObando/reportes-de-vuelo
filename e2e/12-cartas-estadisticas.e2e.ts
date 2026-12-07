@@ -92,6 +92,26 @@ test.describe('el piloto desde «Mis Datos»', () => {
     expect(pdf.tamanos[0].alto).toBeCloseTo(A4.alto, 0)
     await esperarAviso(page, `Se descargó ${CERTIFICACION_PROPIA} y quedó en el archivo.`)
   })
+
+  test('lo ve en «Mis certificados», lo descarga del archivo y no ve los ajenos', async ({
+    page,
+  }) => {
+    await page.goto('/mis-datos')
+    const mios = page.getByRole('region', { name: 'Mis certificados por mes' })
+    const propio = mios.getByRole('listitem').filter({ hasText: CERTIFICACION_PROPIA })
+    await expect(propio).toContainText('periodo del 01/03/2031 al 31/03/2031')
+    await expect(propio).toContainText(
+      `expedida el ${hoyEnColombia().split('-').reverse().join('/')}`,
+    )
+    await expect(propio.getByRole('button', { name: `Ver ${CERTIFICACION_PROPIA}` })).toBeVisible()
+    // La de Ana la generó la Dirección en la prueba anterior: aquí no sale.
+    await expect(mios).not.toContainText('CERTIFICACION_HORAS_E2E_')
+    const { descarga, datos } = await descargar(page, () =>
+      propio.getByRole('button', { name: `Descargar ${CERTIFICACION_PROPIA}` }).click(),
+    )
+    expect(descarga.suggestedFilename()).toBe(CERTIFICACION_PROPIA)
+    expect((await resumenDelPdf(datos)).paginas).toBeGreaterThanOrEqual(1)
+  })
 })
 
 test('el director ve la del piloto con «Generada por el tripulante»', async ({ page }) => {

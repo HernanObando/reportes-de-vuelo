@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
@@ -61,7 +61,10 @@ beforeEach(() => {
   simulado.descargarArchivo.mockReset()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T15:00:00Z') })
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('Mis Datos → certificado de horas', () => {
   it('genera la suya (con la línea de solicitud), la descarga y la archiva a su nombre', async () => {
@@ -125,6 +128,78 @@ describe('Mis Datos → certificado de horas', () => {
       ),
     ).toBeInTheDocument()
     expect(simulado.descargarArchivo).toHaveBeenCalled()
+  })
+
+  const documento = (id: string, nombre: string, solicitante: string | null, fecha: string) => ({
+    id,
+    nombre,
+    categoria: 'Certificación de horas',
+    fecha,
+    ruta: `documentos/solicitadas/${solicitante}/${id}/${nombre}`,
+    tripulante_solicitante_id: solicitante,
+  })
+  const lista = () => screen.findByRole('region', { name: 'Mis certificados por mes' }, ESPERA)
+
+  it('lista solo las que él generó, con fecha y periodo, agrupadas por mes', async () => {
+    sembrar()
+    controlSimulado.sembrar('documentos', [
+      documento('d1', NOMBRE, 'p1', '2026-12-02'),
+      documento('d2', 'SIN_PERIODO.pdf', 'p1', '2026-11-03'),
+      documento('d3', 'DE_OTRO.pdf', 'p2', '2026-12-02'),
+      documento('d4', 'DE_LA_DIRECCION.pdf', null, '2026-12-02'),
+    ])
+    renderizar('p1')
+    const mia = await lista()
+    expect(within(mia).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(mia).getByText('Diciembre de 2026')).toBeInTheDocument()
+    expect(within(mia).getByText('Noviembre de 2026')).toBeInTheDocument()
+    expect(within(mia).getByText(NOMBRE).closest('li')).toHaveTextContent(
+      'expedida el 02/12/2026 · periodo del 01/11/2026 al 30/11/2026',
+    )
+    expect(within(mia).getByText('SIN_PERIODO.pdf').closest('li')).not.toHaveTextContent('periodo')
+    expect(within(mia).queryByText('DE_OTRO.pdf')).not.toBeInTheDocument()
+    expect(within(mia).queryByText('DE_LA_DIRECCION.pdf')).not.toBeInTheDocument()
+  })
+
+  it('«Ver» abre una pestaña y «Descargar» pide la URL con el nombre', async () => {
+    sembrar()
+    const fila = documento('d1', NOMBRE, 'p1', '2026-12-02')
+    controlSimulado.sembrar('documentos', [fila])
+    controlSimulado.sembrarArchivos('reportes', [fila.ruta])
+    const ventana = { location: { href: '' }, close: vi.fn(), opener: {} }
+    vi.spyOn(window, 'open').mockReturnValue(ventana as unknown as Window)
+    const ir = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign: ir })
+    renderizar('p1')
+    const mia = await lista()
+    const url = `https://simulado.test/reportes/${fila.ruta}?expira=60`
+    fireEvent.click(within(mia).getByRole('button', { name: `Ver ${NOMBRE}` }))
+    await waitFor(() => expect(ventana.location.href).toBe(url), ESPERA)
+    fireEvent.click(within(mia).getByRole('button', { name: `Descargar ${NOMBRE}` }))
+    await waitFor(() => expect(ir).toHaveBeenCalledWith(`${url}&download=${NOMBRE}`), ESPERA)
+  })
+
+  it('sin ninguna lo dice, y al generar aparece en la lista', async () => {
+    sembrar()
+    renderizar('p1')
+    expect(
+      await screen.findByText('Todavía no has generado certificados.', {}, ESPERA),
+    ).toBeInTheDocument()
+    fireEvent.click(await botonListo())
+    expect(within(await lista()).getByText(NOMBRE)).toBeInTheDocument()
+  })
+
+  it('si no se puede cargar la lista, lo dice y deja reintentar', async () => {
+    sembrar()
+    controlSimulado.fallar('documentos', 'select', errorPostgrest('08006', 'x'))
+    renderizar('p1')
+    expect(
+      await screen.findByText('No se pudieron cargar tus certificados', {}, ESPERA),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(
+      await screen.findByText('Todavía no has generado certificados.', {}, ESPERA),
+    ).toBeInTheDocument()
   })
 
   it('quien no es piloto ni copiloto no la ve', async () => {

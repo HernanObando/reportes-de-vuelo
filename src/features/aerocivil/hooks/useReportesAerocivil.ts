@@ -195,7 +195,21 @@ export function useArchivoMensual() {
 
 /** Certificaciones archivadas. */
 export function useCertificacionesArchivadas() {
-  return useQuery({ queryKey: CLAVES_AEROCIVIL.certificaciones, queryFn: consultarCertificaciones })
+  return useQuery({
+    queryKey: CLAVES_AEROCIVIL.certificaciones,
+    queryFn: () => consultarCertificaciones(),
+  })
+}
+
+/**
+ * Certificaciones que el propio tripulante generó desde «Mis Datos». La clave cuelga de la de
+ * certificaciones, así que generar una refresca la lista.
+ */
+export function useMisCertificaciones(tripulanteId: string) {
+  return useQuery({
+    queryKey: [...CLAVES_AEROCIVIL.certificaciones, 'propias', tripulanteId],
+    queryFn: () => consultarCertificaciones(tripulanteId),
+  })
 }
 
 /** URL temporal para ver (sin nombre) o descargar (con nombre) un archivo archivado. */

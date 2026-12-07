@@ -17,6 +17,7 @@ import {
   nombreDeArchivoDeEstadistica,
   parrafoDeCertificacion,
   parrafoDeEstadistica,
+  periodoDeCertificacion,
   SIN_TIPO_DE_VUELO,
   tablaDeCertificacion,
   totalDeHoras,
@@ -205,6 +206,16 @@ describe('certificación de horas', () => {
     expect(nombreDeArchivoDeCertificacion(' José Pérez-Ñoño ', diciembre)).toBe(
       'CERTIFICACION_HORAS_JOSE_PEREZ_NONO_2026-12-01_2026-12-31.pdf',
     )
+  })
+
+  it('lee el periodo del nombre del archivo; si no lo trae o no es válido, null', () => {
+    expect(
+      periodoDeCertificacion(nombreDeArchivoDeCertificacion('PRUEBA Piloto', diciembre)),
+    ).toEqual({ desde: '2026-12-01', hasta: '2026-12-31' })
+    expect(periodoDeCertificacion('certificado.pdf')).toBeNull()
+    expect(periodoDeCertificacion('C_2026-02-30_2026-03-31.pdf')).toBeNull()
+    expect(periodoDeCertificacion('C_2026-12-31_2026-12-01.pdf')).toBeNull()
+    expect(periodoDeCertificacion('C_2026-12-01_2026-12-31.pdf.bak')).toBeNull()
   })
 
   it('carta completa: fecha, destinatario, asunto, párrafo, cuadro, expedición, firma y pie', () => {

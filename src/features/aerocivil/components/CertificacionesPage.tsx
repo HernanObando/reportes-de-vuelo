@@ -9,30 +9,14 @@ import { useCertificacionesArchivadas } from '../hooks/useReportesAerocivil'
 import type { CertificacionArchivada } from '../types'
 import estilos from './aerocivil.module.css'
 import { CamposDeCertificacion } from './CamposDeCertificacion'
-import { tituloDelMes } from './formato'
-import { ListaDeArchivados, type GrupoDeArchivos } from './ListaDeArchivados'
+import { gruposDeCertificaciones } from './gruposDeCertificaciones'
+import { ListaDeArchivados } from './ListaDeArchivados'
 
 const CARGO = { piloto: 'Piloto', copiloto: 'Copiloto' } as const
 
-/** Certificaciones archivadas → grupos por mes de expedición. */
-function gruposPorMes(certificaciones: readonly CertificacionArchivada[]): GrupoDeArchivos[] {
-  const grupos = new Map<string, GrupoDeArchivos>()
-  for (const c of certificaciones) {
-    const mes = c.fecha.slice(0, 7)
-    const grupo = grupos.get(mes) ?? { titulo: tituloDelMes(mes), archivos: [] }
-    grupo.archivos.push({
-      clave: c.id,
-      etiqueta: 'Certificación de horas',
-      detalle:
-        `expedida el ${fechaParaMostrar(c.fecha)}` +
-        (c.solicitadaPorTripulante ? ' · Generada por el tripulante' : ''),
-      nombre: c.nombre,
-      ruta: c.ruta,
-    })
-    grupos.set(mes, grupo)
-  }
-  return [...grupos.values()]
-}
+const detalleParaDireccion = (c: CertificacionArchivada) =>
+  `expedida el ${fechaParaMostrar(c.fecha)}` +
+  (c.solicitadaPorTripulante ? ' · Generada por el tripulante' : '')
 
 function CertificacionesArchivadas() {
   const archivadas = useCertificacionesArchivadas()
@@ -52,7 +36,7 @@ function CertificacionesArchivadas() {
         ) : (
           <ListaDeArchivados
             etiqueta="Certificaciones archivadas por mes"
-            grupos={gruposPorMes(archivadas.data)}
+            grupos={gruposDeCertificaciones(archivadas.data, detalleParaDireccion)}
           />
         ))}
     </Tarjeta>

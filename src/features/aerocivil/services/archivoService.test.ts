@@ -222,6 +222,14 @@ describe('consultas del archivo', () => {
     await expect(consultarCertificaciones()).rejects.toThrow()
   })
 
+  it('con tripulante, solo las que pidió él', async () => {
+    await archivarCertificacion(pdf('MIA.pdf'), '2026-12-05', 'p1')
+    await archivarCertificacion(pdf('AJENA.pdf'), '2026-12-05', 'p2')
+    await archivarCertificacion(pdf('DIRECCION.pdf'), '2026-12-05')
+    expect((await consultarCertificaciones('p1')).map((c) => c.nombre)).toEqual(['MIA.pdf'])
+    expect(await consultarCertificaciones()).toHaveLength(3)
+  })
+
   it('URL temporal para ver o descargar; sin archivo, mensaje claro', async () => {
     controlSimulado.sembrarArchivos('reportes', ['mensuales/2026-12/C.pdf'])
     expect(await urlDeArchivo('mensuales/2026-12/C.pdf')).toBe(

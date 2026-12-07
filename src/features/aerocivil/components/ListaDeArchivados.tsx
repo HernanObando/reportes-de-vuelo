@@ -21,7 +21,8 @@ export interface GrupoDeArchivos {
 
 /**
  * Archivos guardados agrupados por mes, con «Ver» (pestaña nueva) y «Descargar». Las URL son
- * temporales (60 s) y solo se entregan al director y al admin (RLS del bucket).
+ * temporales (60 s) y la RLS del bucket decide a quién se entregan: al director y al admin, y al
+ * piloto solo las de las certificaciones que él pidió.
  */
 export function ListaDeArchivados({
   grupos,

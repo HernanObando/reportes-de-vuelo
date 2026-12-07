@@ -18,7 +18,7 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 - Tablero de operaciones en Dirección (Fase 3.1):
   - tripulantes con filtros por cargo y alertas de vencimiento;
   - ficha con licencias, certificados y soportes en PDF, JPG o PNG (máximo 10 MB);
-  - "Mi ficha" en solo lectura para el piloto.
+  - "Mis Datos" en solo lectura para el piloto.
 - Aeronaves, datos de la compañía y aeropuertos (Fase 3.2):
   - flota en Mantenimiento: horas totales, horas desde el último servicio y estado; el admin agrega y
     elimina, el director edita y el piloto consulta;

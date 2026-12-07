@@ -354,6 +354,10 @@ Lo más importante de esta guía: abre cada archivo junto a su plantilla de docs
   - Esperado: Dicen lo mismo; la del director no tiene la línea de solicitud.
   - Notas:
 
+- [ ] Como piloto, en «Mis Datos», mira «Mis certificados generados».
+  - Esperado: Aparecen solo los que generó ese piloto (no los de la Dirección ni los de otros), por mes, con la fecha en que se expidió y el periodo. «Ver» lo abre en una pestaña nueva y «Descargar» lo baja con su nombre.
+  - Notas:
+
 - [ ] Como director, mira «Certificaciones archivadas».
   - Esperado: La del piloto aparece con «Generada por el tripulante»; las del director no.
   - Notas:
