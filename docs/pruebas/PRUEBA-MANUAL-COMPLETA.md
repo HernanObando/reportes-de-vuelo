@@ -57,7 +57,7 @@ Usa las tres cuentas de prueba (piloto, director y administrador).
   - Notas:
 
 - [ ] Entra como piloto.
-  - Esperado: El menú muestra: Vuelo, Mis vuelos, Mi programación, Horas, Mantenimiento y Mi ficha. No muestra Historial, Dirección ni Configuración.
+  - Esperado: El menú muestra: Vuelo, Mis vuelos, Mi programación, Horas, Mantenimiento y Mis Datos. No muestra Historial, Dirección ni Configuración.
   - Notas:
 
 - [ ] Como piloto, escribe en la barra de direcciones …/direccion y pulsa Enter.
@@ -126,7 +126,7 @@ Crea un tripulante cuyo nombre empiece por «PRUEBA Manual». Al final puedes bo
   - Esperado: Aparece como «Inactivo».
   - Notas:
 
-- [ ] Entra como piloto y abre «Mi ficha».
+- [ ] Entra como piloto y abre «Mis Datos».
   - Esperado: Ve sus datos, licencias y certificados sin poder cambiarlos.
   - Notas:
 
@@ -344,6 +344,18 @@ Lo más importante de esta guía: abre cada archivo junto a su plantilla de docs
 
 - [ ] Mira «Certificaciones archivadas».
   - Esperado: La certificación queda archivada en el mes.
+  - Notas:
+
+- [ ] Como piloto, abre «Mis Datos», elige el periodo y pulsa «Generar certificado de horas».
+  - Esperado: Se descarga la misma carta del director (mismas horas, firma y pie), con «A quien corresponda» por defecto y, en letra pequeña al pie, «Generado a solicitud del tripulante.». No hay dónde elegir otro tripulante.
+  - Notas:
+
+- [ ] Compárala con la que genera el director para ese piloto y periodo.
+  - Esperado: Dicen lo mismo; la del director no tiene la línea de solicitud.
+  - Notas:
+
+- [ ] Como director, mira «Certificaciones archivadas».
+  - Esperado: La del piloto aparece con «Generada por el tripulante»; las del director no.
   - Notas:
 
 - [ ] Aerocivil → Reportes: descarga la carta de estadística del mes.

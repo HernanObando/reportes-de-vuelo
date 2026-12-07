@@ -39,7 +39,7 @@ function renderizar(ruta: string, rol: RolPrueba = 'director', perfil = {}) {
           { path: 'tripulantes/:id', element: <FichaTripulantePage /> },
         ],
       },
-      { path: '/mi-ficha', element: <MiFichaPage /> },
+      { path: '/mis-datos', element: <MiFichaPage /> },
     ],
     { initialEntries: [ruta] },
   )
@@ -517,17 +517,21 @@ describe('Usuario vinculado', () => {
   })
 })
 
-describe('Mi ficha (piloto)', () => {
+describe('Mis Datos (piloto)', () => {
   it('ve su propia ficha en solo lectura, con alertas y adjuntos para ver', async () => {
     sembrarTripulacion()
-    renderizar('/mi-ficha', 'piloto', { tripulante_id: 't-ana' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mi ficha' })).toBeInTheDocument()
+    renderizar('/mis-datos', 'piloto', { tripulante_id: 't-ana' })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mis Datos' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Generar certificado de horas' }),
+    ).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'Ana Rojas' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Alertas de vencimiento (1)' })).toBeInTheDocument()
     expect(screen.getByText('111')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver medico-ana.pdf' })).toBeInTheDocument()
 
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    // La ficha no tiene campos: el único es el destinatario del certificado de horas.
+    expect(screen.getAllByRole('textbox')).toEqual([screen.getByLabelText('Destinatario')])
     expect(
       screen.queryByRole('button', { name: /Editar|Eliminar|Agregar|Guardar|Quitar/ }),
     ).not.toBeInTheDocument()
@@ -536,7 +540,7 @@ describe('Mi ficha (piloto)', () => {
   })
 
   it('sin ficha vinculada: mensaje claro', async () => {
-    renderizar('/mi-ficha', 'piloto', { tripulante_id: 't-no-existe' })
+    renderizar('/mis-datos', 'piloto', { tripulante_id: 't-no-existe' })
     expect(await screen.findByText('No se encontró tu ficha de tripulante.')).toBeInTheDocument()
   })
 })

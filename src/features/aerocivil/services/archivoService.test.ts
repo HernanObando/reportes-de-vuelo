@@ -130,6 +130,20 @@ describe('archivarCertificacion', () => {
     expect(controlSimulado.archivos('reportes').sort()).toEqual(filas.map((f) => f.ruta).sort())
   })
 
+  it('la que pide el tripulante va a su carpeta y queda marcada; la de la Dirección no', async () => {
+    await archivarCertificacion(pdf('CERT.pdf'), '2026-12-05', 'p1')
+    await archivarCertificacion(pdf('CERT.pdf'), '2026-12-05')
+    const [propia, deDireccion] = controlSimulado.filas('documentos')
+    expect(propia).toMatchObject({
+      tripulante_solicitante_id: 'p1',
+      ruta: `documentos/solicitadas/p1/${String(propia.id)}/CERT.pdf`,
+    })
+    expect(deDireccion.tripulante_solicitante_id).toBeNull()
+    expect((await consultarCertificaciones()).map((c) => c.solicitadaPorTripulante).sort()).toEqual(
+      [false, true],
+    )
+  })
+
   it('si la fila falla, borra el archivo subido', async () => {
     controlSimulado.fallar('documentos', 'insert', errorPostgrest('42501', 'rls'))
     await expect(archivarCertificacion(pdf('CERT.pdf'), '2026-12-05')).rejects.toThrow(
@@ -189,8 +203,20 @@ describe('consultas del archivo', () => {
       },
     ])
     expect(await consultarCertificaciones()).toEqual([
-      { id: 'd3', nombre: 'B.pdf', fecha: '2026-12-03', ruta: 'documentos/d3/B.pdf' },
-      { id: 'd1', nombre: 'A.pdf', fecha: '2026-11-02', ruta: 'documentos/d1/A.pdf' },
+      {
+        id: 'd3',
+        nombre: 'B.pdf',
+        fecha: '2026-12-03',
+        ruta: 'documentos/d3/B.pdf',
+        solicitadaPorTripulante: false,
+      },
+      {
+        id: 'd1',
+        nombre: 'A.pdf',
+        fecha: '2026-11-02',
+        ruta: 'documentos/d1/A.pdf',
+        solicitadaPorTripulante: false,
+      },
     ])
     controlSimulado.fallar('documentos', 'select', errorPostgrest('08006', 'x'))
     await expect(consultarCertificaciones()).rejects.toThrow()

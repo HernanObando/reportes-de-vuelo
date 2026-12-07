@@ -115,6 +115,8 @@ export interface CertificacionArchivada {
   nombre: string
   fecha: string
   ruta: string
+  /** La generó el propio tripulante desde «Mis Datos». */
+  solicitadaPorTripulante: boolean
 }
 
 /** PDF generado y archivado; si no se pudo archivar, el motivo (el archivo ya se descargó). */

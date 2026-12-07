@@ -27,7 +27,7 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/vuelo': 'Registrar vuelo',
   '/horas': 'Horas',
   '/mantenimiento': 'Mantenimiento',
-  '/mi-ficha': 'Mi ficha',
+  '/mis-datos': 'Mis Datos',
   '/historial': 'Historial de vuelos',
   '/historial/abc': 'Historial de vuelos',
   '/historial/abc/editar': 'Editar vuelo',
@@ -92,7 +92,7 @@ describe('Sin sesión', () => {
 
 describe('Menú lateral por rol', () => {
   it.each<[RolPrueba, string[]]>([
-    ['piloto', ['Vuelo', 'Mis vuelos', 'Mi programación', 'Horas', 'Mantenimiento', 'Mi ficha']],
+    ['piloto', ['Vuelo', 'Mis vuelos', 'Mi programación', 'Horas', 'Mantenimiento', 'Mis Datos']],
     ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección']],
     ['admin', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
   ])('%s ve solo sus opciones', async (rol, esperadas) => {
@@ -112,7 +112,7 @@ describe('Rutas por rol', () => {
     ['piloto', '/horas', true],
     ['piloto', '/mantenimiento', true],
     ['piloto', '/mantenimiento/av-1', true],
-    ['piloto', '/mi-ficha', true],
+    ['piloto', '/mis-datos', true],
     ['piloto', '/mis-vuelos', true],
     ['piloto', '/historial', false],
     ['piloto', '/historial/abc', false],
@@ -146,7 +146,7 @@ describe('Rutas por rol', () => {
     ['director', '/mi-programacion', false],
     ['director', '/mantenimiento/av-1', true],
     ['director', '/configuracion', false],
-    ['director', '/mi-ficha', false],
+    ['director', '/mis-datos', false],
     ['admin', '/vuelo', true],
     ['admin', '/historial', true],
     ['admin', '/mis-vuelos', false],
@@ -163,7 +163,7 @@ describe('Rutas por rol', () => {
     ['admin', '/direccion/aerocivil/importar', true],
     ['admin', '/mi-programacion', false],
     ['admin', '/configuracion', true],
-    ['admin', '/mi-ficha', false],
+    ['admin', '/mis-datos', false],
   ])('%s en %s: permitido = %s', async (rol, ruta, permitido) => {
     controlSimulado.conSesion(rol)
     renderizarApp(ruta)
@@ -174,6 +174,15 @@ describe('Rutas por rol', () => {
       expect(await screen.findByRole('heading', { name: 'No tienes acceso' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: TITULO_DE_RUTA[ruta] })).not.toBeInTheDocument()
     }
+  })
+})
+
+describe('Mis Datos: la dirección anterior /mi-ficha', () => {
+  it('redirige a /mis-datos', async () => {
+    controlSimulado.conSesion('piloto')
+    const router = renderizarApp('/mi-ficha')
+    expect(await screen.findByRole('heading', { name: 'Mis Datos' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/mis-datos')
   })
 })
 

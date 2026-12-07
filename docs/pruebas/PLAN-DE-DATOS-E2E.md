@@ -24,7 +24,7 @@ cómo los reconoce y cómo los borra.
 
 ## 3. Qué toca de tus datos de prueba (y cómo vuelve a quedar igual)
 
-Nunca se edita ni se borra una fila que exista antes de la corrida. Pero tres funciones de la app crean filas
+Nunca se edita ni se borra una fila que exista antes de la corrida. Pero cuatro funciones de la app crean filas
 **nuevas** para tus tripulantes, y la limpieza las borra:
 
 1. **El piloto registra vuelos como piloto**: la cuenta `prueba.piloto` está ligada a **PRUEBA Piloto**, y un piloto
@@ -33,6 +33,9 @@ Nunca se edita ni se borra una fila que exista antes de la corrida. Pero tres fu
 2. **Propuesta automática** de marzo de 2031: llena la programación de **todos** los pilotos y copilotos activos,
    incluidos PRUEBA Piloto y PRUEBA Copiloto.
 3. **Reportes de marzo de 2031**: archivar crea el reporte del mes 2031-03 (fila y PDF).
+4. **El piloto genera su certificado de horas** de marzo de 2031: queda a nombre de PRUEBA Piloto. La limpieza borra
+   **solo** `CERTIFICACION_HORAS_PRUEBA_PILOTO_2031-03-01_2031-03-31.pdf` cuando lo pidió un tripulante (la fila y su
+   archivo). Aprobado por Darío el 7 de diciembre de 2026.
 
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
@@ -48,7 +51,7 @@ dura la corrida.
   con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → reporte de 2031-03 y sus PDF → certificaciones y
   respaldos creados en la corrida.
 - **Lista de protección**: la limpieza se niega a borrar cualquier fila de HK900, HK901, SKAR o de un tripulante cuyo
-  nombre empiece por `PRUEBA`, salvo filas de programación de **2031-03** (punto 3).
+  nombre empiece por `PRUEBA`, salvo filas de programación de **2031-03** (punto 3) y la certificación del punto 4.
 - **Si la corrida se corta** (por ejemplo, se cierra la consola), `npm run e2e:limpiar` hace la misma limpieza, y la
   siguiente corrida la hace al empezar.
 - **Comprobación final**: una consulta de solo lectura confirma que no quedó nada marcado.

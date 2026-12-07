@@ -12,6 +12,7 @@ import {
   horasPorAeronave,
   lineaDeFecha,
   lineasDeDestinatario,
+  NOTA_SOLICITADA_POR_TRIPULANTE,
   nombreDeArchivoDeCertificacion,
   nombreDeArchivoDeEstadistica,
   parrafoDeCertificacion,
@@ -244,6 +245,22 @@ describe('certificación de horas', () => {
     expect(sinHoras.bloques).toHaveLength(2)
     expect(sinHoras.bloques[0]).toEqual({
       parrafo: expect.stringContaining('no registró horas de vuelo entre el 1 de diciembre'),
+    })
+  })
+
+  it('pedida por el tripulante: la misma carta, solo con la línea de solicitud en el pie', () => {
+    const datos = { nombre: 'PRUEBA Piloto', documento: null, licencias: [], ...diciembre }
+    const filas = horasPorAeronave(vuelos, 'p', diciembre, aeronaves)
+    const delDirector = cartaDeCertificacion(compania, datos, filas, { hoy: '2026-12-05' })
+    const delTripulante = cartaDeCertificacion(compania, datos, filas, {
+      hoy: '2026-12-05',
+      solicitadaPorTripulante: true,
+    })
+    expect(NOTA_SOLICITADA_POR_TRIPULANTE).toBe('Generado a solicitud del tripulante.')
+    expect(delDirector.pie.nota).toBeUndefined()
+    expect(delTripulante).toEqual({
+      ...delDirector,
+      pie: { ...delDirector.pie, nota: NOTA_SOLICITADA_POR_TRIPULANTE },
     })
   })
 })

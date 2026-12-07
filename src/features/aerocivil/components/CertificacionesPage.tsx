@@ -1,35 +1,18 @@
 import { useState } from 'react'
-import { DESTINATARIO_DE_CERTIFICACION, errorDelPeriodo } from '@/domain/cartas'
-import { finDelMes } from '@/domain/reportesAerocivil'
 import { useAvisos } from '@/shared/hooks/useAvisos'
-import { useHoy } from '@/shared/hooks/useHoy'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
-import {
-  Boton,
-  Cargando,
-  CampoSeleccion,
-  CampoTexto,
-  EstadoVacio,
-  MensajeError,
-  Tarjeta,
-} from '@/shared/ui'
+import { Boton, Cargando, CampoSeleccion, EstadoVacio, MensajeError, Tarjeta } from '@/shared/ui'
 import { useGenerarCertificacion, useTripulantesCertificables } from '../hooks/useCertificaciones'
+import { useFormularioDeCertificacion } from '../hooks/useFormularioDeCertificacion'
 import { useCertificacionesArchivadas } from '../hooks/useReportesAerocivil'
 import type { CertificacionArchivada } from '../types'
 import estilos from './aerocivil.module.css'
-import { CampoDestinatario } from './CampoDestinatario'
+import { CamposDeCertificacion } from './CamposDeCertificacion'
 import { tituloDelMes } from './formato'
 import { ListaDeArchivados, type GrupoDeArchivos } from './ListaDeArchivados'
 
 const CARGO = { piloto: 'Piloto', copiloto: 'Copiloto' } as const
-
-/** Mes anterior a hoy ("AAAA-MM"): el periodo que se propone. */
-function mesAnterior(hoy: string): string {
-  const anio = Number(hoy.slice(0, 4))
-  const mes = Number(hoy.slice(5, 7))
-  return mes === 1 ? `${anio - 1}-12` : `${anio}-${String(mes - 1).padStart(2, '0')}`
-}
 
 /** Certificaciones archivadas → grupos por mes de expedición. */
 function gruposPorMes(certificaciones: readonly CertificacionArchivada[]): GrupoDeArchivos[] {
@@ -40,7 +23,9 @@ function gruposPorMes(certificaciones: readonly CertificacionArchivada[]): Grupo
     grupo.archivos.push({
       clave: c.id,
       etiqueta: 'Certificación de horas',
-      detalle: `expedida el ${fechaParaMostrar(c.fecha)}`,
+      detalle:
+        `expedida el ${fechaParaMostrar(c.fecha)}` +
+        (c.solicitadaPorTripulante ? ' · Generada por el tripulante' : ''),
       nombre: c.nombre,
       ruta: c.ruta,
     })
@@ -80,23 +65,19 @@ function CertificacionesArchivadas() {
  * con la carta de la compañía. Cada certificación se descarga y queda archivada.
  */
 export function CertificacionesPage() {
-  const hoy = useHoy()
-  const propuesto = mesAnterior(hoy)
   const tripulantes = useTripulantesCertificables()
   const generar = useGenerarCertificacion()
   const { avisar } = useAvisos()
   const [tripulanteId, setTripulanteId] = useState('')
-  const [desde, setDesde] = useState(`${propuesto}-01`)
-  const [hasta, setHasta] = useState(finDelMes(propuesto))
-  const [destinatario, setDestinatario] = useState(DESTINATARIO_DE_CERTIFICACION)
-  const [intentado, setIntentado] = useState(false)
+  const formulario = useFormularioDeCertificacion()
 
-  const errorTripulante = intentado && !tripulanteId ? 'Elige el piloto o copiloto.' : undefined
-  const errorPeriodo = intentado ? (errorDelPeriodo({ desde, hasta }) ?? undefined) : undefined
+  const errorTripulante =
+    formulario.intentado && !tripulanteId ? 'Elige el piloto o copiloto.' : undefined
 
   async function certificar() {
-    setIntentado(true)
-    if (!tripulantes.data || !tripulanteId || errorDelPeriodo({ desde, hasta })) return
+    formulario.intentar()
+    if (!tripulantes.data || !tripulanteId || !formulario.periodoValido) return
+    const { desde, hasta, destinatario } = formulario
     try {
       const { archivo, errorAlArchivar } = await generar.mutateAsync({
         pedido: { tripulanteId, desde, hasta, destinatario },
@@ -133,7 +114,7 @@ export function CertificacionesPage() {
             alReintentar={() => void tripulantes.refetch()}
           />
         )}
-        <div className={estilos.formulario}>
+        <CamposDeCertificacion formulario={formulario}>
           <CampoSeleccion
             etiqueta="Piloto o copiloto"
             opciones={opciones}
@@ -142,25 +123,7 @@ export function CertificacionesPage() {
             error={errorTripulante}
             disabled={!tripulantes.isSuccess}
           />
-          <CampoTexto
-            etiqueta="Desde"
-            type="date"
-            value={desde}
-            onChange={(e) => setDesde(e.target.value)}
-            error={errorPeriodo}
-          />
-          <CampoTexto
-            etiqueta="Hasta"
-            type="date"
-            value={hasta}
-            onChange={(e) => setHasta(e.target.value)}
-          />
-        </div>
-        <CampoDestinatario
-          valor={destinatario}
-          alCambiar={setDestinatario}
-          ayuda={`Un renglón por línea. Si se deja vacío: «${DESTINATARIO_DE_CERTIFICACION}».`}
-        />
+        </CamposDeCertificacion>
         <Boton
           onClick={() => void certificar()}
           disabled={!tripulantes.isSuccess}

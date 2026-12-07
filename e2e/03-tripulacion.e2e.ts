@@ -213,11 +213,14 @@ test.describe('director en el tablero', () => {
   })
 })
 
-test.describe('piloto en «Mi ficha»', () => {
+test.describe('piloto en «Mis Datos»', () => {
   test.use(comoRol('piloto'))
 
   test('ve su ficha en solo lectura', async ({ page }) => {
+    // La dirección anterior redirige a la nueva.
     await page.goto('/mi-ficha')
+    await expect(page).toHaveURL(/\/mis-datos$/)
+    await expect(page.getByRole('heading', { name: 'Mis Datos', level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'PRUEBA Piloto', level: 2 })).toBeVisible()
     await expect(page.getByRole('button', { name: '+ Agregar licencia' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Agregar:/ })).toHaveCount(0)

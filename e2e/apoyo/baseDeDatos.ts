@@ -24,6 +24,7 @@ import {
   MES_E2E,
   PREFIJO_AEROPUERTO,
   PREFIJO_CERTIFICACION,
+  CERTIFICACION_PROPIA,
   PREFIJOS_MATRICULA,
   PREFIJO_NOTA_RESPALDO,
   PREFIJO_PROTEGIDO,
@@ -422,11 +423,20 @@ export async function limpiarDatosE2E(
     )
   }
 
-  // 8. Certificaciones de tripulantes E2E y respaldos con nota «E2E».
-  const documentos = comprobar(
+  // 8. Certificaciones de tripulantes E2E, la que pide el piloto de la prueba y respaldos «E2E».
+  const deTripulantesE2E = comprobar(
     await c.from('documentos').select('id, ruta').ilike('nombre', `${PREFIJO_CERTIFICACION}%`),
     'documentos',
   ) as { id: string; ruta: string }[]
+  const pedidaPorElPiloto = comprobar(
+    await c
+      .from('documentos')
+      .select('id, ruta')
+      .eq('nombre', CERTIFICACION_PROPIA)
+      .not('tripulante_solicitante_id', 'is', null),
+    'documentos',
+  ) as { id: string; ruta: string }[]
+  const documentos = [...deTripulantesE2E, ...pedidaPorElPiloto]
   await borrarArchivos(
     c,
     'reportes',
@@ -488,6 +498,13 @@ export async function contarRestos(c: Cliente): Promise<Record<string, number>> 
     ),
     'certificaciones E2E': await contar(
       c.from('documentos').select('id', cabeza).ilike('nombre', `${PREFIJO_CERTIFICACION}%`),
+    ),
+    'certificación pedida por el piloto': await contar(
+      c
+        .from('documentos')
+        .select('id', cabeza)
+        .eq('nombre', CERTIFICACION_PROPIA)
+        .not('tripulante_solicitante_id', 'is', null),
     ),
     'respaldos E2E': await contar(
       c.from('respaldos').select('id', cabeza).ilike('nota', `${PREFIJO_NOTA_RESPALDO}%`),

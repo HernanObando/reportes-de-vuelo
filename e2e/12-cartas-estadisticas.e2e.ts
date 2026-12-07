@@ -5,7 +5,15 @@
  * proyecto no tiene una librería para extraer su texto.
  */
 import { expect, test, type Page } from '@playwright/test'
-import { AERONAVES, MES_E2E, NOMBRE_MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
+import {
+  AERONAVES,
+  CERTIFICACION_PROPIA,
+  MES_E2E,
+  NOMBRE_MES_E2E,
+  PRIMER_DIA_E2E,
+  TRIPULANTES,
+  ULTIMO_DIA_E2E,
+} from './apoyo/constantes.ts'
 import { resumenDelPdf, textosDelLibro } from './apoyo/documentos.ts'
 import { comoRol, descargar, esperarAviso, hoyEnColombia } from './apoyo/pruebas.ts'
 
@@ -63,6 +71,41 @@ test('certificación de horas de Ana en marzo (PDF A4), queda archivada', async 
   await esperarAviso(page, `Se descargó ${archivo} y quedó en el archivo.`)
   const archivadas = page.getByRole('region', { name: 'Certificaciones archivadas por mes' })
   await expect(archivadas).toContainText(archivo)
+})
+
+test.describe('el piloto desde «Mis Datos»', () => {
+  test.use(comoRol('piloto'))
+
+  test('genera su propio certificado de horas (PDF A4) y queda archivado', async ({ page }) => {
+    await page.goto('/mis-datos')
+    // Solo la propia: no hay dónde elegir otro tripulante.
+    await expect(page.getByLabel('Piloto o copiloto')).toHaveCount(0)
+    await expect(page.getByLabel('Destinatario')).toHaveValue('A quien corresponda')
+    await page.getByLabel('Desde').fill(PRIMER_DIA_E2E)
+    await page.getByLabel('Hasta').fill(ULTIMO_DIA_E2E)
+    const { descarga, datos } = await descargar(page, () =>
+      page.getByRole('button', { name: 'Generar certificado de horas' }).click(),
+    )
+    expect(descarga.suggestedFilename()).toBe(CERTIFICACION_PROPIA)
+    const pdf = await resumenDelPdf(datos)
+    expect(pdf.tamanos[0].ancho).toBeCloseTo(A4.ancho, 0)
+    expect(pdf.tamanos[0].alto).toBeCloseTo(A4.alto, 0)
+    await esperarAviso(page, `Se descargó ${CERTIFICACION_PROPIA} y quedó en el archivo.`)
+  })
+})
+
+test('el director ve la del piloto con «Generada por el tripulante»', async ({ page }) => {
+  await page.goto('/direccion/certificaciones')
+  const archivadas = page.getByRole('region', { name: 'Certificaciones archivadas por mes' })
+  const delPiloto = archivadas.getByRole('listitem').filter({ hasText: CERTIFICACION_PROPIA })
+  await expect(delPiloto).toContainText('Generada por el tripulante')
+  const deLaDireccion = archivadas
+    .getByRole('listitem')
+    .filter({ hasText: 'CERTIFICACION_HORAS_E2E_ANA_PILOTO' })
+  await expect(deLaDireccion).not.toContainText('Generada por el tripulante')
+  await expect(
+    delPiloto.getByRole('button', { name: `Descargar ${CERTIFICACION_PROPIA}` }),
+  ).toBeVisible()
 })
 
 test('estadísticas del mes', async ({ page }) => {

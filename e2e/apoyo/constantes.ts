@@ -23,6 +23,12 @@ export const PREFIJOS_MATRICULA = [PREFIJO_MATRICULA, PREFIJO_MATRICULA_IMPORTAC
 export const PREFIJO_AEROPUERTO = 'QQE'
 export const PREFIJO_CERTIFICACION = 'CERTIFICACION_HORAS_E2E_'
 export const PREFIJO_NOTA_RESPALDO = 'E2E'
+/**
+ * La cuenta de piloto de la prueba está vinculada a «PRUEBA Piloto», así que su certificación queda
+ * a ese nombre. La limpieza borra SOLO este documento (periodo reservado para la prueba) y solo si lo
+ * pidió un tripulante (aprobado por Darío). Nada más de PRUEBA Piloto.
+ */
+export const CERTIFICACION_PROPIA = `CERTIFICACION_HORAS_PRUEBA_PILOTO_${PRIMER_DIA_E2E}_${ULTIMO_DIA_E2E}.pdf`
 
 /** Datos de Darío que la limpieza nunca borra (salvo su programación del mes de trabajo). */
 export const MATRICULAS_PROTEGIDAS: readonly string[] = ['HK900', 'HK901', 'HK902']

@@ -172,6 +172,22 @@ describe('carta en PDF: plano', () => {
     expect(centro.color.map((c) => Math.round(c * 255))).toEqual([0x5e, 0x5e, 0x56])
   })
 
+  it('nota de solicitud: letra pequeña, centrada bajo el pie, y nada más cambia', () => {
+    const c = certificacion()
+    const nota = 'Generado a solicitud del tripulante.'
+    const [sin] = planDeCarta(c, metricas)
+    const [con] = planDeCarta({ ...c, pie: { ...c.pie, nota } }, metricas)
+    const escrita = buscar(con, nota)
+    expect(escrita.tamano).toBeLessThan(9)
+    expect(escrita.y).toBeLessThan(MEDIDAS_CARTA.pie.yCentro)
+    expect(escrita.x + (nota.length * escrita.tamano * 0.5) / 2).toBeCloseTo(
+      MEDIDAS_CARTA.ancho / 2,
+      6,
+    )
+    expect(con.textos.filter((t) => t.texto !== nota)).toEqual(sin.textos)
+    expect(sin.textos.some((t) => t.texto === nota)).toBe(false)
+  })
+
   it('sin ciudad, dirección ni web: esas líneas no se escriben', () => {
     const vacia = {
       ...compania,
@@ -246,6 +262,19 @@ describe('carta en PDF: plano', () => {
 })
 
 describe('carta en PDF: archivo', () => {
+  it('el PDF del tripulante tiene el mismo texto que el del director más la solicitud', async () => {
+    const opciones = { fuentes: leerFuentesCarta(), titulo: 'Certificación de horas' }
+    const c = certificacion()
+    const nota = 'Generado a solicitud del tripulante.'
+    const leer = async (contenido: ContenidoDeCarta) =>
+      (await leerPdf((await generarPdfDeCarta(contenido, opciones)).datos)).textos.flat()
+    const delDirector = await leer(c)
+    const delTripulante = await leer({ ...c, pie: { ...c.pie, nota } })
+    expect(delDirector.join(' ')).not.toContain('solicitud del tripulante')
+    expect(delTripulante.join(' ')).toContain(nota)
+    expect(delTripulante.filter((t) => t !== nota).sort()).toEqual([...delDirector].sort())
+  }, 60_000)
+
   it('A4, una página, textos legibles y las cuatro letras incrustadas', async () => {
     const { datos, paginas } = await generarPdfDeCarta(certificacion(), {
       fuentes: leerFuentesCarta(),

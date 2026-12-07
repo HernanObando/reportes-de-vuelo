@@ -30,7 +30,7 @@ export const MENU: ItemMenu[] = [
   { ruta: '/mi-programacion', etiqueta: 'Mi programación', roles: ['piloto'], icono: CalendarDays },
   { ruta: '/horas', etiqueta: 'Horas', roles: TODOS, icono: Clock },
   { ruta: '/mantenimiento', etiqueta: 'Mantenimiento', roles: TODOS, icono: Wrench },
-  { ruta: '/mi-ficha', etiqueta: 'Mi ficha', roles: ['piloto'], icono: IdCard },
+  { ruta: '/mis-datos', etiqueta: 'Mis Datos', roles: ['piloto'], icono: IdCard },
   { ruta: '/historial', etiqueta: 'Historial', roles: DIRECCION, icono: History },
   { ruta: '/direccion', etiqueta: 'Dirección', roles: DIRECCION, icono: Landmark },
   { ruta: '/configuracion', etiqueta: 'Configuración', roles: ['admin'], icono: Settings },

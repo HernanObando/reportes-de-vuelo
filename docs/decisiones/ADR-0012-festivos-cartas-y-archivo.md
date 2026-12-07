@@ -258,3 +258,27 @@ falta. Este diseño quedó reemplazado por el siguiente.
 ## Pendiente
 
 - Formatos definitivos de las plantillas y de la carta: Fase 9.
+- **Certificación pedida por el tripulante: generar el PDF en el servidor** (para la Fase 9 / Duvan; ver abajo).
+
+## Certificación pedida por el tripulante («Mis Datos», 7 de diciembre de 2026)
+
+Pedido por Darío para cuando el Director de Operaciones no esté disponible.
+
+- El piloto o copiloto genera **solo la suya** en «Mis Datos» (antes «Mi ficha»; `/mi-ficha` redirige a
+  `/mis-datos`). Es la misma función y la misma carta de la Dirección, con la línea «Generado a solicitud
+  del tripulante.» en letra pequeña al pie.
+- Se archiva como documento nuevo en `documentos/solicitadas/<tripulante>/<documento>/<archivo>`, con
+  `documentos.tripulante_solicitante_id`. Quién y cuándo quedan en `created_by` y `created_at` (los fija la
+  base). La Dirección la ve con «Generada por el tripulante».
+- Permisos (migración `20261207204626`, aprobada por Darío): el piloto solo **crea y lee** las que él pidió;
+  no las modifica ni las borra, y no ve las de otros, las que expidió la Dirección sobre él ni los reportes
+  mensuales. Probado en la base real con un bloque que termina siempre en excepción: 21 de 21
+  comprobaciones correctas y sin residuos.
+- La columna no tiene llave foránea a `tripulantes`: es un registro histórico y no debe cambiar ni impedir
+  borrar una ficha.
+
+### Limitación conocida
+
+El PDF se genera en el **navegador**, así que la base no puede comprobar su contenido: una persona con
+conocimientos técnicos podría subir otro PDF a su propia carpeta (quedaría marcado como pedido por ella, con
+fecha y hora). Mejora futura: **generar el PDF en el servidor**. Queda pendiente para la Fase 9 / Duvan.

@@ -7,7 +7,10 @@
  *   (la tabla admite uno por mes y tipo, como el prototipo) y actualiza la foto.
  * - Certificaciones de horas: `documentos/<id>/<archivo>` y una fila nueva en documentos cada
  *   vez (cada certificación es un documento expedido en una fecha; no se reemplaza).
- * Solo el director y el admin pueden leer y escribir (RLS de las tablas y del bucket).
+ *   La que pide el propio tripulante va en `documentos/solicitadas/<tripulante>/<id>/<archivo>` y
+ *   guarda tripulante_solicitante_id (quién y cuándo quedan en created_by y created_at).
+ * El director y el admin leen y escriben todo; el piloto solo crea y lee las certificaciones que él
+ * mismo pidió (RLS de las tablas y del bucket).
  */
 import type { EstadisticaDelMes } from '@/domain/cartas'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
@@ -24,6 +27,7 @@ import {
 } from '../types'
 
 const SIN_PERMISO = 'Solo el director y el admin pueden archivar reportes.'
+const SIN_PERMISO_PROPIA = 'No tienes permiso para archivar esta certificación.'
 
 const comoBlob = (datos: Uint8Array) => {
   const copia = new Uint8Array(datos.byteLength)
@@ -31,11 +35,16 @@ const comoBlob = (datos: Uint8Array) => {
   return new Blob([copia], { type: TIPO_PDF })
 }
 
-async function subir(ruta: string, datos: Uint8Array, reemplazar: boolean): Promise<void> {
+async function subir(
+  ruta: string,
+  datos: Uint8Array,
+  reemplazar: boolean,
+  sinPermiso = SIN_PERMISO,
+): Promise<void> {
   const { error } = await supabase.storage
     .from(BUCKET_REPORTES)
     .upload(ruta, comoBlob(datos), { upsert: reemplazar, contentType: TIPO_PDF })
-  if (error) throw aErrorDeDatos(error, { sin_permiso: SIN_PERMISO })
+  if (error) throw aErrorDeDatos(error, { sin_permiso: sinPermiso })
 }
 
 /**
@@ -91,25 +100,30 @@ export async function archivarPdfDelMes(
 
 /**
  * Archiva una certificación: primero el archivo en `documentos/<id>/` y luego su fila en
- * documentos. Si la fila falla, intenta borrar el archivo.
+ * documentos. Si la fila falla, intenta borrar el archivo. Con `solicitanteId` es la que pide el
+ * propio tripulante: como él no puede borrar, un archivo sin fila lo quita Limpieza.
  */
 export async function archivarCertificacion(
   archivo: Pick<ArchivoGenerado, 'nombre' | 'datos'>,
   hoy: string,
+  solicitanteId?: string,
 ): Promise<void> {
   const id = crypto.randomUUID()
-  const ruta = `documentos/${id}/${archivo.nombre}`
-  await subir(ruta, archivo.datos, false)
+  const carpeta = solicitanteId ? `documentos/solicitadas/${solicitanteId}` : 'documentos'
+  const ruta = `${carpeta}/${id}/${archivo.nombre}`
+  const sinPermiso = solicitanteId ? SIN_PERMISO_PROPIA : SIN_PERMISO
+  await subir(ruta, archivo.datos, false, sinPermiso)
   const { error } = await supabase.from('documentos').insert({
     id,
     nombre: archivo.nombre,
     categoria: CATEGORIA_CERTIFICACION,
     fecha: hoy,
     ruta,
+    tripulante_solicitante_id: solicitanteId ?? null,
   })
   if (error) {
     await borrarArchivosDeStorage(BUCKET_REPORTES, [ruta])
-    throw aErrorDeDatos(error, { sin_permiso: SIN_PERMISO })
+    throw aErrorDeDatos(error, { sin_permiso: sinPermiso })
   }
 }
 
@@ -145,12 +159,18 @@ export async function consultarArchivoMensual(): Promise<MesArchivado[]> {
 export async function consultarCertificaciones(): Promise<CertificacionArchivada[]> {
   const { data, error } = await supabase
     .from('documentos')
-    .select('id, nombre, fecha, ruta, created_at')
+    .select('id, nombre, fecha, ruta, created_at, tripulante_solicitante_id')
     .eq('categoria', CATEGORIA_CERTIFICACION)
     .order('fecha', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw aErrorDeDatos(error)
-  return (data ?? []).map(({ id, nombre, fecha, ruta }) => ({ id, nombre, fecha, ruta }))
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    nombre: d.nombre,
+    fecha: d.fecha,
+    ruta: d.ruta,
+    solicitadaPorTripulante: Boolean(d.tripulante_solicitante_id),
+  }))
 }
 
 /** URL temporal (60 s) para ver un archivo del archivo o, con su nombre, para descargarlo. */

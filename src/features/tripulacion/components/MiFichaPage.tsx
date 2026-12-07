@@ -1,11 +1,12 @@
+import { CertificadoPropio } from '@/features/aerocivil'
 import { useSesion } from '@/features/sesion'
 import { Cargando, EncabezadoPagina, EstadoVacio, MensajeError } from '@/shared/ui'
 import { useTripulante } from '../hooks/useTripulantes'
 import { FichaTripulante } from './FichaTripulante'
 
 /**
- * Ficha propia del piloto, en solo lectura (ADR-0002, P9). La base solo le entrega su
- * ficha, sus licencias, sus certificados y los adjuntos de estos (RLS).
+ * «Mis Datos» del piloto (ADR-0002, P9): su ficha en solo lectura y su certificado de horas. La
+ * base solo le entrega su ficha, sus licencias, sus certificados y los adjuntos de estos (RLS).
  */
 export function MiFichaPage() {
   const { perfil } = useSesion()
@@ -28,13 +29,18 @@ export function MiFichaPage() {
   } else if (!consulta.data) {
     contenido = <EstadoVacio titulo="No se encontró tu ficha de tripulante." />
   } else {
-    contenido = <FichaTripulante tripulante={consulta.data} editable={false} />
+    contenido = (
+      <>
+        <FichaTripulante tripulante={consulta.data} editable={false} />
+        <CertificadoPropio tripulanteId={tripulanteId} />
+      </>
+    )
   }
 
   return (
     <section>
       <EncabezadoPagina
-        titulo="Mi ficha"
+        titulo="Mis Datos"
         subtitulo="Tus licencias, certificados y cursos. Para corregir un dato, avisa a Dirección."
       />
       {contenido}

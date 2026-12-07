@@ -143,7 +143,7 @@ function EliminarTripulante({
 
 interface FichaTripulanteProps {
   tripulante: Tripulante
-  /** false: solo lectura (piloto en «Mi ficha»). */
+  /** false: solo lectura (piloto en «Mis Datos»). */
   editable: boolean
   /** Se llama tras eliminar el tripulante (solo en modo editable). */
   alEliminado?: () => void

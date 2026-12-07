@@ -107,6 +107,8 @@ export const MEDIDAS_CARTA = {
   },
   /** Pie: nombre a la izquierda, dirección al centro (más abajo) y web a la derecha. */
   pie: { y: 72.4, yCentro: 66.5, tamano: 9, color: [0x5e / 255, 0x5e / 255, 0x56 / 255] as Rgb },
+  /** Nota en letra pequeña, centrada bajo el pie. */
+  notaDelPie: { y: 52, tamano: 7.5 },
   /** Tablas (prototipo `cartaPDF`). */
   tabla: {
     tamano: 10,
@@ -172,6 +174,11 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
     if (c.pie.derecha) {
       const x = derecha - anchoDe(c.pie.derecha)
       texto(c.pie.derecha, x, pie.y, CUERPO, pie.tamano, pie.color)
+    }
+    if (c.pie.nota) {
+      const { y, tamano } = M.notaDelPie
+      const x = (M.ancho - m.ancho(c.pie.nota, CUERPO, tamano)) / 2
+      texto(c.pie.nota, x, y, CUERPO, tamano, pie.color)
     }
   }
 

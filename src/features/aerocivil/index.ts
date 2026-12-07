@@ -3,3 +3,5 @@
 export { ReportesAerocivilPage } from './components/ReportesAerocivilPage'
 // Certificaciones de horas (Fase 7.3, ADR-0012): Dirección → Certificaciones.
 export { CertificacionesPage } from './components/CertificacionesPage'
+// El tripulante genera la suya desde «Mis Datos».
+export { CertificadoPropio } from './components/CertificadoPropio'

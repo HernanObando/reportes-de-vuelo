@@ -53,7 +53,7 @@ test.describe('sin sesión', () => {
       'Mi programación',
       'Horas',
       'Mantenimiento',
-      'Mi ficha',
+      'Mis Datos',
     ]) {
       await expect(menu(page).getByRole('link', { name: opcion, exact: true })).toBeVisible()
     }

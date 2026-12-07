@@ -172,6 +172,31 @@ describe('certificación de horas', () => {
     expect(textoSinHoras).not.toContain('Horas voladas')
   }, 60_000)
 
+  it('pedida por el tripulante: el mismo PDF más «Generado a solicitud del tripulante.»', async () => {
+    sembrar()
+    servirLetras()
+    const tripulantes = await consultarTripulantesCertificables()
+    const pedido = {
+      tripulanteId: 'p1',
+      desde: '2026-12-01',
+      hasta: '2026-12-31',
+      destinatario: '',
+    }
+    const ahora = new Date('2026-12-05T15:00:00Z')
+    const delDirector = await generarCertificacion(pedido, tripulantes, ahora)
+    const delTripulante = await generarCertificacion(pedido, tripulantes, ahora, {
+      solicitadaPorTripulante: true,
+    })
+    const textos = async (datos: Uint8Array) => (await leerPdf(datos)).textos.flat()
+    const nota = 'Generado a solicitud del tripulante.'
+    const director = await textos(delDirector.datos)
+    const tripulante = await textos(delTripulante.datos)
+    expect(delTripulante.nombre).toBe(delDirector.nombre)
+    expect(director.join(' ')).not.toContain('solicitud del tripulante')
+    expect(tripulante.join(' ')).toContain(nota)
+    expect(tripulante.filter((t) => t !== nota).sort()).toEqual([...director].sort())
+  }, 60_000)
+
   it('periodo inválido, sin tripulante o sin configuración: error en español', async () => {
     sembrar()
     const tripulantes = await consultarTripulantesCertificables()

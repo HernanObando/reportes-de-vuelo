@@ -18,6 +18,15 @@ export function useTripulantesCertificables() {
   return useQuery({ queryKey: CLAVE_TRIPULANTES, queryFn: consultarTripulantesCertificables })
 }
 
+/** El propio piloto o copiloto (la base solo le entrega su ficha); null si no es de esos cargos. */
+export function useTripulantePropio(tripulanteId: string) {
+  return useQuery({
+    queryKey: ['aerocivil', 'certificaciones', 'propia', tripulanteId],
+    queryFn: async () =>
+      (await consultarTripulantesCertificables()).find((t) => t.id === tripulanteId) ?? null,
+  })
+}
+
 /** Genera la certificación, la descarga y la archiva. */
 export function useGenerarCertificacion() {
   const cliente = useQueryClient()
@@ -25,15 +34,24 @@ export function useGenerarCertificacion() {
     mutationFn: async ({
       pedido,
       tripulantes,
+      solicitadaPorTripulante = false,
     }: {
       pedido: PedidoDeCertificacion
       tripulantes: readonly TripulanteCertificable[]
+      /** La pide el propio tripulante desde «Mis Datos». */
+      solicitadaPorTripulante?: boolean
     }): Promise<ResultadoDeArchivo> => {
       const ahora = new Date()
-      const archivo = await generarCertificacion(pedido, tripulantes, ahora)
+      const archivo = await generarCertificacion(pedido, tripulantes, ahora, {
+        solicitadaPorTripulante,
+      })
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_PDF)
       const errorAlArchivar = await archivarSinPerder(() =>
-        archivarCertificacion(archivo, fechaEnBogota(ahora)),
+        archivarCertificacion(
+          archivo,
+          fechaEnBogota(ahora),
+          solicitadaPorTripulante ? pedido.tripulanteId : undefined,
+        ),
       )
       return { archivo, errorAlArchivar }
     },

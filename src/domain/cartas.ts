@@ -44,6 +44,9 @@ export const TEXTO_DE_ATENCION =
 export const DESPEDIDA = 'Cordialmente,'
 export const CARGO_DE_LA_FIRMA = 'DIRECTOR DE OPERACIONES'
 
+/** Pie de la certificación que genera el propio tripulante (decisión de Darío): texto exacto. */
+export const NOTA_SOLICITADA_POR_TRIPULANTE = 'Generado a solicitud del tripulante.'
+
 /** Destinatario por defecto de la certificación (editable). */
 export const DESTINATARIO_DE_CERTIFICACION = 'A quien corresponda'
 
@@ -422,7 +425,8 @@ export interface ContenidoDeCarta {
   atencion: string
   despedida: string
   firma: { nombre: string; cargo: string; compania: string }
-  pie: { izquierda: string; centro: string; derecha: string }
+  /** `nota`: renglón en letra pequeña bajo el pie (solo en algunas cartas). */
+  pie: { izquierda: string; centro: string; derecha: string; nota?: string }
 }
 
 function carta(
@@ -453,17 +457,18 @@ function carta(
 
 /**
  * Carta de certificación: párrafo, cuadro de horas por aeronave y expedición. Sin horas en el
- * periodo no hay cuadro: el párrafo dice que no registró horas.
+ * periodo no hay cuadro: el párrafo dice que no registró horas. Si la pide el propio tripulante,
+ * el pie lo dice; el resto de la carta es igual.
  */
 export function cartaDeCertificacion(
   c: CompaniaDeLaCarta,
   d: Omit<DatosDeCertificacion, 'compania'>,
   porAeronave: readonly HorasDeAeronave[],
-  opciones: { hoy: string; destinatario?: string | null },
+  opciones: { hoy: string; destinatario?: string | null; solicitadaPorTripulante?: boolean },
 ): ContenidoDeCarta {
   const datos = { ...d, compania: c.nombre }
   const conHoras = porAeronave.length > 0
-  return carta(
+  const contenido = carta(
     c,
     opciones.hoy,
     lineasDeDestinatario(opciones.destinatario, DESTINATARIO_DE_CERTIFICACION),
@@ -474,6 +479,8 @@ export function cartaDeCertificacion(
       { parrafo: textoDeExpedicion(opciones.hoy) },
     ],
   )
+  if (!opciones.solicitadaPorTripulante) return contenido
+  return { ...contenido, pie: { ...contenido.pie, nota: NOTA_SOLICITADA_POR_TRIPULANTE } }
 }
 
 export function cartaDeEstadistica(

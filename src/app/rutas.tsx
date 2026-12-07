@@ -122,13 +122,15 @@ export const rutas: RouteObject[] = [
             ),
           },
           {
-            path: 'mi-ficha',
+            path: 'mis-datos',
             element: (
-              <RequiereRol ruta="/mi-ficha">
+              <RequiereRol ruta="/mis-datos">
                 <MiFichaPage />
               </RequiereRol>
             ),
           },
+          // Nombre anterior de «Mis Datos»: quien lo tenga guardado llega a la pantalla nueva.
+          { path: 'mi-ficha', element: <Navigate to="/mis-datos" replace /> },
           {
             path: 'direccion',
             element: (

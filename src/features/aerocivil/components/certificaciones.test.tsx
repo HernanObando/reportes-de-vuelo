@@ -145,6 +145,31 @@ describe('Dirección → Certificaciones', () => {
     ).toBeInTheDocument()
   })
 
+  it('marca «Generada por el tripulante» solo en las que pidió el propio tripulante', async () => {
+    sembrar()
+    const documento = (id: string, nombre: string, solicitante: string | null) => ({
+      id,
+      nombre,
+      categoria: 'Certificación de horas',
+      fecha: '2026-12-02',
+      ruta: `documentos/${id}/${nombre}`,
+      tripulante_solicitante_id: solicitante,
+    })
+    controlSimulado.sembrar('documentos', [
+      documento('d1', 'DEL_TRIPULANTE.pdf', 'p1'),
+      documento('d2', 'DE_LA_DIRECCION.pdf', null),
+    ])
+    renderizar()
+    const lista = await screen.findByRole(
+      'region',
+      { name: 'Certificaciones archivadas por mes' },
+      ESPERA,
+    )
+    const renglon = (nombre: string) => within(lista).getByText(nombre).closest('li')
+    expect(renglon('DEL_TRIPULANTE.pdf')).toHaveTextContent('Generada por el tripulante')
+    expect(renglon('DE_LA_DIRECCION.pdf')).not.toHaveTextContent('Generada por el tripulante')
+  })
+
   it('si no se puede archivar, avisa que el PDF sí se descargó', async () => {
     sembrar()
     simulado.generarCertificacion.mockResolvedValue({ nombre: 'C.pdf', datos: PDF, avisos: [] })

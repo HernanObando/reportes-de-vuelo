@@ -158,6 +158,7 @@ export async function generarCertificacion(
   pedido: PedidoDeCertificacion,
   tripulantes: readonly TripulanteCertificable[],
   ahora: Date,
+  opciones: { solicitadaPorTripulante?: boolean } = {},
 ): Promise<ArchivoGenerado> {
   const problema = errorDelPeriodo(pedido)
   if (problema) throw new ErrorDeDatos('datos_invalidos', problema)
@@ -179,7 +180,7 @@ export async function generarCertificacion(
       hasta: pedido.hasta,
     },
     horasPorAeronave(vuelos, tripulante.id, pedido, aeronaves),
-    { hoy, destinatario: pedido.destinatario },
+    { hoy, destinatario: pedido.destinatario, ...opciones },
   )
   const nombre = nombreDeArchivoDeCertificacion(tripulante.nombre, pedido)
   const datos = await pdfDeCarta(contenido, contenido.asunto, compania.nombre)

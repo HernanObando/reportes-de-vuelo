@@ -310,6 +310,7 @@ export type Database = {
           id_legado: string | null
           nombre: string
           ruta: string
+          tripulante_solicitante_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -323,6 +324,7 @@ export type Database = {
           id_legado?: string | null
           nombre: string
           ruta: string
+          tripulante_solicitante_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -335,6 +337,7 @@ export type Database = {
           id_legado?: string | null
           nombre?: string
           ruta?: string
+          tripulante_solicitante_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
