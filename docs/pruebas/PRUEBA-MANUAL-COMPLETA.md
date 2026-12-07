@@ -1,0 +1,474 @@
+# Prueba manual completa · Reportes de Vuelo
+
+Guion para revisar a mano lo que la prueba automática no puede juzgar: que los Excel y PDF se vean
+como las plantillas, el diseño en PC, iPad e iPhone, la claridad de los textos y el recorrido de un
+mes completo.
+
+Marca cada paso con ✅ si sale como dice «Esperado» o con ❌ si no, y escribe en «Notas» lo que veas.
+La misma lista está en **PRUEBA-MANUAL-COMPLETA.xlsx**, por si prefieres llenarla en Excel.
+
+## Antes de empezar
+
+1. En VS Code, abre la consola (menú Terminal → Nueva terminal) y escribe:
+
+   ```powershell
+   npm.cmd run dev
+   ```
+
+2. Abre en el navegador la dirección que aparece en «Local» (normalmente http://localhost:5173).
+3. Ten a mano las tres cuentas de prueba: **prueba.piloto**, **prueba.director** y **prueba.admin**
+   (@example.com).
+4. No cambies ni borres los datos de prueba de siempre: los tripulantes PRUEBA (Piloto, Copiloto,
+   Operador), las aeronaves HK900 y HK901 y el aeropuerto SKAR. Lo que crees para esta prueba ponle
+   «PRUEBA Manual» en el nombre.
+5. No hagas esta prueba mientras corre la prueba automática (`npm.cmd run e2e`). Esa prueba usa
+   marzo de 2031: no registres nada en ese mes.
+
+### Abrir la aplicación en el iPad o el iPhone
+
+1. El PC y el iPad (o iPhone) deben estar en la **misma red WiFi**.
+2. En la consola de VS Code, detén el servidor si está corriendo (Ctrl + C) y escribe:
+
+   ```powershell
+   npm.cmd run dev -- --host
+   ```
+
+3. La consola muestra una línea «Network» con una dirección como http://192.168.x.x:5173. Escríbela
+   en Safari, en el iPad o el iPhone.
+4. Si Windows pregunta si permite el acceso de Node.js a la red, permítelo **solo en redes privadas**.
+5. Si no carga, revisa que los dos equipos estén en la misma WiFi.
+
+## Pasos
+
+### 1. Inicio de sesión y acceso
+
+Usa las tres cuentas de prueba (piloto, director y administrador).
+
+- [ ] Abre la aplicación sin haber iniciado sesión.
+  - Esperado: Aparece la pantalla para entrar (correo y contraseña).
+  - Notas:
+
+- [ ] Entra con una contraseña equivocada.
+  - Esperado: Sale «Correo o contraseña incorrectos.» y no entra.
+  - Notas:
+
+- [ ] Deja el correo y la contraseña vacíos y pulsa «Entrar».
+  - Esperado: Salen los avisos «Escribe un correo válido.» y «Escribe tu contraseña.»
+  - Notas:
+
+- [ ] Entra como piloto.
+  - Esperado: El menú muestra: Vuelo, Mis vuelos, Mi programación, Horas, Mantenimiento y Mi ficha. No muestra Historial, Dirección ni Configuración.
+  - Notas:
+
+- [ ] Como piloto, escribe en la barra de direcciones …/direccion y pulsa Enter.
+  - Esperado: Sale «No tienes acceso».
+  - Notas:
+
+- [ ] Pulsa «Cerrar sesión».
+  - Esperado: Vuelve a la pantalla para entrar.
+  - Notas:
+
+- [ ] Entra como director.
+  - Esperado: El menú muestra: Vuelo, Horas, Mantenimiento, Historial y Dirección. No muestra Configuración. En Dirección no aparecen Respaldos ni Limpieza.
+  - Notas:
+
+- [ ] Entra como administrador.
+  - Esperado: Ve todo lo del director, además de Configuración, y en Dirección ve Respaldos y Limpieza.
+  - Notas:
+
+- [ ] Lee los textos de la pantalla de entrada y de «No tienes acceso».
+  - Esperado: Se entienden sin explicación. (Anota cualquier palabra confusa.)
+  - Notas:
+
+### 2. Reloj
+
+- [ ] Mira el reloj del encabezado.
+  - Esperado: La hora COL es la misma del celular. La hora UTC es la hora COL más 5 horas.
+  - Notas:
+
+- [ ] Espera un minuto.
+  - Esperado: El reloj avanza solo, sin recargar la página.
+  - Notas:
+
+### 3. Tablero de tripulación (Dirección → Tablero de operaciones)
+
+Crea un tripulante cuyo nombre empiece por «PRUEBA Manual». Al final puedes borrarlo o dejarlo (son datos de prueba).
+
+- [ ] Crea el tripulante con cargo Piloto, documento y correo.
+  - Esperado: Queda en la lista del tablero.
+  - Notas:
+
+- [ ] Agrégale una licencia; luego edítala y bórrala.
+  - Esperado: Cada cambio se ve enseguida y sale un aviso de confirmación.
+  - Notas:
+
+- [ ] Agrega un certificado médico vigente (de hoy, 12 meses).
+  - Esperado: Se ve en verde.
+  - Notas:
+
+- [ ] Agrega un certificado que venza en menos de 2 meses.
+  - Esperado: Se ve en ámbar, con «vence en 2 meses o menos».
+  - Notas:
+
+- [ ] Agrega un certificado ya vencido.
+  - Esperado: Se ve en rojo, con «vencido». El tablero cuenta 1 en rojo y 1 en ámbar.
+  - Notas:
+
+- [ ] Adjunta un PDF a un certificado y ábrelo.
+  - Esperado: El PDF se abre. Al quitarlo, desaparece.
+  - Notas:
+
+- [ ] Intenta adjuntar un archivo que no sea PDF (por ejemplo, un .txt).
+  - Esperado: Sale un aviso que lo rechaza.
+  - Notas:
+
+- [ ] Desactiva el tripulante.
+  - Esperado: Aparece como «Inactivo».
+  - Notas:
+
+- [ ] Entra como piloto y abre «Mi ficha».
+  - Esperado: Ve sus datos, licencias y certificados sin poder cambiarlos.
+  - Notas:
+
+### 4. Aeronaves y mantenimiento (Mantenimiento)
+
+Usa una matrícula de prueba que no esté en la flota (por ejemplo HK903). No cambies HK900 ni HK901.
+
+- [ ] Como administrador, crea la aeronave con horas en formato H:MM (por ejemplo 1250:30).
+  - Esperado: Se guarda. Si escribes 1250:75, sale un error.
+  - Notas:
+
+- [ ] Mira el estado de la aeronave.
+  - Esperado: Dice cuántas horas «faltan» para el próximo servicio y el color corresponde (verde, ámbar o rojo).
+  - Notas:
+
+- [ ] Registra un servicio y adjunta un PDF.
+  - Esperado: El contador «Desde el último servicio» vuelve a 0:00 y el PDF se puede abrir.
+  - Notas:
+
+- [ ] Haz un ajuste manual del contador.
+  - Esperado: Queda en el historial de servicios y el contador cambia.
+  - Notas:
+
+- [ ] Filtra el historial de servicios por tipo.
+  - Esperado: Solo se ven los del tipo elegido.
+  - Notas:
+
+- [ ] Entra como piloto a Mantenimiento.
+  - Esperado: Ve la flota pero no puede crear, editar ni borrar.
+  - Notas:
+
+- [ ] Entra como director.
+  - Esperado: Puede registrar servicios, pero no crear ni borrar aeronaves.
+  - Notas:
+
+### 5. Aeropuertos (Dirección → Aeropuertos)
+
+Para crear, usa un código de prueba que empiece por QQ (no existe en la OACI), por ejemplo QQMA. No cambies SKAR.
+
+- [ ] Crea un aeropuerto con un código inválido (por ejemplo QQ1).
+  - Esperado: Sale un error y no se guarda.
+  - Notas:
+
+- [ ] Créalo con un código válido y una descripción.
+  - Esperado: Aparece en la lista y se puede buscar.
+  - Notas:
+
+- [ ] Desactívalo y vuelve a activarlo.
+  - Esperado: Su estado cambia cada vez.
+  - Notas:
+
+- [ ] Registra un vuelo hacia un código que no esté en la lista.
+  - Esperado: Ese aeropuerto aparece solo en la lista, con «Sin descripción».
+  - Notas:
+
+### 6. Registrar vuelo (Vuelo)
+
+Usa los tripulantes PRUEBA y la aeronave HK900.
+
+- [ ] Llena encendido 08:00 y apagado 13:00.
+  - Esperado: El tiempo total (5:00) se calcula mientras escribes.
+  - Notas:
+
+- [ ] Haz un vuelo que cruce la medianoche (por ejemplo, 23:30 a 01:00).
+  - Esperado: El tiempo total es 1:30, no un número negativo.
+  - Notas:
+
+- [ ] Pon más tiempo visual + instrumentos que tiempo de vuelo.
+  - Esperado: Sale un error y no deja guardar.
+  - Notas:
+
+- [ ] Llena el combustible en libras y en galones.
+  - Esperado: El remanente se muestra en libras y galones y la cuenta es correcta.
+  - Notas:
+
+- [ ] Adjunta la hoja de vuelo en PDF.
+  - Esperado: Se guarda con el vuelo y se puede abrir desde el detalle.
+  - Notas:
+
+- [ ] Registra un vuelo de un tripulante que ese día tiene LIBRE o VACACIONES.
+  - Esperado: Sale un aviso antes de guardar. Puedes guardar o cancelar.
+  - Notas:
+
+- [ ] Registra vuelos que lleven al tripulante a más del 50 % de un límite (día 9 h, quincena 50 h, mes 90 h…).
+  - Esperado: Sale una nota en ámbar.
+  - Notas:
+
+- [ ] Intenta un vuelo que supere el 100 % de un límite.
+  - Esperado: Sale una ventana roja que explica el límite. Si cancelas, no se guarda.
+  - Notas:
+
+- [ ] Abre Dirección → Programación del mes del vuelo.
+  - Esperado: El piloto y el copiloto tienen VUELO ese día.
+  - Notas:
+
+- [ ] Como piloto, registra un vuelo.
+  - Esperado: El piloto aparece fijo (es él mismo).
+  - Notas:
+
+### 7. Historial y Mis vuelos
+
+- [ ] Como director, abre Historial y filtra un mes.
+  - Esperado: Los totales (número de vuelos, tiempo total y tiempo de vuelo) cuadran con los vuelos de la lista.
+  - Notas:
+
+- [ ] Abre un vuelo.
+  - Esperado: El detalle muestra todos los datos y los documentos adjuntos.
+  - Notas:
+
+- [ ] Edita el vuelo y guarda.
+  - Esperado: El cambio se ve en el detalle y en los totales.
+  - Notas:
+
+- [ ] Elimina un vuelo de prueba.
+  - Esperado: Pide confirmación y desaparece de la lista.
+  - Notas:
+
+- [ ] Como piloto, abre Mis vuelos.
+  - Esperado: Solo ve sus vuelos y no puede editar ni eliminar.
+  - Notas:
+
+### 8. Horas y Control de horas
+
+- [ ] Abre Horas para un tripulante y una fecha con vuelos.
+  - Esperado: Día, quincena, mes, trimestre y año cuadran con los vuelos registrados.
+  - Notas:
+
+- [ ] Mira un tripulante cerca de un límite.
+  - Esperado: El color (ámbar o rojo) y el porcentaje son correctos.
+  - Notas:
+
+- [ ] Abre Dirección → Control de horas.
+  - Esperado: Cada tripulante muestra las mismas horas que en Horas.
+  - Notas:
+
+- [ ] Como piloto, abre Horas.
+  - Esperado: Solo ve sus propias horas.
+  - Notas:
+
+### 9. Programación (Dirección → Programación)
+
+- [ ] Pinta días (VUELO, LIBRE, VACACIONES…) a un tripulante y guarda.
+  - Esperado: Al recargar la página siguen pintados.
+  - Notas:
+
+- [ ] Mira los domingos y festivos.
+  - Esperado: Se ven en rojo.
+  - Notas:
+
+- [ ] Arma un mes que cumpla la regla de descanso.
+  - Esperado: Sale «✔ Cumple el descanso» con los días y periodos.
+  - Notas:
+
+- [ ] Arma un mes que no la cumpla (pocos días libres).
+  - Esperado: Sale «✖ No cumple el descanso» y explica qué falta.
+  - Notas:
+
+- [ ] Usa la propuesta automática.
+  - Esperado: Pide confirmación, todos cumplen el descanso y se conservan las VACACIONES.
+  - Notas:
+
+- [ ] En la hoja Cumplida, cambia un día.
+  - Esperado: El día se marca con «!» y se cuenta como cambio. «Restablecer» lo devuelve.
+  - Notas:
+
+- [ ] Como piloto, abre Mi programación.
+  - Esperado: Ve la programada y la cumplida sin poder cambiarlas.
+  - Notas:
+
+### 10. Reportes Aerocivil (Dirección → Aerocivil → Reportes)
+
+Lo más importante de esta guía: abre cada archivo junto a su plantilla de docs/plantillas y compáralos.
+
+- [ ] Elige un mes con vuelos y mira la vista previa.
+  - Esperado: Vuelos, horas por piloto y programación cumplida coinciden con lo registrado.
+  - Notas:
+
+- [ ] Descarga el Excel de control de vuelos y ábrelo junto a la plantilla.
+  - Esperado: Mismas hojas, columnas, encabezados, fuentes, bordes, logos y totales. Los datos están en su lugar.
+  - Notas:
+
+- [ ] Descarga el Excel de horas de pilotos y compáralo.
+  - Esperado: Igual que la plantilla. Las horas diarias, quincenales y mensuales cuadran.
+  - Notas:
+
+- [ ] Descarga el Excel de programación (programada y cumplida) y compáralo.
+  - Esperado: Igual que la plantilla. Domingos y festivos en rojo; los cambios de la cumplida se distinguen.
+  - Notas:
+
+- [ ] Descarga el PDF de control de vuelos.
+  - Esperado: Página A3 horizontal, legible, sin columnas cortadas, igual que la plantilla.
+  - Notas:
+
+- [ ] Descarga los PDF de horas y de programación cumplida.
+  - Esperado: Página carta horizontal, legible, sin cortes.
+  - Notas:
+
+- [ ] Imprime una página de cada PDF (o mira la vista de impresión).
+  - Esperado: Sale completa en la hoja, sin márgenes raros.
+  - Notas:
+
+- [ ] Mira «Archivo de reportes».
+  - Esperado: Los tres PDF quedan archivados en el mes y se pueden volver a descargar.
+  - Notas:
+
+### 11. Cartas
+
+- [ ] Dirección → Certificaciones: genera la certificación de un piloto para un mes.
+  - Esperado: Membrete de la compañía, destinatario, documento y licencia del piloto. Solo las horas por aeronave (tiempo total). El nombre del piloto lleva «Capt.».
+  - Notas:
+
+- [ ] Cambia el destinatario (varias líneas) y genera otra vez.
+  - Esperado: Cada línea sale en su propio renglón.
+  - Notas:
+
+- [ ] Mira «Certificaciones archivadas».
+  - Esperado: La certificación queda archivada en el mes.
+  - Notas:
+
+- [ ] Aerocivil → Reportes: descarga la carta de estadística del mes.
+  - Esperado: Membrete, destinatario y cifras del mes correctas; se ve bien en A4.
+  - Notas:
+
+### 12. Estadísticas y Bases de datos
+
+- [ ] Aerocivil → Estadísticas: elige un mes.
+  - Esperado: Vuelos, tiempos, visual/instrumentos y combustible cuadran con el mes. Hay tablas por aeronave, tipo de vuelo y tripulante.
+  - Notas:
+
+- [ ] Aerocivil → Bases de datos: recorre las pestañas.
+  - Esperado: Cada tabla muestra sus filas y el número en la pestaña.
+  - Notas:
+
+- [ ] Pulsa «Exportar a Excel» y abre el archivo.
+  - Esperado: Hay una hoja por tabla y los datos se leen bien.
+  - Notas:
+
+### 13. Respaldos y Limpieza (solo administrador)
+
+- [ ] Dirección → Respaldos: escribe una nota y pulsa «Descargar respaldo».
+  - Esperado: Se descarga un archivo .json y aparece en «Respaldos guardados».
+  - Notas:
+
+- [ ] Descarga ese respaldo desde la lista y luego bórralo.
+  - Esperado: Se descarga; al borrarlo pide confirmación y desaparece.
+  - Notas:
+
+- [ ] Dirección → Limpieza: espera a que cargue.
+  - Esperado: Dice «No hay archivos huérfanos.» o muestra la lista. No borres nada si no estás seguro.
+  - Notas:
+
+### 14. Importación de Excel (solo administrador)
+
+Hazla con un archivo de ejemplo y deshazla al final.
+
+- [ ] Aerocivil → Importar Excel: sube un archivo que no sea Excel.
+  - Esperado: Sale «No se pudo leer el archivo».
+  - Notas:
+
+- [ ] Sube un Excel de control de vuelos de ejemplo.
+  - Esperado: Muestra cuántas filas se cargarán y pregunta qué hacer con los tripulantes que no existen.
+  - Notas:
+
+- [ ] Cárgalo.
+  - Esperado: Sale el resumen de lo importado y los vuelos aparecen en Historial.
+  - Notas:
+
+- [ ] Pulsa «Deshacer».
+  - Esperado: Los vuelos importados desaparecen.
+  - Notas:
+
+### 15. Diseño en PC, iPad y iPhone
+
+Revisa cada pantalla principal en los tres equipos (cómo abrirla en iPad o iPhone: ver arriba).
+
+- [ ] PC: recorre todas las pantallas.
+  - Esperado: Nada se ve cortado, montado ni desalineado.
+  - Notas:
+
+- [ ] iPad (vertical y horizontal): recorre las pantallas.
+  - Esperado: Se ve ordenado. Las tablas anchas se desplazan dentro de su recuadro.
+  - Notas:
+
+- [ ] iPhone: abre el menú con el botón «Menú» y navega.
+  - Esperado: El menú se abre y se cierra al elegir una opción.
+  - Notas:
+
+- [ ] iPhone: registra un vuelo completo.
+  - Esperado: Los campos y botones se pueden tocar sin hacer zoom y el teclado no tapa lo importante.
+  - Notas:
+
+- [ ] iPhone: abre Programación y Reportes.
+  - Esperado: Se pueden usar (con desplazamiento lateral dentro de la tabla, no de toda la página).
+  - Notas:
+
+- [ ] Revisa los colores de alerta (verde, ámbar, rojo).
+  - Esperado: Se distinguen bien, también con el brillo bajo.
+  - Notas:
+
+### 16. Flujo completo de un mes típico
+
+Con los datos de prueba (tripulantes PRUEBA y HK900/HK901), en un mes de prueba. Es el recorrido real de cada mes.
+
+- [ ] Programa el mes (propuesta automática y ajustes).
+  - Esperado: Todos cumplen el descanso.
+  - Notas:
+
+- [ ] Registra 5 o 6 vuelos en días distintos, uno de ellos cruzando la medianoche.
+  - Esperado: Cada vuelo marca VUELO en la programación.
+  - Notas:
+
+- [ ] Revisa Horas y Control de horas.
+  - Esperado: Las horas cuadran con los vuelos.
+  - Notas:
+
+- [ ] Ajusta la programación cumplida (un día cambiado).
+  - Esperado: El cambio queda marcado con «!».
+  - Notas:
+
+- [ ] Genera los 3 Excel y los 3 PDF del mes.
+  - Esperado: Todo cuadra entre sí y con la plantilla.
+  - Notas:
+
+- [ ] Genera una certificación y la carta de estadística.
+  - Esperado: Las cifras coinciden con los reportes.
+  - Notas:
+
+- [ ] Haz un respaldo al terminar.
+  - Esperado: Queda guardado en el servidor.
+  - Notas:
+
+### 17. Claridad de los textos
+
+- [ ] Lee los mensajes de error y de confirmación que viste en la prueba.
+  - Esperado: Dicen qué pasó y qué hacer, en palabras sencillas.
+  - Notas:
+
+- [ ] Lee los títulos y botones.
+  - Esperado: Usan los términos de la compañía y de la Aerocivil. Anota los que cambiarías.
+  - Notas:
+
+## Al terminar
+
+Pasa a Duvan o a Claude los pasos con ❌ y sus notas (con captura de pantalla si se puede). Los
+errores que encuentra la prueba automática quedan en **HALLAZGOS.md**, en esta misma carpeta.

@@ -27,6 +27,13 @@ coverage
 # Proyecto
 .env*
 !.env.example
+!.env.e2e.example
+# Prueba E2E (Playwright): informe, capturas y sesiones guardadas
+playwright-report/
+test-results/
+e2e/.sesiones/
+e2e/.generado/
+informe-e2e/
 graphify-out/
 Reporte de Vuelos/
 docs/referencia/
