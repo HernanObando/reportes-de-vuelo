@@ -496,6 +496,44 @@ Con los datos de prueba (tripulantes PRUEBA y HK900/HK901), en un mes de prueba.
   - Esperado: Usan los términos de la compañía y de la Aerocivil. Anota los que cambiarías.
   - Notas:
 
+### 18. Funciones de paridad (Fase 9.2b)
+
+- [ ] Como director, abre Dirección → Tablero de operaciones.
+  - Esperado: Arriba salen los indicadores del mes (vuelos, tiempo total, tiempo de vuelo, tripulantes en ámbar/rojo y aeronaves con servicio próximo/vencido) y las alertas de horas.
+  - Notas:
+
+- [ ] En los indicadores, cambia el mes a uno con vuelos.
+  - Esperado: Las cifras de vuelos y tiempos coinciden con las del Historial de ese mes.
+  - Notas:
+
+- [ ] En «Alertas de horas», toca el nombre de alguien (si hay alertas).
+  - Esperado: Abre su panel de Horas a la fecha de hoy y los límites coinciden. Sin alertas, dice que nadie llega al 50 %.
+  - Notas:
+
+- [ ] En Control de horas, baja a «Horas por aeronave» y cambia el periodo.
+  - Esperado: La flota suma cada vuelo una vez; la tabla por piloto cuenta a piloto y copiloto.
+  - Notas:
+
+- [ ] En Historial, filtra por mes y aeronave y toca «Exportar a Excel».
+  - Esperado: El Excel trae solo esos vuelos, con los tiempos como HH:MM que se pueden sumar.
+  - Notas:
+
+- [ ] Abre Dirección → Documentos y usa los filtros de mes, aeronave, tripulante y tipo.
+  - Esperado: Salen los documentos de vuelos, mantenimiento y certificados que cumplen los filtros.
+  - Notas:
+
+- [ ] En Documentos, toca «Ver» y «Descargar» en uno.
+  - Esperado: Ver abre el archivo en otra pestaña y Descargar lo guarda con su nombre. No hay forma de borrar desde aquí.
+  - Notas:
+
+- [ ] Entra como piloto.
+  - Esperado: No tiene Dirección ni Documentos, y «Mis vuelos» no tiene «Exportar a Excel».
+  - Notas:
+
+- [ ] iPad o iPhone: revisa el Tablero y Documentos.
+  - Esperado: Se pueden usar (las tablas se desplazan de lado dentro de su recuadro).
+  - Notas:
+
 ## Al terminar
 
 Pasa a Duvan o a Claude los pasos con ❌ y sus notas (con captura de pantalla si se puede). Los
