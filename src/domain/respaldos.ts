@@ -105,8 +105,6 @@ export const BUCKETS_A_REVISAR = [
   'respaldos',
 ] as const
 
-export type BucketRevisable = (typeof BUCKETS_A_REVISAR)[number]
-
 /** Un archivo de Storage con lo que dice el listado del bucket. */
 export interface ObjetoDeStorage {
   bucket: string

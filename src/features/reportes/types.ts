@@ -4,7 +4,6 @@ import type { VueloParaEstadistica } from '@/domain/cartas'
 import type { HorasImportadasDia } from '@/domain/horas'
 import type { ArchivoLeido, CatalogosDeImportacion } from '@/domain/importacion'
 import type { TipoDeArchivo } from '@/domain/importacionLectura'
-import type { ObjetoDeStorage } from '@/domain/respaldos'
 
 /** Filas por página al leer de la base (el máximo de la API de Supabase es 1000). */
 export const TAMANO_PAGINA_API = 1000
@@ -53,9 +52,6 @@ export interface ResultadoDeRespaldo {
   errorAlGuardar: string | null
   respaldo: Respaldo | null
 }
-
-/** Archivo huérfano listo para mostrar. */
-export type ArchivoHuerfano = ObjetoDeStorage
 
 export interface ResultadoDeLimpieza {
   borrados: number

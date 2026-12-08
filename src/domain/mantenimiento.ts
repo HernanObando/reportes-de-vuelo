@@ -15,9 +15,6 @@ import {
 /** Intervalos de servicio permitidos: 50 h y 100 h, en minutos. */
 export const INTERVALOS_SERVICIO_MIN = [50 * 60, 100 * 60] as const
 
-/** Ámbar cuando falta menos de esta fracción del intervalo (vista de mantenimiento: `rem < lim*.1`). */
-export const FRACCION_AVISO_SERVICIO = 0.1
-
 export interface AeronaveParaMantenimiento {
   horasInicialesMin: number
   /** Horas totales de la aeronave en el último servicio (o al darla de alta). */
@@ -65,7 +62,7 @@ export function situacionDeMantenimiento(
   const desdeServicioMin = totalMin - aeronave.servicioBaseMin
   const limite = aeronave.intervaloServicioMin
   const restanteMin = limite - desdeServicioMin
-  // restante < 10 % del límite, comparado con enteros: restante × 10 < límite.
+  // restante < 10 % del límite, comparado con enteros: restante × 10 < límite (prototipo: `rem < lim*.1`).
   const estado: EstadoMantenimiento =
     restanteMin < 0 ? 'rojo' : restanteMin * 10 < limite ? 'ambar' : 'verde'
   return {
