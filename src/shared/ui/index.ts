@@ -6,7 +6,6 @@ export { CampoSeleccion, CampoTexto, Casilla, type OpcionSeleccion } from './Cam
 export { Dialogo } from './Dialogo'
 export { DialogoConfirmacion } from './DialogoConfirmacion'
 export { EncabezadoPagina } from './EncabezadoPagina'
-export { EnConstruccion } from './EnConstruccion'
 export { Cargando, EstadoVacio, MensajeError } from './Estados'
 export { InsigniaAlerta, type NivelAlerta } from './InsigniaAlerta'
 export { ProveedorAvisos } from './ProveedorAvisos'
