@@ -48,6 +48,22 @@ const TITULO_DE_RUTA: Record<string, string> = {
   '/configuracion': 'Configuración',
 }
 
+// Las páginas se cargan en diferido (src/app/paginas.ts). Se descargan una vez antes de empezar: así
+// la primera prueba de cada módulo no gasta su espera en transformar el código.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/features/aerocivil'),
+    import('@/features/configuracion'),
+    import('@/features/direccion'),
+    import('@/features/horas'),
+    import('@/features/mantenimiento'),
+    import('@/features/programacion'),
+    import('@/features/reportes'),
+    import('@/features/tripulacion'),
+    import('@/features/vuelos'),
+  ])
+})
+
 beforeEach(() => {
   controlSimulado.reiniciar()
   controlSimulado.sembrar('aeronaves', [
