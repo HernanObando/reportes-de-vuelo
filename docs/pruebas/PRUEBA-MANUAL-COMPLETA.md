@@ -207,7 +207,7 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
   - Notas:
 
 - [ ] En el iPhone, borra los minutos de una hora y borra una vez más; copia 13:30 y pégalo en cualquiera de las dos partes; luego prueba 25 en las horas y 75 en los minutos.
-  - Esperado: Al borrar con los minutos vacíos vuelve a las horas. Lo pegado queda 13 : 30. Salen «La hora va de 00 a 23» y «Los minutos van de 00 a 59».
+  - Esperado: Al borrar con los minutos vacíos vuelve a las horas sin seleccionarlas, y cada borrado quita un solo número. Lo pegado queda 13 : 30. Salen «La hora va de 00 a 23» y «Los minutos van de 00 a 59».
   - Notas:
 
 - [ ] Llena el combustible en libras y en galones.

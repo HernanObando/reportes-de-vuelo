@@ -47,12 +47,22 @@ test('registrar vuelo: tiempos en dos partes, salto solo, borrado y pegado', asy
   await page.keyboard.type('00')
   await esperarTiempo(page, 'Hora encendido', '10:00')
 
-  // Borrar en los minutos vacíos regresa a las horas.
+  // Borrar en los minutos vacíos regresa a las horas, con el cursor al final y sin seleccionar.
   await page.keyboard.press('Backspace')
   await page.keyboard.press('Backspace')
   await page.keyboard.press('Backspace')
   await expect(encendido.horas).toBeFocused()
+  await expect(encendido.horas).toHaveValue('10')
+  // Desde ahí cada borrado quita solo el último número.
+  await page.keyboard.press('Backspace')
+  await expect(encendido.horas).toHaveValue('1')
+  await page.keyboard.press('Backspace')
+  await expect(encendido.horas).toHaveValue('')
+  await page.keyboard.type('0900')
+  await esperarTiempo(page, 'Hora encendido', '09:00')
+
   // Al entrar a una parte con valor se selecciona: lo nuevo lo reemplaza.
+  await encendido.horas.tap()
   await page.keyboard.type('0800')
   await esperarTiempo(page, 'Hora encendido', '08:00')
 

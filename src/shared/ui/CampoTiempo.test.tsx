@@ -45,7 +45,17 @@ function teclear(teclas: string) {
   }
 }
 
-const borrar = (parte: HTMLElement) => fireEvent.keyDown(parte, { key: 'Backspace' })
+/** Pulsa «borrar» en lo que tenga el foco, como el navegador: lo seleccionado o el número anterior. */
+function borrar() {
+  const input = document.activeElement as HTMLInputElement
+  if (!fireEvent.keyDown(input, { key: 'Backspace' })) return
+  const hasta = input.selectionEnd ?? input.value.length
+  let desde = input.selectionStart ?? hasta
+  if (desde === hasta) desde = Math.max(0, desde - 1)
+  fireEvent.change(input, {
+    target: { value: input.value.slice(0, desde) + input.value.slice(hasta) },
+  })
+}
 
 describe('CampoTiempo [HH] : [MM] (H-04)', () => {
   it('es una casilla con dos partes de solo números, dos puntos fijos y ningún botón propio', () => {
@@ -135,15 +145,31 @@ describe('CampoTiempo [HH] : [MM] (H-04)', () => {
     expect(cambios).toEqual([])
   })
 
-  it('borrar en los minutos vacíos regresa a las horas', () => {
-    const { horas, minutos } = montar('duracion', { inicial: '10:30' })
+  it('borrar en los minutos vacíos regresa a las horas, y de ahí quita un número cada vez', () => {
+    const { horas, minutos } = montar('duracion', { inicial: '1250:30' })
     enfocar(minutos)
-    expect(borrar(minutos)).toBe(true) // con contenido, borra normal
+    borrar() // los minutos, que estaban seleccionados
+    expect(minutos).toHaveValue('')
     expect(minutos).toHaveFocus()
-    fireEvent.change(minutos, { target: { value: '' } })
-    expect(borrar(minutos)).toBe(false)
+    borrar() // vuelve a las horas, sin tocarlas
     expect(horas).toHaveFocus()
-    expect(horas).toHaveValue('10')
+    expect(horas).toHaveValue('1250')
+    expect([horas.selectionStart, horas.selectionEnd]).toEqual([4, 4])
+    for (const queda of ['125', '12', '1', '']) {
+      borrar()
+      expect(horas).toHaveValue(queda)
+    }
+  })
+
+  it('después de volver borrando, entrar a las horas otra vez sí las selecciona', () => {
+    const { horas, minutos } = montar('hora', { inicial: '10:' })
+    enfocar(minutos)
+    borrar()
+    expect([horas.selectionStart, horas.selectionEnd]).toEqual([2, 2])
+    expect(fireEvent.mouseUp(horas)).toBe(true) // un clic mueve el cursor con normalidad
+    salir()
+    enfocar(horas)
+    expect([horas.selectionStart, horas.selectionEnd]).toEqual([0, 2])
   })
 
   it('al entrar a una parte con valor se selecciona su contenido', () => {

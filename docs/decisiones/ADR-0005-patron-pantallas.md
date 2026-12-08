@@ -148,8 +148,9 @@ agradó. Como nadie tiene que escribir «:», sirve el teclado numérico (`input
   react-hook-form se conecta con `Controller`, no con `register`.
 - **Horas del día:** al segundo dígito de la hora el foco pasa a los minutos. **Duraciones:** se pasa tocando
   los minutos, o con Tab, «:», «.», «,» o Enter.
-- Borrar en los minutos vacíos regresa a las horas; al entrar a una parte se selecciona su contenido; pegar un
-  tiempo completo lo reparte; al salir de la casilla se completa con ceros.
+- Borrar en los minutos vacíos regresa a las horas con el cursor al final y sin seleccionar: cada borrado
+  quita solo el último número. Al entrar a una parte de cualquier otra forma se selecciona su contenido.
+- Pegar un tiempo completo lo reparte; al salir de la casilla se completa con ceros.
 - **Accesibilidad:** la casilla es un grupo con la etiqueta; cada parte se llama «<etiqueta>, horas» o
   «…, minutos» y describe el valor («10 horas 0 minutos»), la ayuda y el error. El foco se ve en la casilla.
 - Una hora o unos minutos fuera de rango se avisan al salir de la casilla, sin esperar a guardar; el error del

@@ -78,6 +78,8 @@ export function CampoTiempo({
   const horasRef = useRef<HTMLInputElement | null>(null)
   const minutosRef = useRef<HTMLInputElement | null>(null)
   const recienEnfocado = useRef(false)
+  /** Se vuelve a las horas borrando: no se seleccionan. */
+  const volviendoAlBorrar = useRef(false)
   const [escribiendo, setEscribiendo] = useState(false)
   // Sin dependencias: react-hook-form puede olvidar la ref al reiniciar el formulario.
   useImperativeHandle(ref, () => horasRef.current as HTMLInputElement)
@@ -150,6 +152,7 @@ export function CampoTiempo({
       evento.preventDefault()
     } else if (evento.key === 'Backspace' && evento.currentTarget.value === '') {
       evento.preventDefault()
+      volviendoAlBorrar.current = true
       horasRef.current?.focus()
     }
   }
@@ -167,6 +170,13 @@ export function CampoTiempo({
     const input = evento.target
     const valor = input.value
     setEscribiendo(true)
+    if (volviendoAlBorrar.current) {
+      // Cursor al final, para que cada borrado quite solo el último número.
+      volviendoAlBorrar.current = false
+      recienEnfocado.current = false
+      input.setSelectionRange(valor.length, valor.length)
+      return
+    }
     input.select()
     recienEnfocado.current = valor !== ''
     // Safari de iOS puede quitar la selección después del toque: se repite si no han escrito.
