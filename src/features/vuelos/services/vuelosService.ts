@@ -282,6 +282,30 @@ export async function listarVuelos(mes: string | null): Promise<VueloGuardado[]>
   return ((data ?? []) as unknown as FilaVuelo[]).map(deFilaVuelo)
 }
 
+/**
+ * Todos los vuelos de un mes ("AAAA-MM") o de todos (null), por páginas: la exportación no
+ * puede quedarse en las primeras MAXIMO_FILAS_API filas.
+ */
+export async function listarTodosLosVuelos(mes: string | null): Promise<VueloGuardado[]> {
+  const filas: FilaVuelo[] = []
+  for (let desde = 0; ; desde += MAXIMO_FILAS_API) {
+    let consulta = supabase.from('vuelos').select(COLUMNAS_VUELO)
+    if (mes) {
+      const limites = limitesDelMes(mes)
+      consulta = consulta.gte('fecha', limites.desde).lte('fecha', limites.hasta)
+    }
+    const { data, error } = await consulta
+      .order('fecha', { ascending: false })
+      .order('hora_encendido', { ascending: false })
+      .order('id')
+      .range(desde, desde + MAXIMO_FILAS_API - 1)
+    if (error) throw aErrorDeDatos(error)
+    const pagina = (data ?? []) as unknown as FilaVuelo[]
+    filas.push(...pagina)
+    if (pagina.length < MAXIMO_FILAS_API) return filas.map(deFilaVuelo)
+  }
+}
+
 /** Documentos de un vuelo. */
 export async function listarAdjuntosDeVuelo(vueloId: string): Promise<AdjuntoDeVuelo[]> {
   const { data, error } = await supabase

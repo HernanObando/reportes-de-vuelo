@@ -11,6 +11,7 @@ interface PaginaDeListaProps {
   subtitulo?: ReactNode
   rutaBase: string
   conFiltroTripulante: boolean
+  conExportacion?: boolean
 }
 
 /** Carga flota y tripulación y muestra la lista de vuelos con su encabezado. */
@@ -19,6 +20,7 @@ export function PaginaDeLista({
   subtitulo,
   rutaBase,
   conFiltroTripulante,
+  conExportacion,
 }: PaginaDeListaProps) {
   const hoy = useHoy()
   const aeronaves = useAeronaves()
@@ -46,6 +48,7 @@ export function PaginaDeLista({
           rutaBase={rutaBase}
           conFiltroTripulante={conFiltroTripulante}
           nombreDeLaLista={titulo}
+          conExportacion={conExportacion}
         />
       )}
     </>

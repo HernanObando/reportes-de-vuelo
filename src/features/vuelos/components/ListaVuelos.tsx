@@ -9,6 +9,7 @@ import {
 import { formatearDuracion } from '@/domain/tiempos'
 import type { Aeronave } from '@/features/mantenimiento'
 import {
+  Boton,
   Cargando,
   CampoSeleccion,
   CampoTexto,
@@ -19,6 +20,7 @@ import {
 } from '@/shared/ui'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
+import { useExportarHistorial } from '../hooks/useExportarHistorial'
 import { useVuelos } from '../hooks/useVuelos'
 import { MAXIMO_FILAS_API, TIPOS_VUELO, type TripulanteDelDirectorio } from '../types'
 import { etiquetaTipoVuelo } from './formato'
@@ -34,6 +36,8 @@ interface ListaVuelosProps {
   /** El piloto ve solo sus vuelos (RLS): no necesita filtrar por tripulante. */
   conFiltroTripulante: boolean
   nombreDeLaLista: string
+  /** Botón «Exportar a Excel» con los filtros elegidos (solo el historial). */
+  conExportacion?: boolean
 }
 
 /** Lista de vuelos con filtros (mes, aeronave, tripulante, tipo) y totales del filtro. */
@@ -44,9 +48,11 @@ export function ListaVuelos({
   rutaBase,
   conFiltroTripulante,
   nombreDeLaLista,
+  conExportacion = false,
 }: ListaVuelosProps) {
   const [filtro, setFiltro] = useState<FiltroVuelos>({ ...FILTRO_VUELOS_VACIO, mes: mesInicial })
   const consulta = useVuelos(filtro.mes === '' ? null : filtro.mes)
+  const exportacion = useExportarHistorial()
   const cambiar = (cambios: Partial<FiltroVuelos>) => setFiltro((f) => ({ ...f, ...cambios }))
 
   const matricula = (id: string) => aeronaves.find((a) => a.id === id)?.matricula ?? '—'
@@ -119,6 +125,23 @@ export function ListaVuelos({
               Se muestran los primeros {MAXIMO_FILAS_API} vuelos. Elige un mes para ver el resto.
             </p>
           )}
+          {conExportacion && vuelos.length > 0 && (
+            <p>
+              <Boton
+                variante="secundario"
+                disabled={exportacion.isPending}
+                onClick={() =>
+                  exportacion.mutate({
+                    filtro,
+                    textos: { matricula, nombre, tipo: etiquetaTipoVuelo },
+                  })
+                }
+              >
+                {exportacion.isPending ? 'Generando…' : 'Exportar a Excel'}
+              </Boton>
+            </p>
+          )}
+          {exportacion.isError && <MensajeError mensaje={mensajeDeError(exportacion.error)} />}
           {vuelos.length === 0 ? (
             <EstadoVacio titulo="No hay vuelos con estos filtros." />
           ) : (
