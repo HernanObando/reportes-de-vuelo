@@ -4,6 +4,8 @@ import {
   perteneceAlPeriodo,
   rangosDePeriodos,
   resumenDeHoras,
+  pilotosPorAeronave,
+  tiempoDeLaFlota,
   tiempoPorAeronave,
   ventanaDeHoras,
   type VueloParaPanel,
@@ -229,5 +231,67 @@ describe('trimestre móvil mes a mes', () => {
     expect(p.meses[4].trimestreMin).toBe(p.acumulados.trimestre)
     expect(p.meses[4].trimestreMin).toBe(1090)
     expect(p.meses[4].evaluacionTrimestre.limiteMin).toBe(16200)
+  })
+})
+
+describe('horas por aeronave de la flota (F7)', () => {
+  const vuelos = [
+    vuelo('2026-05-02', 'ana', 60, { copilotoId: 'beto' }),
+    vuelo('2026-05-03', 'beto', 100, { aeronaveId: 'av-901' }),
+    vuelo('2026-04-30', 'ana', 500),
+  ]
+  const tripulantes = [
+    { id: 'beto', nombre: 'Beto' },
+    { id: 'ana', nombre: 'Ana' },
+    { id: 'caro', nombre: 'Caro' },
+  ]
+
+  it('cuenta cada vuelo una vez, solo en el periodo, y ordena por tiempo total', () => {
+    expect(tiempoDeLaFlota(vuelos, 'mes', '2026-05-20')).toEqual({
+      filas: [
+        { aeronaveId: 'av-901', totalMin: 100, vueloMin: 90 },
+        { aeronaveId: 'av-900', totalMin: 60, vueloMin: 50 },
+      ],
+      totalMin: 160,
+      vueloMin: 140,
+    })
+    expect(tiempoDeLaFlota(vuelos, 'dia', '2026-05-20').filas).toEqual([])
+  })
+
+  it('piloto por aeronave: cuenta al copiloto, omite a quien no voló y ordena por nombre', () => {
+    const filas = pilotosPorAeronave(
+      tripulantes,
+      vuelos,
+      [importada('caro', '2026-02-10', 30)],
+      'mes',
+      '2026-05-20',
+    )
+    expect(filas).toEqual([
+      {
+        tripulanteId: 'ana',
+        nombre: 'Ana',
+        porAeronave: { 'av-900': 60 },
+        importadoMin: 0,
+        totalMin: 60,
+      },
+      {
+        tripulanteId: 'beto',
+        nombre: 'Beto',
+        porAeronave: { 'av-900': 60, 'av-901': 100 },
+        importadoMin: 0,
+        totalMin: 160,
+      },
+    ])
+  })
+
+  it('las horas importadas van en su propia columna', () => {
+    const [caro] = pilotosPorAeronave(
+      [{ id: 'caro', nombre: 'Caro' }],
+      [],
+      [importada('caro', '2026-05-10', 30)],
+      'mes',
+      '2026-05-20',
+    )
+    expect(caro).toMatchObject({ porAeronave: {}, importadoMin: 30, totalMin: 30 })
   })
 })

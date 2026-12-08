@@ -187,3 +187,9 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.subtitulo {
+  margin: var(--espacio-4) 0 var(--espacio-2);
+  color: var(--color-marino);
+  font-size: 1rem;
+}

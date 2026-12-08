@@ -230,3 +230,82 @@ export function tiempoPorAeronave(
     vueloMin: filas.reduce((suma, f) => suma + (f.vueloMin ?? 0), 0),
   }
 }
+
+export interface TiempoDeLaFlota {
+  filas: { aeronaveId: string; totalMin: number; vueloMin: number }[]
+  totalMin: number
+  vueloMin: number
+}
+
+/**
+ * Tiempo de cada aeronave de la flota en un periodo (Fase 9.2b, paridad F7). Cada vuelo cuenta
+ * una sola vez, tenga o no copiloto; las horas importadas no traen aeronave y no entran.
+ * Orden: más tiempo total primero.
+ */
+export function tiempoDeLaFlota(
+  vuelos: readonly VueloParaPanel[],
+  periodo: PeriodoLimite,
+  referencia: string,
+): TiempoDeLaFlota {
+  const porAeronave = new Map<string, TiempoDeLaFlota['filas'][number]>()
+  for (const v of vuelos) {
+    if (!perteneceAlPeriodo(v.fecha, periodo, referencia)) continue
+    const fila = porAeronave.get(v.aeronaveId) ?? {
+      aeronaveId: v.aeronaveId,
+      totalMin: 0,
+      vueloMin: 0,
+    }
+    fila.totalMin += v.tiempoTotalMin
+    fila.vueloMin += v.tiempoVueloMin
+    porAeronave.set(v.aeronaveId, fila)
+  }
+  const filas = [...porAeronave.values()].sort(
+    (a, b) => b.totalMin - a.totalMin || a.aeronaveId.localeCompare(b.aeronaveId),
+  )
+  return {
+    filas,
+    totalMin: filas.reduce((suma, f) => suma + f.totalMin, 0),
+    vueloMin: filas.reduce((suma, f) => suma + f.vueloMin, 0),
+  }
+}
+
+export interface FilaPilotoPorAeronave {
+  tripulanteId: string
+  nombre: string
+  /** Tiempo total por aeronave (solo las que voló). */
+  porAeronave: Record<string, number>
+  importadoMin: number
+  totalMin: number
+}
+
+/**
+ * Tabla piloto × aeronave de un periodo, con la misma cuenta de `tiempoPorAeronave`. Solo
+ * salen los tripulantes con tiempo en el periodo, por nombre.
+ */
+export function pilotosPorAeronave(
+  tripulantes: readonly { id: string; nombre: string }[],
+  vuelos: readonly VueloParaPanel[],
+  importadas: readonly HorasImportadasDia[],
+  periodo: PeriodoLimite,
+  referencia: string,
+): FilaPilotoPorAeronave[] {
+  const filas: FilaPilotoPorAeronave[] = []
+  for (const t of tripulantes) {
+    const tiempos = tiempoPorAeronave(t.id, vuelos, importadas, periodo, referencia)
+    if (tiempos.totalMin === 0) continue
+    const porAeronave: Record<string, number> = {}
+    let importadoMin = 0
+    for (const f of tiempos.filas) {
+      if (f.aeronaveId === null) importadoMin = f.totalMin
+      else porAeronave[f.aeronaveId] = f.totalMin
+    }
+    filas.push({
+      tripulanteId: t.id,
+      nombre: t.nombre,
+      porAeronave,
+      importadoMin,
+      totalMin: tiempos.totalMin,
+    })
+  }
+  return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}

@@ -467,6 +467,20 @@ describe('Control de horas', () => {
   })
 })
 
+describe('Control de horas: horas por aeronave', () => {
+  it('muestra la flota y la tabla piloto × aeronave del periodo elegido', async () => {
+    renderizar(`/direccion/horas?fecha=${REF}`)
+    const flota = await screen.findByRole('table', { name: 'Tiempo de la flota por aeronave' })
+    expect(within(flota).getByRole('row', { name: /HK900/ })).toBeInTheDocument()
+    expect(within(flota).getByRole('row', { name: /Total de la flota/ })).toBeInTheDocument()
+    const cruzada = screen.getByRole('table', { name: 'Tiempo por piloto y aeronave' })
+    expect(within(cruzada).getByRole('columnheader', { name: 'HK900' })).toBeInTheDocument()
+    expect(within(cruzada).queryByText('Víctor Retirado')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Periodo'), { target: { value: 'anio' } })
+    expect(screen.getByText(/Del 01\/01\/2026 al 31\/12\/2026/)).toBeInTheDocument()
+  })
+})
+
 describe('Horas: porcentaje hacia abajo y estado exacto', () => {
   it('80,99 % se ve como 80 % y 99,98 % como 99 % pero sigue ámbar, no rojo', async () => {
     // Mes de 5399 min (89:59 de 90:00): 99,98 %. Un solo vuelo largo basta para la prueba.

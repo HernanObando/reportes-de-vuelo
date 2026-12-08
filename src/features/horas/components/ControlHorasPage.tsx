@@ -19,6 +19,7 @@ import { useControlDeHoras } from '../hooks/useCalculosDeHoras'
 import { useDatosDeHoras } from '../hooks/useDatosDeHoras'
 import { useTripulantesDeHoras } from '../hooks/useTripulantesDeHoras'
 import { ETIQUETA_PERIODO, porcentajeEntero, textoNivel } from './formato'
+import { HorasPorAeronave } from './HorasPorAeronave'
 import estilos from './horas.module.css'
 import type { TripulanteDeHoras } from '../types'
 
@@ -142,21 +143,30 @@ export function ControlHorasPage() {
   }
 
   return (
-    <Tarjeta titulo="Control de horas">
-      <div className={estilos.controles}>
-        <CampoTexto
-          etiqueta="Fecha de referencia"
-          type="date"
-          value={fechaEscrita}
-          onChange={(e) => setFechaEscrita(e.target.value)}
-          error={referencia ? undefined : 'Escribe una fecha válida.'}
+    <>
+      <Tarjeta titulo="Control de horas">
+        <div className={estilos.controles}>
+          <CampoTexto
+            etiqueta="Fecha de referencia"
+            type="date"
+            value={fechaEscrita}
+            onChange={(e) => setFechaEscrita(e.target.value)}
+            error={referencia ? undefined : 'Escribe una fecha válida.'}
+          />
+        </div>
+        <p className={estilos.nota}>
+          Pilotos y copilotos activos. Haz clic en un nombre para ver su panel de horas. El estado
+          es el del límite más exigido.
+        </p>
+        {contenido}
+      </Tarjeta>
+      {!fallida && referencia && !tripulantes.cargando && datos.data && (
+        <HorasPorAeronave
+          tripulantes={tripulantes.lista ?? SIN_TRIPULANTES}
+          datos={datos.data}
+          referencia={referencia}
         />
-      </div>
-      <p className={estilos.nota}>
-        Pilotos y copilotos activos. Haz clic en un nombre para ver su panel de horas. El estado es
-        el del límite más exigido.
-      </p>
-      {contenido}
-    </Tarjeta>
+      )}
+    </>
   )
 }
