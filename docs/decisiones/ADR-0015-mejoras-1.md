@@ -1,6 +1,6 @@
 # ADR-0015 — Mejoras 1: hora en el encabezado, íconos, aeropuertos escritos y faltante de servicio
 
-Estado: aceptada, **pendiente de la prueba manual de Darío**. Sigue [ADR-0005](ADR-0005-patron-pantallas.md). Cuatro
+Estado: aceptada y **probada por Darío** (reloj en iPad e iPhone reales y ajuste de horas de servicio). Sigue [ADR-0005](ADR-0005-patron-pantallas.md). Cuatro
 mejoras pedidas por Darío.
 
 ## A) Fecha y hora en el encabezado
@@ -104,7 +104,6 @@ Con la cuenta de piloto de prueba, `anon` y un usuario sin rol, en un bloque que
 
 ## Pendiente
 
-- La prueba manual de Darío.
 - El `<datalist>` nativo se ve distinto en cada navegador; en iPhone/iPad se despliega como lista del sistema. Si no
   gusta, se cambia por una lista propia.
 

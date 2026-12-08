@@ -6,18 +6,24 @@ la app actual. No se implementó nada: lo que dice **FALTA** espera decisión.
 Estados: **igual** · **mejorada** · **cambiada** (por decisión, con su ADR) · **descartada** (con la razón) ·
 **FALTA** (no está en la app y no encontré una decisión que lo descarte).
 
-## Lo que FALTA (necesita decisión de Darío)
+## Decisiones de Darío (8 de diciembre de 2026)
 
-| N.º | Función del prototipo                                                    | Qué hay hoy en su lugar                                                                                                   |
-| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| F1  | Fila de indicadores del mes en todas las pantallas (`kpis`)              | Los vuelos y horas del mes se ven en Estadísticas; las alertas de mantenimiento, en Mantenimiento                         |
-| F2  | Historial: selección múltiple para eliminar varios vuelos (`delSel`)     | Se elimina un vuelo a la vez, desde su detalle                                                                            |
-| F3  | Historial: exportar a CSV (`exportar`)                                   | Bases de datos exporta a Excel (todos los vuelos, sin los filtros del Historial)                                          |
-| F4  | Reporte de operaciones por rango de fechas, imprimible y CSV (`repBody`) | Estadísticas va por mes; el Historial filtra por mes                                                                      |
-| F5  | Pantalla «Documentos»: todos los adjuntos y la biblioteca (`dirv.docs`)  | Cada adjunto se ve en su vuelo, servicio o tripulante; certificaciones y reportes tienen su propia lista                  |
-| F6  | Horas: aviso arriba con todas las alertas de todos (`horasPanel`)        | Control de horas resalta en ámbar y rojo y permite ordenar                                                                |
-| F7  | Horas: tiempo por aeronave de toda la flota y matriz piloto × aeronave   | El panel de cada piloto trae su tiempo por aeronave; Estadísticas, el de la flota en el mes (no año/total)                |
-| F8  | Restaurar un respaldo (`restaurar`, `restArch`)                          | No implementado: pendiente de Duvan ([ADR-0013](../decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md)) |
+- **F2 (eliminar varios vuelos a la vez): descartada.** Borrar uno por uno es más seguro y trazable.
+- **F4 (reporte por rango de fechas): descartada por ahora.** Se reporta por mes calendario; se podrá agregar
+  más adelante.
+- **F1, F3, F5, F6 y F7: aprobadas** (Fase 9.2b). F3 se hace en Excel, no en CSV.
+- **F8 (restaurar un respaldo): pendiente de Duvan.**
+
+## Lo que FALTA
+
+| N.º | Función del prototipo                                                   | Qué hay hoy en su lugar                                                                                                   |
+| --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| F1  | Fila de indicadores del mes en todas las pantallas (`kpis`)             | Los vuelos y horas del mes se ven en Estadísticas; las alertas de mantenimiento, en Mantenimiento                         |
+| F3  | Historial: exportar a CSV (`exportar`)                                  | Bases de datos exporta a Excel (todos los vuelos, sin los filtros del Historial)                                          |
+| F5  | Pantalla «Documentos»: todos los adjuntos y la biblioteca (`dirv.docs`) | Cada adjunto se ve en su vuelo, servicio o tripulante; certificaciones y reportes tienen su propia lista                  |
+| F6  | Horas: aviso arriba con todas las alertas de todos (`horasPanel`)       | Control de horas resalta en ámbar y rojo y permite ordenar                                                                |
+| F7  | Horas: tiempo por aeronave de toda la flota y matriz piloto × aeronave  | El panel de cada piloto trae su tiempo por aeronave; Estadísticas, el de la flota en el mes (no año/total)                |
+| F8  | Restaurar un respaldo (`restaurar`, `restArch`)                         | No implementado: pendiente de Duvan ([ADR-0013](../decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md)) |
 
 ## Pantallas
 
@@ -35,7 +41,7 @@ Estados: **igual** · **mejorada** · **cambiada** (por decisión, con su ADR) �
 | Tarjeta por aeronave con barra               | `/mantenimiento` (tabla con estado en texto) | cambiada ([ADR-0005](../decisiones/ADR-0005-patron-pantallas.md), [ADR-0015](../decisiones/ADR-0015-mejoras-1.md)) |
 | Registrar servicio e historial de servicios  | `/mantenimiento/:aeronaveId`                 | mejorada ([ADR-0008](../decisiones/ADR-0008-servicios-y-combustible.md): editar y eliminar)                        |
 | Historial de vuelos                          | `/historial` y `/mis-vuelos`                 | mejorada (filtros, totales y detalle)                                                                              |
-| Selección múltiple y eliminar                | `/historial/:id` (uno a uno)                 | **FALTA** la selección múltiple (F2)                                                                               |
+| Selección múltiple y eliminar                | `/historial/:id` (uno a uno)                 | descartada: borrar uno por uno es más seguro y trazable (F2)                                                       |
 | Exportar CSV                                 | —                                            | **FALTA** (F3)                                                                                                     |
 | Dirección protegida con código de 4 dígitos  | Inicio de sesión y rol                       | cambiada ([ADR-0002](../decisiones/ADR-0002-base-de-datos.md), decisión 6)                                         |
 | Configuración: alta y baja de aeronaves      | `/mantenimiento` (admin)                     | cambiada ([ADR-0005](../decisiones/ADR-0005-patron-pantallas.md), Fase 3.2)                                        |
@@ -49,7 +55,7 @@ Estados: **igual** · **mejorada** · **cambiada** (por decisión, con su ADR) �
 | Modificar datos de vuelo                            | `/historial/:id/editar`                       | mejorada ([ADR-0006](../decisiones/ADR-0006-registro-de-vuelo.md))                                                                      |
 | Documentos                                          | Repartidos por vuelo, servicio y tripulante   | **FALTA** la pantalla única (F5)                                                                                                        |
 | Control de horas                                    | `/direccion/horas`                            | mejorada ([ADR-0007](../decisiones/ADR-0007-panel-y-control-de-horas.md))                                                               |
-| Reporte por rango de fechas y CSV                   | —                                             | **FALTA** (F4)                                                                                                                          |
+| Reporte por rango de fechas y CSV                   | —                                             | descartada por ahora: se reporta por mes calendario (F4)                                                                                |
 | Certificaciones de horas                            | `/direccion/certificaciones`, `/mis-datos`    | mejorada ([ADR-0012](../decisiones/ADR-0012-festivos-cartas-y-archivo.md): solo PDF)                                                    |
 | Aeronaves: editar y renombrar matrícula             | `/mantenimiento`                              | mejorada (los vuelos apuntan a la aeronave, no a la matrícula)                                                                          |
 | Combustible tanqueado del mes                       | `/direccion/combustible`                      | igual ([ADR-0008](../decisiones/ADR-0008-servicios-y-combustible.md))                                                                   |
@@ -91,7 +97,7 @@ Estados: **igual** · **mejorada** · **cambiada** (por decisión, con su ADR) �
 | Programación cumplida (PDF y Excel)                | Aerocivil → Reportes                 | igual; además, la programada en Excel                                                          |
 | Certificación de horas (PDF o HTML)                | Certificaciones                      | cambiada: solo PDF ([ADR-0012](../decisiones/ADR-0012-festivos-cartas-y-archivo.md))           |
 | Carta de estadística mensual                       | Aerocivil → Reportes                 | igual ([ADR-0012](../decisiones/ADR-0012-festivos-cartas-y-archivo.md))                        |
-| Reporte de operaciones por rango (HTML)            | —                                    | **FALTA** (F4)                                                                                 |
+| Reporte de operaciones por rango (HTML)            | —                                    | descartada por ahora: se reporta por mes calendario (F4)                                       |
 | Historial de vuelos (CSV)                          | —                                    | **FALTA** (F3)                                                                                 |
 | Libro «base de datos» (XLSX)                       | Bases de datos → Exportar a Excel    | cambiada ([ADR-0013](../decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md)) |
 | Respaldo (JSON)                                    | Respaldos                            | mejorada ([ADR-0013](../decisiones/ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md)) |
