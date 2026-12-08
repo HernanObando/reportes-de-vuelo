@@ -1,0 +1,67 @@
+# ADR-0018: Retención de documentos y archivo fuera de la app
+
+- **Estado:** Propuesta (2026-12-08). Sin implementar: esperan aprobación la propuesta y la migración.
+- **Fecha:** 2026-12-08
+- **Fase:** 9.2c
+- **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md),
+  [ADR-0013](ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md),
+  [ADR-0017](ADR-0017-paridad-fase-9-2b.md)
+
+## Plazo de conservación: pendiente de confirmar por Darío
+
+Los **12 meses** son una sugerencia de trabajo. **Darío debe confirmar el plazo según la normativa
+aplicable** (por ejemplo, la de la Aerocivil para registros de vuelo, mantenimiento y certificados de
+tripulación) antes de archivar documentos reales. No he verificado ninguna norma. El plazo puede ser distinto
+para cada tipo de documento.
+
+## Contexto
+
+Los adjuntos se acumulan en Storage. El plan Free de Supabase incluye **1 GB de archivos**, sumado entre todos
+los proyectos de la organización y medido como promedio del periodo de facturación, no como el tamaño del
+momento. Al excederlo hay un aviso y un periodo de gracia; después pueden aplicarse restricciones. Fuentes,
+consultadas el 2026-12-08:
+[precios](https://supabase.com/pricing),
+[tamaño de Storage](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size),
+[facturación](https://supabase.com/docs/guides/platform/billing-faq). El plan también limita las descargas
+(5 GB de egreso), y cada paquete ZIP consume parte.
+
+## Propuesta
+
+1. **Aviso** en Dirección → Documentos: cuántos documentos tienen más de 12 meses y cuánto ocupan, por mes.
+   Un mes cuenta cuando **todo él** tiene más de 12 meses. La fecha es la del vuelo, del servicio o del
+   certificado.
+2. **Certificados:** solo se archiva el soporte de un certificado **reemplazado** por otro más nuevo del mismo
+   tipo (y equipo y curso) de la misma persona. El vigente nunca sale. Sin fecha, no se archiva.
+3. **Paquete ZIP por mes** (director y admin), con `jszip` y un índice en Excel:
+
+   ```
+   documentos-2025-03.zip
+     indice.xlsx
+     vuelos/2025-03-14/HK900/hoja-de-vuelo.pdf
+     mantenimiento/2025-03-02/HK901/orden-de-trabajo.pdf
+     certificados/2025-03-10/Nombre del tripulante/medico.pdf
+   ```
+
+   Si un solo archivo no se puede bajar, no hay paquete y no se puede archivar.
+
+4. **Archivar** (solo admin): después de descargar él mismo el paquete de ese mes. La confirmación muestra
+   mes, cantidad y tamaño, y exige marcar «Abrí el ZIP y lo guardé en un lugar seguro»: el navegador no puede
+   comprobar que el archivo quedó guardado. Nunca hay borrado automático.
+5. **Qué queda:** los vuelos, servicios y certificados no se tocan. Se borran el archivo y su fila de
+   `adjuntos`, y queda una constancia que se muestra como «documento archivado fuera de la app», con el nombre
+   del ZIP.
+6. **Espacio usado:** total de todos los buckets de este proyecto frente a 1 GB, avisando que el límite es de
+   la organización y se mide como promedio.
+
+## Cambios en la base
+
+Migración `supabase/migrations/20261208160000_archivo_de_documentos.sql` (sin aplicar): tablas
+`paquetes_de_documentos` y `adjuntos_archivados` y funciones `archivar_documentos` y `uso_de_almacenamiento`.
+Las dos tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
+
+## Límites
+
+- «Solo el admin» aplica a **archivar**. El director ya puede hoy quitar adjuntos uno por uno desde el vuelo, el
+  servicio o la ficha, y eso no cambia.
+- Los respaldos de la app guardan datos, no archivos: el ZIP será la única copia de lo archivado.
+- Si falla el borrado de un archivo en Storage, queda huérfano y lo recoge Limpieza.
