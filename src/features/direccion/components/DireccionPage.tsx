@@ -9,9 +9,10 @@ import {
   CalendarRange,
   Timer,
 } from 'lucide-react'
+import { Suspense } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSesion } from '@/features/sesion'
-import { EncabezadoPagina } from '@/shared/ui'
+import { Cargando, EncabezadoPagina } from '@/shared/ui'
 import estilos from './direccion.module.css'
 
 const RUTA_TABLERO = '/direccion'
@@ -76,7 +77,9 @@ export function DireccionPage() {
           </Link>
         ))}
       </nav>
-      <Outlet />
+      <Suspense fallback={<Cargando />}>
+        <Outlet />
+      </Suspense>
     </section>
   )
 }

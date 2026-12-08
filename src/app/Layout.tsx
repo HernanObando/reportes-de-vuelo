@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ETIQUETA_ROL, useSesion } from '@/features/sesion'
+import { Cargando } from '@/shared/ui'
 import { menuDelRol } from './navegacion'
 import { RelojEncabezado } from './RelojEncabezado'
 import estilos from './Layout.module.css'
@@ -95,7 +96,9 @@ export function Layout() {
           </button>
         </header>
         <main id="contenido" className={estilos.contenido} tabIndex={-1}>
-          <Outlet />
+          <Suspense fallback={<Cargando />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

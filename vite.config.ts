@@ -11,6 +11,24 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Las librerías del arranque van en archivos propios (Fase 9.2): el paquete principal queda
+        // por debajo de 500 kB y el navegador las conserva en caché cuando solo cambia la app.
+        // Solo se nombran estas: las de PDF y Excel siguen descargándose al usarlas.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
+            },
+            { name: 'supabase', test: /node_modules[\\/](@supabase|iceberg-js)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

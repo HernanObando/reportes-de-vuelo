@@ -65,6 +65,14 @@ beforeEach(() => {
 })
 
 describe('Sin sesión', () => {
+  it('una dirección que no existe dice «Página no encontrada»', async () => {
+    const avisos = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderizarApp('/no-existe')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Página no encontrada')
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/')
+    avisos.mockRestore()
+  })
+
   it.each(['/', '/vuelo', '/direccion', '/configuracion'])(
     'la ruta %s redirige a /login',
     async (ruta) => {

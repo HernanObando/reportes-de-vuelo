@@ -1,6 +1,8 @@
 import { ChartColumn, Database, FileText, FileUp } from 'lucide-react'
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSesion } from '@/features/sesion'
+import { Cargando } from '@/shared/ui'
 import estilos from './reportes.module.css'
 
 const SECCIONES = [
@@ -33,7 +35,9 @@ export function AerocivilLayout() {
           </NavLink>
         ))}
       </nav>
-      <Outlet />
+      <Suspense fallback={<Cargando />}>
+        <Outlet />
+      </Suspense>
     </>
   )
 }
