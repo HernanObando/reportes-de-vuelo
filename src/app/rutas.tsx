@@ -7,6 +7,7 @@ import {
   AerocivilLayout,
   AeropuertosPage,
   AlertasDeHoras,
+  ResumenDelMes,
   BasesDeDatosPage,
   CertificacionesPage,
   CombustiblePage,
@@ -151,6 +152,7 @@ export const rutas: RouteObject[] = [
                     index: true,
                     element: (
                       <>
+                        <ResumenDelMes />
                         <AlertasDeHoras />
                         <TableroOperacionesPage />
                       </>
