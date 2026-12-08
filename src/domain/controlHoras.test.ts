@@ -1,4 +1,9 @@
-import { calcularControlHoras, ordenarControl, type FilaControl } from './controlHoras'
+import {
+  alertasDeHoras,
+  calcularControlHoras,
+  ordenarControl,
+  type FilaControl,
+} from './controlHoras'
 import { acumularHoras, registrosDeHoras, type VueloParaHoras } from './horas'
 import { resumenDeHoras } from './panelHoras'
 
@@ -86,5 +91,43 @@ describe('ordenarControl', () => {
       '2026-05-20',
     )
     expect(nombres(ordenarControl(dos, 'estado', 'desc'))).toEqual(['y', 'x'])
+  })
+})
+
+describe('alertasDeHoras', () => {
+  const filas = calcularControlHoras(tripulantes, vuelos, [], '2026-05-20')
+
+  it('solo quien tiene algún límite en ámbar o rojo: primero los rojos', () => {
+    expect(alertasDeHoras(filas).map((a) => [a.tripulanteId, a.estado])).toEqual([
+      ['ana', 'rojo'],
+      ['beto', 'ambar'],
+    ])
+  })
+
+  it('lista los límites que no están en verde', () => {
+    const [ana, beto] = alertasDeHoras(filas)
+    expect(ana.limites.map((l) => l.periodo)).toEqual(['dia'])
+    expect(beto.limites.map((l) => l.periodo)).toContain('mes')
+    expect(beto.limites.every((l) => l.estado !== 'verde')).toBe(true)
+  })
+
+  it('a igual estado manda el porcentaje y, si empata, el nombre', () => {
+    const alertas = alertasDeHoras(
+      calcularControlHoras(
+        tripulantes,
+        [
+          vuelo('2026-05-20', 'ana', 300),
+          vuelo('2026-05-20', 'beto', 400),
+          vuelo('2026-05-20', 'caro', 300),
+        ],
+        [],
+        '2026-05-20',
+      ),
+    )
+    expect(alertas.map((a) => a.tripulanteId)).toEqual(['beto', 'caro', 'ana'])
+  })
+
+  it('sin vuelos no hay alertas', () => {
+    expect(alertasDeHoras(calcularControlHoras(tripulantes, [], [], '2026-05-20'))).toEqual([])
   })
 })

@@ -21,6 +21,7 @@ export const CombustiblePage = diferida(vuelos, (m) => m.CombustiblePage)
 const horas = () => import('@/features/horas')
 export const HorasPage = diferida(horas, (m) => m.HorasPage)
 export const ControlHorasPage = diferida(horas, (m) => m.ControlHorasPage)
+export const AlertasDeHoras = diferida(horas, (m) => m.AlertasDeHoras)
 
 const programacion = () => import('@/features/programacion')
 export const ProgramacionPage = diferida(programacion, (m) => m.ProgramacionPage)

@@ -69,3 +69,33 @@ export function ordenarControl(
     (a, b) => signo * diferencia(a, b, columna) || comparar(a.nombre, b.nombre),
   )
 }
+
+export interface AlertaDeHoras {
+  tripulanteId: string
+  nombre: string
+  estado: Exclude<EstadoLimite, 'verde'>
+  /** Los límites en ámbar o rojo, en el orden de los periodos. */
+  limites: EvaluacionLimite[]
+}
+
+/**
+ * Tripulantes del control de horas que tienen algún límite en ámbar o rojo: primero los rojos y,
+ * dentro de cada estado, el más cerca (o más pasado) de su límite. Prototipo: el aviso de
+ * `horasPanel` (allí desde el 80 %; aquí con el criterio único del 50 %, ADR-0003).
+ */
+export function alertasDeHoras(filas: readonly FilaControl[]): AlertaDeHoras[] {
+  return filas
+    .filter((f) => f.nivel.estado !== 'verde')
+    .sort(
+      (a, b) =>
+        RANGO_ESTADO[b.nivel.estado] - RANGO_ESTADO[a.nivel.estado] ||
+        b.nivel.porcentaje - a.nivel.porcentaje ||
+        comparar(a.nombre, b.nombre),
+    )
+    .map((f) => ({
+      tripulanteId: f.tripulanteId,
+      nombre: f.nombre,
+      estado: f.nivel.estado as AlertaDeHoras['estado'],
+      limites: f.evaluaciones.filter((e) => e.estado !== 'verde'),
+    }))
+}

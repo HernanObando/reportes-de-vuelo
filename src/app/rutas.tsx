@@ -6,6 +6,7 @@ import { LoginPage } from '@/features/sesion'
 import {
   AerocivilLayout,
   AeropuertosPage,
+  AlertasDeHoras,
   BasesDeDatosPage,
   CertificacionesPage,
   CombustiblePage,
@@ -146,7 +147,15 @@ export const rutas: RouteObject[] = [
                   </RequiereRol>
                 ),
                 children: [
-                  { index: true, element: <TableroOperacionesPage /> },
+                  {
+                    index: true,
+                    element: (
+                      <>
+                        <AlertasDeHoras />
+                        <TableroOperacionesPage />
+                      </>
+                    ),
+                  },
                   { path: 'tripulantes/nuevo', element: <NuevoTripulantePage /> },
                   { path: 'tripulantes/:id', element: <FichaTripulantePage /> },
                   { path: 'horas', element: <ControlHorasPage /> },

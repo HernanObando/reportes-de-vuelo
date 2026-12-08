@@ -124,3 +124,35 @@
   border-top: 2px solid var(--color-borde-fuerte);
   font-weight: 700;
 }
+
+/* Aviso de alertas de horas en Dirección (Fase 9.2b). */
+.notaAlertas {
+  margin: 0 0 var(--espacio-3);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.sinAlertas {
+  margin: 0;
+}
+
+.alertas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+}
+
+.detalleAlerta {
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
