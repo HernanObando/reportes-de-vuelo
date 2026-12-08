@@ -3,7 +3,7 @@
  * la edita, registra un servicio con documento (el contador vuelve a cero), hace un ajuste manual,
  * filtra por tipo y la elimina. El director edita pero no crea ni elimina; el piloto solo consulta.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
   comoRol,
   dialogo,
@@ -14,6 +14,7 @@ import {
   esperarTiempo,
   llenarTiempo,
   partesDeTiempo,
+  test,
 } from './apoyo/pruebas.ts'
 
 const MATRICULA = 'HKE2E3'

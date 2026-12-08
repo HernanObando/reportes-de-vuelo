@@ -6,7 +6,7 @@
  *   V4  20/03  Beto         10:00–11:00 (01:00; vuelo 00:50)  día LIBRE  (08-historial lo edita y lo elimina)
  *   V6  12/03  PRUEBA Piloto (lo registra el piloto) 09:00–10:00 (01:00; vuelo 00:50)
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { AERONAVES, AEROPUERTOS, TRIPULANTES } from './apoyo/constantes.ts'
 import {
   comoRol,
@@ -15,6 +15,7 @@ import {
   pdfDePrueba,
   esperarTiempo,
   llenarTiempo,
+  test,
 } from './apoyo/pruebas.ts'
 
 const MATRICULA = AERONAVES.principal.matricula

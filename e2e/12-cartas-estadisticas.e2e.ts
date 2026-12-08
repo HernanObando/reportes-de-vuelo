@@ -4,7 +4,7 @@
  * solo las horas por aeronave) lo revisa Darío a mano: los PDF llevan las fuentes incrustadas y el
  * proyecto no tiene una librería para extraer su texto.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
   AERONAVES,
   CERTIFICACION_PROPIA,
@@ -15,7 +15,7 @@ import {
   ULTIMO_DIA_E2E,
 } from './apoyo/constantes.ts'
 import { resumenDelPdf, textosDelLibro } from './apoyo/documentos.ts'
-import { comoRol, descargar, esperarAviso, hoyEnColombia } from './apoyo/pruebas.ts'
+import { comoRol, descargar, esperarAviso, hoyEnColombia, test } from './apoyo/pruebas.ts'
 
 const MATRICULA = AERONAVES.principal.matricula
 const A4 = { ancho: 595.3, alto: 841.9 }

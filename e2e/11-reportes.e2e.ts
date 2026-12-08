@@ -4,10 +4,10 @@
  * Se revisa tamaño, hojas o páginas y textos clave; que se vean como las plantillas lo revisa Darío
  * a mano (docs/pruebas/PRUEBA-MANUAL-COMPLETA.md).
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { AERONAVES, MES_E2E, NOMBRE_MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
 import { resumenDelPdf, textosDelLibro } from './apoyo/documentos.ts'
-import { comoRol, descargar, esperarAviso } from './apoyo/pruebas.ts'
+import { comoRol, descargar, esperarAviso, test } from './apoyo/pruebas.ts'
 
 const MATRICULA = AERONAVES.principal.matricula
 

@@ -2,9 +2,9 @@
  * Aeropuertos (Dirección): crear, validar, desactivar, activar y eliminar. La creación automática al
  * registrar un vuelo con un código nuevo se prueba en 07-vuelos.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { AEROPUERTOS } from './apoyo/constantes.ts'
-import { comoRol, dialogo, esperarAviso } from './apoyo/pruebas.ts'
+import { comoRol, dialogo, esperarAviso, test } from './apoyo/pruebas.ts'
 
 const { c: nuevo, a: existente } = AEROPUERTOS
 

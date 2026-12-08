@@ -6,6 +6,7 @@
  * 3. Comprueba que el mes de trabajo (2031-03) está vacío. Si no lo está, NO arranca.
  * 4. Registra la corrida y crea los datos base. Si algo falla aquí, limpia y se detiene.
  */
+import { rmSync } from 'node:fs'
 import {
   conectarComoAdmin,
   contenidoDelMes,
@@ -15,11 +16,12 @@ import {
   prepararDatosBase,
 } from './apoyo/baseDeDatos.ts'
 import { MES_E2E } from './apoyo/constantes.ts'
-import { hayCorridaRegistrada, registrarCorrida } from './apoyo/corrida.ts'
+import { ARCHIVO_CONSOLA, hayCorridaRegistrada, registrarCorrida } from './apoyo/corrida.ts'
 import { leerEntorno } from './apoyo/entorno.ts'
 import { guardarTextoDeLimpieza, textoDeLimpieza } from './apoyo/informeDeLimpieza.ts'
 
 export default async function preparacion(): Promise<void> {
+  rmSync(ARCHIVO_CONSOLA, { force: true })
   const entorno = leerEntorno()
   const c = await conectarComoAdmin(entorno)
   try {

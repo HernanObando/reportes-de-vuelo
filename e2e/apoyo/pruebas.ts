@@ -1,11 +1,40 @@
 /**
  * Ayudas comunes de las pruebas E2E: sesión por rol, avisos (toasts), archivos PDF de prueba,
- * descargas y fechas de «hoy» en Colombia.
+ * descargas, fechas de «hoy» en Colombia y registro de los errores de consola.
  */
-import { expect, type Download, type Locator, type Page } from '@playwright/test'
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { expect, test as base, type Download, type Locator, type Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
+import { ARCHIVO_CONSOLA, CARPETA_GENERADO } from './corrida.ts'
 import { archivoDeSesion } from './sesiones.ts'
 import type { Rol } from './entorno.ts'
+
+/**
+ * `test` de Playwright que además anota cada `console.error` y cada excepción sin atrapar de la app en
+ * e2e/.generado/errores-de-consola.txt (Fase 9.2). No cambia el resultado de la prueba: algunas
+ * provocan errores a propósito, así que la lista se revisa a mano.
+ */
+export const test = base.extend({
+  context: async ({ context }, usar, info) => {
+    const anotar = (clase: string, texto: string, url: string) => {
+      mkdirSync(CARPETA_GENERADO, { recursive: true })
+      appendFileSync(
+        ARCHIVO_CONSOLA,
+        `[${info.project.name}] ${info.titlePath.join(' › ')}
+  ${clase} en ${url}
+  ${texto}
+`,
+      )
+    }
+    context.on('console', (m) => {
+      if (m.type() === 'error') {
+        anotar('console.error', m.text(), `${m.page()?.url() ?? ''} (${m.location().url})`)
+      }
+    })
+    context.on('weberror', (e) => anotar('excepción', e.error().message, e.page()?.url() ?? ''))
+    await usar(context)
+  },
+})
 
 /** Opción `use` para que un grupo de pruebas corra con la sesión guardada de ese rol. */
 export const comoRol = (rol: Rol) => ({ storageState: archivoDeSesion(rol) })

@@ -3,8 +3,8 @@
  * botón «Menú», la página no se sale de lado a lado y cada pantalla principal carga. Las capturas
  * quedan en el informe para que Darío juzgue el diseño.
  */
-import { expect, test, type Locator } from '@playwright/test'
-import { comoRol, esperarTiempo, partesDeTiempo } from './apoyo/pruebas.ts'
+import { expect, type Locator } from '@playwright/test'
+import { comoRol, esperarTiempo, partesDeTiempo, test } from './apoyo/pruebas.ts'
 
 test.use(comoRol('director'))
 

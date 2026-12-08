@@ -2,9 +2,9 @@
  * Sesión: entrar con cada rol, contraseña equivocada, cerrar sesión, rutas protegidas y
  * «No tienes acceso» según el rol.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { leerEntorno, type Rol } from './apoyo/entorno.ts'
-import { comoRol } from './apoyo/pruebas.ts'
+import { comoRol, test } from './apoyo/pruebas.ts'
 
 const entorno = leerEntorno()
 

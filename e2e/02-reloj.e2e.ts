@@ -1,6 +1,6 @@
 /** Reloj del encabezado: hora de Colombia (COL, UTC−5) y hora UTC (Z), en 24 h. */
-import { expect, test } from '@playwright/test'
-import { comoRol } from './apoyo/pruebas.ts'
+import { expect } from '@playwright/test'
+import { comoRol, test } from './apoyo/pruebas.ts'
 
 test.use(comoRol('director'))
 

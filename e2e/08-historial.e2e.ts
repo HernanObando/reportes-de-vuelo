@@ -2,9 +2,9 @@
  * Historial (director): filtros y totales del mes, detalle con combustible y documento, editar y
  * eliminar. «Mis vuelos» del piloto: solo los suyos y sin editar. Usa los vuelos de 07-vuelos.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { AERONAVES, MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
-import { aviso, comoRol, dialogo, esperarAviso } from './apoyo/pruebas.ts'
+import { aviso, comoRol, dialogo, esperarAviso, test } from './apoyo/pruebas.ts'
 
 const MATRICULA = AERONAVES.principal.matricula
 const totales = (page: Page) => page.getByTestId('totales-vuelos')

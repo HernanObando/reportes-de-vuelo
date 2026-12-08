@@ -3,10 +3,10 @@
  * descanso con los casos A–D de Darío y uno que no cumple, guardado automático, propuesta
  * automática, cumplida con «!» y restablecer. El piloto la ve en «Mi programación» sin editar.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { festivosDelMes } from '@/domain/festivos'
 import { MES_E2E, NOMBRE_MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
-import { casilla, comoRol, dialogo, esperarAviso, escapar } from './apoyo/pruebas.ts'
+import { casilla, comoRol, dialogo, esperarAviso, escapar, test } from './apoyo/pruebas.ts'
 
 const rango = (desde: number, hasta: number) =>
   Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i)

@@ -10,6 +10,7 @@ import { RAIZ } from './entorno.ts'
 
 export const CARPETA_GENERADO = join(RAIZ, 'e2e', '.generado')
 const ARCHIVO = join(CARPETA_GENERADO, 'corrida-en-curso.json')
+export const ARCHIVO_CONSOLA = join(CARPETA_GENERADO, 'errores-de-consola.txt')
 
 export function hayCorridaRegistrada(): boolean {
   return existsSync(ARCHIVO)

@@ -3,7 +3,7 @@
  * (HK0E2E2, tripulantes E2E-, marzo de 2031). Vista previa, cargar y deshacer. Cada carga deja una
  * fila «deshecha» permanente en el registro de importaciones (decisión de Darío en el plan).
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
   libroDeControlE2E,
   libroDeHorasE2E,
@@ -11,7 +11,7 @@ import {
   NOMBRE_NUEVO_IMPORTADO,
   type ArchivoParaSubir,
 } from './apoyo/archivosDeImportacion.ts'
-import { comoRol, dialogo, esperarAviso } from './apoyo/pruebas.ts'
+import { comoRol, dialogo, esperarAviso, test } from './apoyo/pruebas.ts'
 
 /** Número de un indicador de la vista previa (<dt>título</dt><dd>número</dd>). */
 const indicador = (page: Page, titulo: string) =>

@@ -2,9 +2,9 @@
  * Horas y Control de horas con los vuelos de 07-vuelos (V4 ya eliminado en 08-historial):
  * Ana: 02/03 05:00 y 05/03 01:30 → mes 06:30. PRUEBA Piloto: 12/03 01:00.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { TRIPULANTES } from './apoyo/constantes.ts'
-import { comoRol } from './apoyo/pruebas.ts'
+import { comoRol, test } from './apoyo/pruebas.ts'
 
 const metros = (page: Page) => page.getByRole('list', { name: 'Horas por periodo' })
 const metro = (page: Page, periodo: string): Locator =>

@@ -2,7 +2,7 @@
  * Tablero de operaciones (Dirección): crear tripulante, licencias, certificados con alertas verde,
  * ámbar y rojo, adjuntar y quitar un PDF, desactivar y eliminar. El piloto ve su ficha sin editar.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { sumarMeses } from '@/domain/vencimientos'
 import {
   comoRol,
@@ -11,6 +11,7 @@ import {
   fechaCorta,
   hoyEnColombia,
   pdfDePrueba,
+  test,
 } from './apoyo/pruebas.ts'
 
 const NOMBRE = 'E2E-Tablero Uno'

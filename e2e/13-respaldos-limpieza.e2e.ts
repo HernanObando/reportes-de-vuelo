@@ -3,9 +3,9 @@
  * final. En Limpieza solo se abre la lista: la prueba NUNCA pulsa borrar (podría haber archivos que
  * no creó).
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { PREFIJO_NOTA_RESPALDO } from './apoyo/constantes.ts'
-import { comoRol, descargar, dialogo, esperarAviso } from './apoyo/pruebas.ts'
+import { comoRol, descargar, dialogo, esperarAviso, test } from './apoyo/pruebas.ts'
 
 const NOTA = `${PREFIJO_NOTA_RESPALDO} prueba automática`
 
