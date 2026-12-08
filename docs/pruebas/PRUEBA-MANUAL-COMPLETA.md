@@ -150,8 +150,8 @@ Usa una matrícula de prueba que no esté en la flota (por ejemplo HK903). No ca
   - Esperado: Queda en el historial de servicios y el contador cambia.
   - Notas:
 
-- [ ] En el iPhone, en «Editar aeronave», toca «Horas iniciales», escribe 1250, toca el botón «:», escribe 30 y sal del campo. Revisa también «Registrar servicio».
-  - Esperado: Al tocar el campo se selecciona lo que había. El teclado no se cierra al tocar «:» y queda 1250:30.
+- [ ] En el iPhone, en «Editar aeronave», toca las horas de «Horas iniciales», escribe 1250, toca los minutos, escribe 30 y sal del campo. Revisa también «Registrar servicio».
+  - Esperado: Es una sola casilla con los dos puntos fijos. Al tocar una parte se selecciona lo que había, sale el teclado de números y queda 1250:30.
   - Notas:
 
 - [ ] Filtra el historial de servicios por tipo.
@@ -202,12 +202,12 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
   - Esperado: Sale un error y no deja guardar.
   - Notas:
 
-- [ ] En el iPhone, en «Registrar vuelo», toca «Hora encendido», escribe 10, toca el botón «:» y escribe 00. En «Tiempo visual» escribe 1:15 igual.
-  - Esperado: Quedan 10:00 y 01:15. El teclado sigue abierto al tocar «:».
+- [ ] En el iPhone, en «Registrar vuelo», toca las horas de «Hora encendido» y escribe 1000. En «Tiempo visual» escribe 1, toca los minutos y escribe 15.
+  - Esperado: Quedan 10:00 (al segundo número pasa solo a los minutos) y 01:15. El teclado sigue abierto y es de números.
   - Notas:
 
-- [ ] En el iPhone, escribe tiempos sin «:» (1000, 0200) y con coma o punto (10,00); luego prueba 10:75.
-  - Esperado: Al salir del campo quedan 10:00 y 02:00. Con 10:75, al guardar dice «Los minutos van de 00 a 59».
+- [ ] En el iPhone, borra los minutos de una hora y borra una vez más; copia 13:30 y pégalo en cualquiera de las dos partes; luego prueba 25 en las horas y 75 en los minutos.
+  - Esperado: Al borrar con los minutos vacíos vuelve a las horas. Lo pegado queda 13 : 30. Salen «La hora va de 00 a 23» y «Los minutos van de 00 a 59».
   - Notas:
 
 - [ ] Llena el combustible en libras y en galones.

@@ -8,6 +8,7 @@ import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { BUCKET_MANTENIMIENTO } from '../types'
 import { ServiciosAeronavePage } from './ServiciosAeronavePage'
+import { escribirTiempo, partesDelCampo, valorDelTiempo } from '@/test/tiempo'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -183,11 +184,9 @@ describe('Registrar un servicio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrar servicio realizado' }))
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByLabelText('Fecha del servicio')).toHaveValue(hoy)
-    expect(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')).toHaveValue('120:00')
+    expect(valorDelTiempo('Horas de la aeronave (HH:MM)', dialogo)).toBe('120:00')
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
-      target: { value: '118:30' },
-    })
+    escribirTiempo('Horas de la aeronave (HH:MM)', '118:30', dialogo)
     fireEvent.change(within(dialogo).getByLabelText('Descripción / notas'), {
       target: { value: 'Revisión' },
     })
@@ -221,11 +220,10 @@ describe('Registrar un servicio', () => {
     await historial()
     fireEvent.click(screen.getByRole('button', { name: 'Registrar servicio realizado' }))
     const dialogo = await screen.findByRole('dialog')
-    const horas = within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')
-    expect(horas).toHaveAttribute('inputmode', 'decimal')
-    fireEvent.change(horas, { target: { value: '11830' } })
-    fireEvent.blur(horas)
-    expect(horas).toHaveValue('118:30')
+    const { horas } = partesDelCampo('Horas de la aeronave (HH:MM)', dialogo)
+    expect(horas).toHaveAttribute('inputmode', 'numeric')
+    escribirTiempo('Horas de la aeronave (HH:MM)', '11830', dialogo)
+    expect(valorDelTiempo('Horas de la aeronave (HH:MM)', dialogo)).toBe('118:30')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar servicio' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(
@@ -241,17 +239,13 @@ describe('Registrar un servicio', () => {
     const guardar = () =>
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar servicio' }))
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
-      target: { value: '999:00' },
-    })
+    escribirTiempo('Horas de la aeronave (HH:MM)', '999:00', dialogo)
     guardar()
     expect(
       await within(dialogo).findByText(/No pueden ser más que las horas totales/),
     ).toBeInTheDocument()
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)'), {
-      target: { value: '' },
-    })
+    escribirTiempo('Horas de la aeronave (HH:MM)', '', dialogo)
     guardar()
     expect(controlSimulado.filas('servicios_mantenimiento')).toHaveLength(2)
 
@@ -280,7 +274,7 @@ describe('Editar y eliminar', () => {
     await historial()
     fireEvent.click(screen.getAllByRole('button', { name: /^Editar/ })[0])
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByLabelText('Horas de la aeronave (HH:MM)')).toHaveValue('100:00')
+    expect(valorDelTiempo('Horas de la aeronave (HH:MM)', dialogo)).toBe('100:00')
     fireEvent.change(within(dialogo).getByLabelText('Descripción / notas'), {
       target: { value: 'Corregido' },
     })

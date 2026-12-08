@@ -1,12 +1,19 @@
 import {
   calcularTiemposVuelo,
   diferenciaMinutos,
+  completarParte,
+  completarTiempo,
   ERROR_DE_FORMATO_DE_TIEMPO,
+  ERROR_DE_HORA,
   ERROR_DE_MINUTOS,
   errorDeTiempo,
   fechaEnBogota,
   formatearDuracion,
   formatearTiempoEscrito,
+  partesDeTiempo,
+  repartirTiempo,
+  tiempoEnPalabras,
+  unirTiempo,
   formatearHora,
   horaDeLaBase,
   minutosDeDuracion,
@@ -107,6 +114,7 @@ describe('tiempos escritos por el usuario (H-04)', () => {
   it('los mensajes son los que pidió Darío', () => {
     expect(ERROR_DE_FORMATO_DE_TIEMPO).toBe('Escribe la hora como HH:MM, por ejemplo 10:00')
     expect(ERROR_DE_MINUTOS).toBe('Los minutos van de 00 a 59')
+    expect(ERROR_DE_HORA).toBe('La hora va de 00 a 23')
   })
 
   it.each([
@@ -129,6 +137,10 @@ describe('tiempos escritos por el usuario (H-04)', () => {
     ['0', '00:00'],
     ['1250:5', '1250:05'],
     [' 7:05 ', '07:05'],
+    // La parte que falta se completa con ceros.
+    ['2:', '02:00'],
+    ['1250:', '1250:00'],
+    [':30', '00:30'],
   ])('duración %j → %s', (texto, esperado) => {
     expect(formatearTiempoEscrito(texto, 'duracion')).toBe(esperado)
     expect(formatearDuracion(minutosDeDuracion(texto)!)).toBe(esperado)
@@ -146,6 +158,10 @@ describe('tiempos escritos por el usuario (H-04)', () => {
     ['0000', '00:00'],
     ['23:59', '23:59'],
     [' 2359 ', '23:59'],
+    ['10:', '10:00'],
+    ['10:5', '10:05'],
+    ['1:', '01:00'],
+    [':30', '00:30'],
   ])('hora del día %j → %s', (texto, esperado) => {
     expect(formatearTiempoEscrito(texto, 'hora')).toBe(esperado)
     expect(parsearHora(formatearTiempoEscrito(texto, 'hora'))).not.toBeNull()
@@ -160,20 +176,26 @@ describe('tiempos escritos por el usuario (H-04)', () => {
     ['1250:75', 'duracion'],
     ['90', 'duracion'],
     ['0260', 'duracion'],
+    ['8:75', 'hora'],
   ] as const)('%j (%s): los minutos pasan de 59', (texto, tipo) => {
     expect(errorDeTiempo(texto, tipo)).toBe(ERROR_DE_MINUTOS)
     expect(formatearTiempoEscrito(texto, tipo)).toBe(texto)
   })
 
-  it.each(['24:00', '2400', '25159:16', '8', '45', '10:5', '12345', '10:', ':30', '10-00', 'diez'])(
-    'hora del día %j: no es válida',
+  it.each(['24:00', '2400', '25:', '99:75', '25159:16'])(
+    'hora del día %j: la hora pasa de 23',
     (texto) => {
-      expect(errorDeTiempo(texto, 'hora')).toBe(ERROR_DE_FORMATO_DE_TIEMPO)
+      expect(errorDeTiempo(texto, 'hora')).toBe(ERROR_DE_HORA)
       expect(formatearTiempoEscrito(texto, 'hora')).toBe(texto)
     },
   )
 
-  it.each(['abc', '-3', '2:', ':30', '2.', '2.5', '12,5', '1.250', '1:00:00', '2 00', '2:000'])(
+  it.each(['8', '45', '12345', ':', '10-00', 'diez'])('hora del día %j: no es válida', (texto) => {
+    expect(errorDeTiempo(texto, 'hora')).toBe(ERROR_DE_FORMATO_DE_TIEMPO)
+    expect(formatearTiempoEscrito(texto, 'hora')).toBe(texto)
+  })
+
+  it.each(['abc', '-3', ':', '2.', '2.5', '12,5', '1.250', '1:00:00', '2 00', '2:000'])(
     'duración %j: formato inválido',
     (texto) => {
       expect(minutosDeDuracion(texto)).toBeNull()
@@ -344,5 +366,59 @@ describe('relojDeVuelo', () => {
       (_, d) => relojDeVuelo(new Date(Date.UTC(2026, 11, 6 + d, 12))).fechaCorta.split(' ')[0],
     )
     expect(semana).toEqual(['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'])
+  })
+})
+
+describe('las dos partes del campo [HH] : [MM]', () => {
+  it.each([
+    ['10:00', '10', '00'],
+    ['1250:30', '1250', '30'],
+    ['10.00', '10', '00'],
+    ['10,00', '10', '00'],
+    ['1000', '10', '00'],
+    [' 800 ', '8', '00'],
+    ['25159:16', '25159', '16'],
+    ['10:', '10', ''],
+    [':30', '', '30'],
+  ])('pegar %j reparte %j y %j', (texto, horas, minutos) => {
+    expect(repartirTiempo(texto)).toEqual({ horas, minutos })
+  })
+
+  it.each(['5', '45', 'abc', '10-00', '1:00:00', '10:000', '12.5', '10.', ''])(
+    '%j no se reparte',
+    (texto) => {
+      expect(repartirTiempo(texto)).toBeNull()
+    },
+  )
+
+  it('separa y vuelve a unir sin perder lo escrito a medias', () => {
+    for (const texto of ['', '10:', ':30', '1:5', '1250:30']) {
+      expect(unirTiempo(partesDeTiempo(texto))).toBe(texto)
+    }
+    expect(partesDeTiempo('1000')).toEqual({ horas: '10', minutos: '00' })
+    expect(partesDeTiempo('8')).toEqual({ horas: '8', minutos: '' })
+  })
+
+  it('completa con ceros solo lo escrito', () => {
+    expect(['', '1', '05', '1250'].map(completarParte)).toEqual(['', '01', '05', '1250'])
+  })
+
+  it.each([
+    ['1', '5', 'hora', '01', '05'],
+    ['10', '', 'hora', '10', '00'],
+    ['', '30', 'hora', '00', '30'],
+    ['25', '', 'hora', '25', '00'],
+    ['8', '75', 'hora', '08', '75'],
+    ['0002', '', 'duracion', '02', '00'],
+    ['1250', '5', 'duracion', '1250', '05'],
+    ['', '', 'duracion', '', ''],
+  ] as const)('al salir, %j y %j (%s) quedan %j y %j', (horas, minutos, tipo, h, m) => {
+    expect(completarTiempo({ horas, minutos }, tipo)).toEqual({ horas: h, minutos: m })
+  })
+
+  it('en palabras, para el lector de pantalla', () => {
+    expect(tiempoEnPalabras({ horas: '10', minutos: '00' })).toBe('10 horas 0 minutos')
+    expect(tiempoEnPalabras({ horas: '01', minutos: '01' })).toBe('1 hora 1 minuto')
+    expect(tiempoEnPalabras({ horas: '', minutos: '' })).toBe('')
   })
 })

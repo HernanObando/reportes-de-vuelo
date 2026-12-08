@@ -46,27 +46,29 @@ Validaciones de tiempos, en el orden del prototipo; se devuelve la primera que f
 
 #### Cómo se escriben y se muestran los tiempos (decisión de Darío, 7 de diciembre de 2026, H-04)
 
-Muchas personas usan la app y no hay que explicarles reglas: escriben el tiempo como siempre, en `HH:MM`
-con dos puntos. Una sola lógica en `tiempos.ts` (`errorDeTiempo`, `formatearTiempoEscrito`,
-`minutosDeDuracion`) y un solo campo (`CampoTiempo`) para los diez campos de tiempo de la app.
+Muchas personas usan la app y no hay que explicarles reglas. Cada tiempo se escribe en una casilla con dos
+partes y los dos puntos fijos, `[HH] : [MM]` (comportamiento del campo en el ADR-0005). Una sola lógica en
+`tiempos.ts` y un solo campo (`CampoTiempo`) para los diez campos de tiempo de la app.
 
-| Se acepta                                  | Hora del día (00:00–23:59)  | Duración (horas sin límite)   |
-| ------------------------------------------ | --------------------------- | ----------------------------- |
-| Con `:`                                    | `10:00`, `01:15`, `1:15`    | también `1025:25`, `25159:16` |
-| Con `.` o `,` y dos dígitos                | `10.00`, `10,00`            | `10.00`, `10,00`              |
-| Solo dígitos: `:` antes de los dos últimos | `1000`, `800` (3 o 4)       | `0200`, `125030`              |
-| 1 o 2 dígitos                              | no (no se sabe qué hora es) | son minutos (`45` → `00:45`)  |
-| Vacío                                      | falta                       | 0                             |
+|                  | Hora del día (00:00–23:59)               | Duración (horas sin límite)         |
+| ---------------- | ---------------------------------------- | ----------------------------------- |
+| Parte de horas   | 2 dígitos; al segundo pasa a los minutos | las cifras que haga falta (`25159`) |
+| Parte de minutos | 00–59                                    | 00–59                               |
+| Parte sin llenar | se completa con `00` al salir            | se completa con `00` al salir       |
+| Las dos vacías   | falta                                    | 0                                   |
 
-- Mensajes: «Escribe la hora como HH:MM, por ejemplo 10:00» y «Los minutos van de 00 a 59».
-- No hay máscara que inserte los dos puntos al escribir: al salir del campo se muestra lo que quedó.
+- Al pegar en cualquiera de las dos partes se reparte: `10:00`, `1250:30`, `10.00` o `1000` (sin separador, los
+  dos últimos son los minutos). Con punto o coma se exigen dos dígitos: `12.5` no se adivina.
+- Mensajes: «La hora va de 00 a 23», «Los minutos van de 00 a 59» y, si falta una hora, «Escribe la hora como
+  HH:MM, por ejemplo 10:00».
 - Se sigue guardando en minutos (las horas del día, como `HH:MM`).
 - La app muestra todos los tiempos con dos dígitos o más en la hora (`02:00`, `00:45`, `1250:30`): formularios,
   tablas, totales, paneles, mantenimiento, historial, estadísticas, bases de datos y cartas.
 - **Pendiente para la Fase 9:** los formatos de las plantillas Excel y PDF de la Aerocivil (`h:mm`, `[h]:mm`)
   y el del Excel de «Bases de datos» no se cambiaron; se revisan con los formatos definitivos.
-- Diferencias con el prototipo: `hm()` no rellenaba la hora y `hmIn()` leía `1250` como 1250 horas; ahora son
-  `12:50` (las pruebas de paridad lo documentan).
+- Diferencias con el prototipo: `hm()` no rellenaba la hora; y `hmIn()` leía `1250` como 1250 horas. Tecleado
+  en la parte de horas sigue siendo 1250 horas, pero un texto `1250` sin separar (pegado) es `12:50` (las
+  pruebas de paridad lo documentan).
 
 Otras validaciones del registro de vuelo encontradas en `guardar` / `guardaEdit` que **no** son de tiempos y
 quedan para la fase de registro de vuelo:

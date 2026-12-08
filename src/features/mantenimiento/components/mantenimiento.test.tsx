@@ -8,6 +8,7 @@ import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { duracionParaMostrar, textoEstado } from './formato'
 import { MantenimientoPage } from './MantenimientoPage'
+import { escribirTiempo, partesDelCampo, valorDelTiempo } from '@/test/tiempo'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -168,29 +169,21 @@ describe('Crear, editar y eliminar', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Nueva aeronave' }))
     const dialogo = screen.getByRole('dialog', { name: 'Nueva aeronave' })
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas iniciales (HH:MM)'), {
-      target: { value: '12.5' },
-    })
+    escribirTiempo('Horas iniciales (HH:MM)', '12:75', dialogo)
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
     expect(await within(dialogo).findByText('Escribe la matrícula.')).toBeInTheDocument()
     expect(
       within(dialogo).getByText('Elige cada cuántas horas es el servicio.'),
     ).toBeInTheDocument()
-    expect(
-      within(dialogo).getByText('Escribe la hora como HH:MM, por ejemplo 10:00'),
-    ).toBeInTheDocument()
+    expect(within(dialogo).getByText('Los minutos van de 00 a 59')).toBeInTheDocument()
 
     fireEvent.change(within(dialogo).getByLabelText('Matrícula'), { target: { value: 'hk-900' } })
     fireEvent.change(within(dialogo).getByLabelText('Modelo'), { target: { value: 'B200' } })
     fireEvent.change(within(dialogo).getByLabelText('Servicio cada'), {
       target: { value: '6000' },
     })
-    fireEvent.change(within(dialogo).getByLabelText('Horas iniciales (HH:MM)'), {
-      target: { value: '1250:30' },
-    })
-    fireEvent.change(within(dialogo).getByLabelText('Horas al último servicio (HH:MM)'), {
-      target: { value: '130000' },
-    })
+    escribirTiempo('Horas iniciales (HH:MM)', '1250:30', dialogo)
+    escribirTiempo('Horas al último servicio (HH:MM)', '130000', dialogo)
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
     expect(
       await within(dialogo).findByText(
@@ -198,9 +191,7 @@ describe('Crear, editar y eliminar', () => {
       ),
     ).toBeInTheDocument()
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas al último servicio (HH:MM)'), {
-      target: { value: '1200:00' },
-    })
+    escribirTiempo('Horas al último servicio (HH:MM)', '1200:00', dialogo)
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Aeronave agregada.')).toBeInTheDocument()
@@ -229,17 +220,15 @@ describe('Crear, editar y eliminar', () => {
     renderizar('director')
     fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
     const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
-    expect(within(dialogo).getByLabelText('Horas iniciales (HH:MM)')).toHaveValue('1250:30')
+    expect(valorDelTiempo('Horas iniciales (HH:MM)', dialogo)).toBe('1250:30')
     expect(within(dialogo).getByLabelText('Servicio cada')).toHaveValue('6000')
     await waitFor(() =>
       expect(
-        within(dialogo).getByLabelText('Horas al último servicio (HH:MM)'),
-      ).toHaveAccessibleDescription('Horas totales actuales: 1342:10'),
+        partesDelCampo('Horas al último servicio (HH:MM)', dialogo).horas,
+      ).toHaveAccessibleDescription(expect.stringContaining('Horas totales actuales: 1342:10')),
     )
 
-    fireEvent.change(within(dialogo).getByLabelText('Horas al último servicio (HH:MM)'), {
-      target: { value: '1340:00' },
-    })
+    escribirTiempo('Horas al último servicio (HH:MM)', '1340:00', dialogo)
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
     await waitFor(() => expect(fila('HK5094')).toHaveTextContent('Al día · faltan 97:50'))
@@ -256,19 +245,22 @@ describe('Crear, editar y eliminar', () => {
     renderizar('director')
     fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
     const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
-    const campo = within(dialogo).getByLabelText('Horas al último servicio (HH:MM)')
+    const campo = partesDelCampo('Horas al último servicio (HH:MM)', dialogo).horas
     await waitFor(() =>
       expect(campo).toHaveAccessibleDescription(
-        'Sale del último servicio registrado: se cambia desde «Servicios».',
+        expect.stringContaining(
+          'Sale del último servicio registrado: se cambia desde «Servicios».',
+        ),
       ),
     )
     expect(campo).toHaveAttribute('readonly')
     // Sin servicios se puede escribir.
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Editar HK1111' }))
-    const otro = within(
+    const otro = partesDelCampo(
+      'Horas al último servicio (HH:MM)',
       screen.getByRole('dialog', { name: 'Editar aeronave HK1111' }),
-    ).getByLabelText('Horas al último servicio (HH:MM)')
+    ).horas
     await waitFor(() => expect(otro).not.toHaveAttribute('readonly'))
   })
 
@@ -281,25 +273,22 @@ describe('Crear, editar y eliminar', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
       const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
       // HK5094: 1342:10 en total, servicio cada 100 h y 91:40 desde el servicio → faltan 08:20.
-      await waitFor(() =>
-        expect(within(dialogo).getByLabelText(ETIQUETA_FALTAN)).toHaveValue('08:20'),
-      )
+      await waitFor(() => expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('08:20'))
       return dialogo
     }
 
     it('sin servicios: cambiar «Horas al último servicio» actualiza «Faltan» y al revés', async () => {
       sembrarFlota()
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
-      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
-      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
+      const { horas } = partesDelCampo(ETIQUETA_FALTAN, dialogo)
+      await waitFor(() => expect(horas).not.toHaveAttribute('readonly'))
 
-      fireEvent.change(base, { target: { value: '1340:00' } })
-      expect(faltan).toHaveValue('97:50')
+      escribirTiempo(ETIQUETA_BASE, '1340:00', dialogo)
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('97:50')
 
-      fireEvent.change(faltan, { target: { value: '70:00' } })
+      escribirTiempo(ETIQUETA_FALTAN, '70:00', dialogo)
       // 1342:10 − (100:00 − 70:00) = 1312:10
-      expect(base).toHaveValue('1312:10')
+      expect(valorDelTiempo(ETIQUETA_BASE, dialogo)).toBe('1312:10')
 
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
       expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
@@ -312,46 +301,38 @@ describe('Crear, editar y eliminar', () => {
     it('si cambia el intervalo o las horas iniciales, «Faltan» se recalcula con la misma base', async () => {
       sembrarFlota()
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
       fireEvent.change(within(dialogo).getByLabelText('Servicio cada'), {
         target: { value: '3000' },
       })
       // Intervalo de 50 h con 91:40 desde el servicio: ya está vencido → no hay «faltan» que mostrar.
-      expect(faltan).toHaveValue('')
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('')
       fireEvent.change(within(dialogo).getByLabelText('Servicio cada'), {
         target: { value: '6000' },
       })
-      expect(faltan).toHaveValue('08:20')
-      fireEvent.change(within(dialogo).getByLabelText('Horas iniciales (HH:MM)'), {
-        target: { value: '1260:30' },
-      })
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('08:20')
+      escribirTiempo('Horas iniciales (HH:MM)', '1260:30', dialogo)
       // 10:00 más de horas totales con la misma base: faltan 10:00 menos.
-      expect(faltan).toHaveValue('')
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('')
     })
 
-    it('H-04: se escriben solo con números y al salir quedan en HH:MM', async () => {
+    it('H-04: las tres duraciones tienen dos partes numéricas y se calculan entre sí', async () => {
       sembrarFlota()
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
-      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
-      const iniciales = within(dialogo).getByLabelText('Horas iniciales (HH:MM)')
-      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
-      for (const campo of [iniciales, base, faltan]) {
-        expect(campo).toHaveAttribute('inputmode', 'decimal')
-      }
-      const escribirYSalir = (campo: HTMLElement, value: string) => {
-        fireEvent.change(campo, { target: { value } })
-        fireEvent.blur(campo)
+      const INICIALES = 'Horas iniciales (HH:MM)'
+      const { horas } = partesDelCampo(ETIQUETA_FALTAN, dialogo)
+      await waitFor(() => expect(horas).not.toHaveAttribute('readonly'))
+      for (const etiqueta of [INICIALES, ETIQUETA_BASE, ETIQUETA_FALTAN]) {
+        expect(partesDelCampo(etiqueta, dialogo).horas).toHaveAttribute('inputmode', 'numeric')
       }
 
-      escribirYSalir(iniciales, '126030')
-      expect(iniciales).toHaveValue('1260:30')
-      escribirYSalir(base, '134000')
-      expect(base).toHaveValue('1340:00')
-      escribirYSalir(faltan, '7000')
-      expect(faltan).toHaveValue('70:00')
+      escribirTiempo(INICIALES, '126030', dialogo)
+      expect(valorDelTiempo(INICIALES, dialogo)).toBe('1260:30')
+      escribirTiempo(ETIQUETA_BASE, '134000', dialogo)
+      expect(valorDelTiempo(ETIQUETA_BASE, dialogo)).toBe('1340:00')
+      escribirTiempo(ETIQUETA_FALTAN, '7000', dialogo)
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('70:00')
       // 1260:30 + 91:40 = 1352:10 en total; 1352:10 − (100:00 − 70:00) = 1322:10.
-      expect(base).toHaveValue('1322:10')
+      expect(valorDelTiempo(ETIQUETA_BASE, dialogo)).toBe('1322:10')
 
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
       expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
@@ -364,37 +345,34 @@ describe('Crear, editar y eliminar', () => {
     it('H-04: minutos de más de 59, mensaje claro', async () => {
       sembrarFlota()
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
-      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
-      fireEvent.change(faltan, { target: { value: '7075' } })
-      fireEvent.blur(faltan)
-      expect(faltan).toHaveValue('7075')
+      const { horas } = partesDelCampo(ETIQUETA_FALTAN, dialogo)
+      await waitFor(() => expect(horas).not.toHaveAttribute('readonly'))
+      escribirTiempo(ETIQUETA_FALTAN, '7075', dialogo)
+      expect(valorDelTiempo(ETIQUETA_FALTAN, dialogo)).toBe('70:75')
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
       expect(await within(dialogo).findByText('Los minutos van de 00 a 59')).toBeInTheDocument()
     })
 
-    it('valida el rango, el formato y que la base no quede negativa', async () => {
+    it('valida el rango, los minutos y que la base no quede negativa', async () => {
       sembrarFlota()
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
-      const base = within(dialogo).getByLabelText(ETIQUETA_BASE)
+      const faltan = partesDelCampo(ETIQUETA_FALTAN, dialogo).horas
+      await waitFor(() => expect(faltan).not.toHaveAttribute('readonly'))
       const guardar = () =>
         fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
 
-      fireEvent.change(faltan, { target: { value: '100:01' } })
+      escribirTiempo(ETIQUETA_FALTAN, '100:01', dialogo)
       guardar()
       expect(
         await within(dialogo).findByText(
           'Debe estar entre 00:00 y 100:00 (el intervalo de servicio).',
         ),
       ).toBeInTheDocument()
-      expect(base).toHaveValue('1250:30')
+      expect(valorDelTiempo(ETIQUETA_BASE, dialogo)).toBe('1250:30')
 
-      fireEvent.change(faltan, { target: { value: 'abc' } })
+      escribirTiempo(ETIQUETA_FALTAN, '10:75', dialogo)
       guardar()
-      expect(
-        await within(dialogo).findByText('Escribe la hora como HH:MM, por ejemplo 10:00'),
-      ).toBeInTheDocument()
+      expect(await within(dialogo).findByText('Los minutos van de 00 a 59')).toBeInTheDocument()
       expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
         servicio_base_min: 75030,
       })
@@ -406,15 +384,15 @@ describe('Crear, editar y eliminar', () => {
         { id: 's-1', aeronave_id: 'av-5094', fecha: '2026-06-01', horas_aeronave_min: 75030 },
       ])
       const dialogo = await abrirHK5094()
-      const faltan = within(dialogo).getByLabelText(ETIQUETA_FALTAN)
+      const faltan = partesDelCampo(ETIQUETA_FALTAN, dialogo).horas
       await waitFor(() =>
-        expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveAttribute('readonly'),
+        expect(partesDelCampo(ETIQUETA_BASE, dialogo).horas).toHaveAttribute('readonly'),
       )
       expect(faltan).toHaveAccessibleDescription(/ajuste manual de hoy/)
 
-      fireEvent.change(faltan, { target: { value: '70:00' } })
+      escribirTiempo(ETIQUETA_FALTAN, '70:00', dialogo)
       // La base queda como está: la fija el servicio más reciente (trigger de la base).
-      expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveValue('1250:30')
+      expect(valorDelTiempo(ETIQUETA_BASE, dialogo)).toBe('1250:30')
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
       expect(await screen.findByText('Aeronave actualizada.')).toBeInTheDocument()
       const servicios = controlSimulado.filas('servicios_mantenimiento')
@@ -446,12 +424,10 @@ describe('Crear, editar y eliminar', () => {
       ])
       const dialogo = await abrirHK5094()
       await waitFor(() =>
-        expect(within(dialogo).getByLabelText(ETIQUETA_BASE)).toHaveAttribute('readonly'),
+        expect(partesDelCampo(ETIQUETA_BASE, dialogo).horas).toHaveAttribute('readonly'),
       )
       controlSimulado.fallar('servicios_mantenimiento', 'insert', errorPostgrest('42501'))
-      fireEvent.change(within(dialogo).getByLabelText(ETIQUETA_FALTAN), {
-        target: { value: '70:00' },
-      })
+      escribirTiempo(ETIQUETA_FALTAN, '70:00', dialogo)
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
       expect(
         await screen.findByText(

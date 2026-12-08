@@ -85,9 +85,9 @@ describe('validarVuelo', () => {
   })
 
   it('horas inválidas, una por campo', () => {
-    const e = errores({ horaEncendido: '25:00', horaApagado: '12:7' })
-    expect(e.horaEncendido).toMatch(/HH:MM/)
-    expect(e.horaApagado).toMatch(/HH:MM/)
+    const e = errores({ horaEncendido: '25:00', horaApagado: '12:75' })
+    expect(e.horaEncendido).toBe('La hora va de 00 a 23')
+    expect(e.horaApagado).toBe('Los minutos van de 00 a 59')
     expect(e.horaDespegue).toBeUndefined()
   })
 

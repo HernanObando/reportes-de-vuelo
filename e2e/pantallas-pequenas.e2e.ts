@@ -3,8 +3,8 @@
  * botón «Menú», la página no se sale de lado a lado y cada pantalla principal carga. Las capturas
  * quedan en el informe para que Darío juzgue el diseño.
  */
-import { expect, test } from '@playwright/test'
-import { comoRol } from './apoyo/pruebas.ts'
+import { expect, test, type Locator } from '@playwright/test'
+import { comoRol, esperarTiempo, partesDeTiempo } from './apoyo/pruebas.ts'
 
 test.use(comoRol('director'))
 
@@ -18,54 +18,95 @@ const PANTALLAS: [ruta: string, titulo: string][] = [
   ['/direccion/aerocivil/reportes', 'Aerocivil · Reportes'],
 ]
 
-// H-04: la persona escribe el tiempo como siempre. No guarda nada (el formulario queda incompleto).
-test('registrar vuelo: tiempos con «:», con el botón «:» y solo con números', async ({
+// H-04: casilla [HH] : [MM] con los dos puntos fijos. No guarda nada (el formulario queda incompleto).
+test('registrar vuelo: tiempos en dos partes, salto solo, borrado y pegado', async ({
   page,
 }, info) => {
   await page.goto('/vuelo')
-  const campo = (etiqueta: string) => page.getByLabel(etiqueta)
-  const dosPuntos = (etiqueta: string) =>
-    campo(etiqueta).locator('..').getByRole('button', { name: 'Escribir dos puntos' })
+  const campo = (etiqueta: string) => partesDeTiempo(page, etiqueta)
+  const pegar = (parte: Locator, texto: string) =>
+    parte.evaluate((input, pegado) => {
+      const datos = new DataTransfer()
+      datos.setData('text/plain', pegado)
+      input.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: datos, bubbles: true, cancelable: true }),
+      )
+    }, texto)
 
-  // Con el botón «:» (el teclado numérico del iPhone no lo trae): el campo conserva el foco.
+  // Teclado numérico y ningún botón de «:».
   const encendido = campo('Hora encendido')
-  await expect(encendido).toHaveAttribute('inputmode', 'decimal')
-  await expect(encendido).toHaveAttribute('placeholder', 'HH:MM (ej. 10:00)')
-  await encendido.tap()
-  await encendido.pressSequentially('8')
-  await dosPuntos('Hora encendido').tap()
-  await expect(encendido).toBeFocused()
-  await encendido.pressSequentially('00')
-  await expect(encendido).toHaveValue('8:00')
+  for (const parte of [encendido.horas, encendido.minutos]) {
+    await expect(parte).toHaveAttribute('inputmode', 'numeric')
+  }
+  await expect(page.getByRole('button', { name: 'Escribir dos puntos' })).toHaveCount(0)
 
-  // Escrito con «:», con punto y solo con números; al salir queda HH:MM.
-  await campo('Hora apagado').fill('13:00')
-  await expect(encendido).toHaveValue('08:00')
-  await campo('Hora despegue').fill('8.10')
-  await campo('Hora aterrizaje').fill('1250')
-  await campo('Tiempo visual (HH:MM)').fill('0200')
-  await campo('Tiempo instrumentos (HH:MM)').fill('1:15')
-  await campo('Tiempo instrumentos (HH:MM)').blur()
-  await expect(campo('Hora despegue')).toHaveValue('08:10')
-  await expect(campo('Hora aterrizaje')).toHaveValue('12:50')
-  await expect(campo('Tiempo visual (HH:MM)')).toHaveValue('02:00')
-  await expect(campo('Tiempo instrumentos (HH:MM)')).toHaveValue('01:15')
+  // Hora del día: 1 0 0 0 → 10:00; al segundo dígito pasa solo a los minutos.
+  await encendido.horas.tap()
+  await page.keyboard.type('10')
+  await expect(encendido.minutos).toBeFocused()
+  await page.keyboard.type('00')
+  await esperarTiempo(page, 'Hora encendido', '10:00')
+
+  // Borrar en los minutos vacíos regresa a las horas.
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await expect(encendido.horas).toBeFocused()
+  // Al entrar a una parte con valor se selecciona: lo nuevo lo reemplaza.
+  await page.keyboard.type('0800')
+  await esperarTiempo(page, 'Hora encendido', '08:00')
+
+  // Pegar reparte horas y minutos, en cualquiera de las dos partes.
+  await pegar(campo('Hora apagado').minutos, '13:00')
+  await pegar(campo('Hora despegue').horas, '8.10')
+  await pegar(campo('Hora aterrizaje').horas, '1250')
+  await esperarTiempo(page, 'Hora apagado', '13:00')
+  await esperarTiempo(page, 'Hora aterrizaje', '12:50')
+
+  // Duración: las horas no saltan solas; se pasa tocando los minutos y se completa con ceros.
+  const visual = campo('Tiempo visual (HH:MM)')
+  await visual.horas.tap()
+  await page.keyboard.type('2')
+  await visual.minutos.tap()
+  await esperarTiempo(page, 'Tiempo visual (HH:MM)', '02:')
+  const instrumentos = campo('Tiempo instrumentos (HH:MM)')
+  await instrumentos.horas.tap()
+  await esperarTiempo(page, 'Tiempo visual (HH:MM)', '02:00')
+  await page.keyboard.type('1')
+  await page.keyboard.press('Enter')
+  await expect(instrumentos.minutos).toBeFocused()
+  await page.keyboard.type('15')
+  await instrumentos.minutos.blur()
+  await esperarTiempo(page, 'Tiempo instrumentos (HH:MM)', '01:15')
+  await esperarTiempo(page, 'Hora despegue', '08:10')
   await expect(page.getByTestId('calculo-tiempos')).toHaveText(
     'Tiempo total: 05:00 · Tiempo de vuelo: 04:40',
   )
 
-  // Al tocar un campo con valor se selecciona todo: lo nuevo reemplaza lo anterior.
-  await encendido.tap()
-  await encendido.pressSequentially('0730')
-  await expect(encendido).toHaveValue('0730')
-  await encendido.blur()
-  await expect(encendido).toHaveValue('07:30')
+  // La casilla mide lo mismo de alto que las demás y los dos puntos quedan en el centro.
+  const casillaTiempo = page.getByRole('group', { name: 'Hora encendido' })
+  const caja = (await casillaTiempo.boundingBox())!
+  const fecha = (await page.getByLabel('Fecha', { exact: true }).boundingBox())!
+  const puntos = (await casillaTiempo.locator('span').boundingBox())!
+  expect(Math.abs(caja.height - fecha.height)).toBeLessThanOrEqual(2)
+  expect(Math.abs(puntos.x + puntos.width / 2 - (caja.x + caja.width / 2))).toBeLessThanOrEqual(1)
 
+  await page.getByRole('heading', { name: 'Horas del vuelo (24 h)' }).evaluate((e) => {
+    e.scrollIntoView()
+  })
+  await page.screenshot({ path: info.outputPath('tiempos.png') })
+
+  // Límites: se avisan al salir del campo y siguen al intentar guardar.
+  await pegar(encendido.horas, '25:00')
+  await pegar(campo('Hora apagado').horas, '13:75')
+  await instrumentos.horas.tap()
+  await expect(page.getByText('La hora va de 00 a 23')).toBeVisible()
+  await expect(page.getByText('Los minutos van de 00 a 59')).toBeVisible()
   await page.getByRole('button', { name: 'Guardar reporte' }).click()
   await expect(page.getByText('Elige la aeronave.')).toBeVisible()
-  await expect(page.getByText(/Los minutos van|Escribe la hora como/)).toHaveCount(0)
-  await encendido.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: info.outputPath('tiempos.png') })
+  await expect(page.getByText('La hora va de 00 a 23')).toBeVisible()
+  await casillaTiempo.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('tiempos-error.png') })
 })
 
 test('el menú se abre con «Menú» y se cierra al navegar', async ({ page }) => {

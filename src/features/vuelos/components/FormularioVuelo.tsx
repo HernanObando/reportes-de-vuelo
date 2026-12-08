@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { limitesCercanosConVuelo, horasPreviasSinVuelo } from '@/domain/avisosVuelo'
-import { useForm, useWatch, type Resolver } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form'
 import { calcularCombustible } from '@/domain/combustible'
 import { diferenciaMinutos, formatearDuracion, formatearTiempoEscrito } from '@/domain/tiempos'
 import type { Aeropuerto } from '@/features/direccion'
@@ -376,29 +376,53 @@ export function FormularioVuelo({
 
       <Tarjeta titulo="Horas del vuelo (24 h)">
         <div className={estilos.rejilla}>
-          <CampoTiempo
-            tipo="hora"
-            etiqueta="Hora encendido"
-            error={errores.horaEncendido}
-            {...register('horaEncendido')}
+          <Controller
+            control={control}
+            name="horaEncendido"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="hora"
+                etiqueta="Hora encendido"
+                error={errores.horaEncendido}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="hora"
-            etiqueta="Hora apagado"
-            error={errores.horaApagado}
-            {...register('horaApagado')}
+          <Controller
+            control={control}
+            name="horaApagado"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="hora"
+                etiqueta="Hora apagado"
+                error={errores.horaApagado}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="hora"
-            etiqueta="Hora despegue"
-            error={errores.horaDespegue}
-            {...register('horaDespegue')}
+          <Controller
+            control={control}
+            name="horaDespegue"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="hora"
+                etiqueta="Hora despegue"
+                error={errores.horaDespegue}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="hora"
-            etiqueta="Hora aterrizaje"
-            error={errores.horaAterrizaje}
-            {...register('horaAterrizaje')}
+          <Controller
+            control={control}
+            name="horaAterrizaje"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="hora"
+                etiqueta="Hora aterrizaje"
+                error={errores.horaAterrizaje}
+              />
+            )}
           />
         </div>
         <p className={estilos.resultado} aria-live="polite" data-testid="calculo-tiempos">
@@ -406,22 +430,34 @@ export function FormularioVuelo({
           <strong>{textoVuelo ?? '—'}</strong>
         </p>
         <div className={estilos.rejillaPareja}>
-          <CampoTiempo
-            tipo="duracion"
-            etiqueta="Tiempo visual (HH:MM)"
-            error={errores.tiempoVisual}
-            {...register('tiempoVisual')}
+          <Controller
+            control={control}
+            name="tiempoVisual"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="duracion"
+                etiqueta="Tiempo visual (HH:MM)"
+                error={errores.tiempoVisual}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="duracion"
-            etiqueta="Tiempo instrumentos (HH:MM)"
-            error={errores.tiempoInstrumentos}
-            ayuda={
-              vistoTotal !== null
-                ? `Visual + instrumentos no pueden superar ${formatearDuracion(vistoTotal)}.`
-                : undefined
-            }
-            {...register('tiempoInstrumentos')}
+          <Controller
+            control={control}
+            name="tiempoInstrumentos"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                tipo="duracion"
+                etiqueta="Tiempo instrumentos (HH:MM)"
+                error={errores.tiempoInstrumentos}
+                ayuda={
+                  vistoTotal !== null
+                    ? `Visual + instrumentos no pueden superar ${formatearDuracion(vistoTotal)}.`
+                    : undefined
+                }
+              />
+            )}
           />
         </div>
       </Tarjeta>

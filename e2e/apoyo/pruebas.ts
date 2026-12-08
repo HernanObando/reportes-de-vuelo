@@ -67,4 +67,29 @@ export function casilla(contenedor: Page | Locator, nombre: string, dia: number)
   return contenedor.getByLabel(new RegExp(`^${escapar(nombre)}, día ${dia}:`))
 }
 
+/** Las dos partes de un campo de tiempo [HH] : [MM]. */
+export function partesDeTiempo(contenedor: Page | Locator, etiqueta: string) {
+  return {
+    horas: contenedor.getByLabel(`${etiqueta}, horas`, { exact: true }),
+    minutos: contenedor.getByLabel(`${etiqueta}, minutos`, { exact: true }),
+  }
+}
+
+/** Pone un tiempo completo de una vez («13:00», o «0800» en una hora del día). */
+export async function llenarTiempo(contenedor: Page | Locator, etiqueta: string, texto: string) {
+  await partesDeTiempo(contenedor, etiqueta).horas.fill(texto)
+}
+
+/** Comprueba lo que muestra el campo («HH:MM», o «» si está vacío). */
+export async function esperarTiempo(
+  contenedor: Page | Locator,
+  etiqueta: string,
+  esperado: string,
+) {
+  const [h = '', m = ''] = esperado.split(':')
+  const { horas, minutos } = partesDeTiempo(contenedor, etiqueta)
+  await expect(horas).toHaveValue(h)
+  await expect(minutos).toHaveValue(m)
+}
+
 export const escapar = (texto: string) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -137,7 +137,7 @@ export function DialogoServicio({
             tipo="duracion"
             etiqueta="Horas de la aeronave (HH:MM)"
             value={horas}
-            onChange={(e) => setHoras(e.target.value)}
+            onChange={setHoras}
             ayuda={`Horas totales actuales: ${formatearDuracion(totalMin)}`}
             error={errores.horas}
           />

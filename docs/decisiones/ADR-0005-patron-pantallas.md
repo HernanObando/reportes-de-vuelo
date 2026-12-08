@@ -125,26 +125,36 @@ prototipo (`tabOps`, `cwHTML`, `cwOpen`, `cwSave`, `cwBadge`, `cwItems` en `docs
   - Los controles miden 44 px de alto (36 px las acciones pequeñas).
 - **Componentes de `src/shared/ui`:**
 
-  | Componente                                | Uso                                                                                                                                                 |
-  | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `Boton`, `EnlaceBoton`                    | Variantes primario, secundario, peligro y texto. `type="button"` por defecto. Estado de carga.                                                      |
-  | `CampoTexto`, `CampoSeleccion`, `Casilla` | Etiqueta asociada, ayuda y error (`aria-invalid`, `aria-describedby`, error con `role="alert"`).                                                    |
-  | `CampoTiempo`                             | Horas y duraciones `HH:MM` (ADR-0003, H-04): teclado numérico con un botón «:» al lado, selecciona todo al tocarlo y muestra lo que quedó al salir. |
-  | `Tarjeta`                                 | `section` con título (h2 o h3) y acciones.                                                                                                          |
-  | `Tabla`                                   | Región desplazable con nombre y `<caption>` oculto.                                                                                                 |
-  | `InsigniaAlerta`                          | Verde, ámbar, rojo o neutro. Siempre con texto y símbolo, nunca solo color.                                                                         |
-  | `Dialogo`, `DialogoConfirmacion`          | Modal accesible: foco atrapado, Escape, devuelve el foco. Reemplazan `alert()` y `confirm()`.                                                       |
-  | `ProveedorAvisos` + `useAvisos`           | Avisos breves: `role="status"`, o `role="alert"` si es un error. Se cierran solos.                                                                  |
-  | `Cargando`, `EstadoVacio`, `MensajeError` | Estados de carga, lista vacía y error con "Reintentar".                                                                                             |
-  | `EncabezadoPagina`                        | h1 de la página con subtítulo y acciones.                                                                                                           |
+  | Componente                                | Uso                                                                                              |
+  | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+  | `Boton`, `EnlaceBoton`                    | Variantes primario, secundario, peligro y texto. `type="button"` por defecto. Estado de carga.   |
+  | `CampoTexto`, `CampoSeleccion`, `Casilla` | Etiqueta asociada, ayuda y error (`aria-invalid`, `aria-describedby`, error con `role="alert"`). |
+  | `CampoTiempo`                             | Horas y duraciones `[HH] : [MM]` en una casilla (ADR-0003, H-04). Ver abajo.                     |
+  | `Tarjeta`                                 | `section` con título (h2 o h3) y acciones.                                                       |
+  | `Tabla`                                   | Región desplazable con nombre y `<caption>` oculto.                                              |
+  | `InsigniaAlerta`                          | Verde, ámbar, rojo o neutro. Siempre con texto y símbolo, nunca solo color.                      |
+  | `Dialogo`, `DialogoConfirmacion`          | Modal accesible: foco atrapado, Escape, devuelve el foco. Reemplazan `alert()` y `confirm()`.    |
+  | `ProveedorAvisos` + `useAvisos`           | Avisos breves: `role="status"`, o `role="alert"` si es un error. Se cierran solos.               |
+  | `Cargando`, `EstadoVacio`, `MensajeError` | Estados de carga, lista vacía y error con "Reintentar".                                          |
+  | `EncabezadoPagina`                        | h1 de la página con subtítulo y acciones.                                                        |
 
 - **Prohibido** usar `alert()`, `confirm()` y `prompt()` del navegador.
 
-**Por qué `CampoTiempo` lleva un botón «:» (H-04).** La referencia de `inputmode` de MDN describe `numeric`
-como los dígitos, `decimal` como dígitos y separador decimal y `tel` con `*` y `#`; de `text` solo dice que es
-el teclado estándar del idioma. Ninguna asegura la tecla «:» en iPhone (las páginas de Apple no se pudieron
-leer), y `type="time"` no sirve para duraciones de más de 24 h. Se usa `inputmode="decimal"` y el botón.
-Fuente: <https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inputmode>.
+**`CampoTiempo` (H-04, decisión de Darío).** Una sola casilla (un borde) con dos `input` de solo números y
+los dos puntos como texto fijo en el centro. Reemplaza al campo de texto con botón «:», que a Darío no le
+agradó. Como nadie tiene que escribir «:», sirve el teclado numérico (`inputmode="numeric"`) en iPhone y iPad.
+
+- **Controlado:** recibe `value` («HH:MM», o a medias «10:») y avisa con `onChange(texto)`. Con
+  react-hook-form se conecta con `Controller`, no con `register`.
+- **Horas del día:** al segundo dígito de la hora el foco pasa a los minutos. **Duraciones:** se pasa tocando
+  los minutos, o con Tab, «:», «.», «,» o Enter.
+- Borrar en los minutos vacíos regresa a las horas; al entrar a una parte se selecciona su contenido; pegar un
+  tiempo completo lo reparte; al salir de la casilla se completa con ceros.
+- **Accesibilidad:** la casilla es un grupo con la etiqueta; cada parte se llama «<etiqueta>, horas» o
+  «…, minutos» y describe el valor («10 horas 0 minutos»), la ayuda y el error. El foco se ve en la casilla.
+- Una hora o unos minutos fuera de rango se avisan al salir de la casilla, sin esperar a guardar; el error del
+  formulario tiene prioridad.
+- No se usa `type="time"`: no sirve para duraciones de más de 24 h.
 
 ## 2. Patrón de datos (receta para cada módulo)
 

@@ -33,28 +33,72 @@
   border-color: var(--color-rojo-texto);
 }
 
-.conBoton {
+/* Campo de tiempo: una sola casilla [HH] : [MM] con los dos puntos fijos en el centro. */
+.tiempo {
   display: flex;
-  gap: var(--espacio-1);
-}
-
-.conBoton .control {
-  min-width: 0;
-}
-
-/* Botón ":" de los campos de tiempo: grande para el dedo. */
-.dosPuntos {
-  flex: none;
-  width: 48px;
+  align-items: stretch;
   min-height: var(--alto-control);
   border: 1px solid var(--color-borde-control);
   border-radius: var(--radio);
   background: var(--color-superficie);
   color: var(--color-texto);
-  font-size: 1.4rem;
+}
+
+.tiempo:focus-within {
+  border-color: var(--color-foco);
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+.tiempo[data-invalido] {
+  border-color: var(--color-rojo-texto);
+}
+
+/* Las dos partes miden lo mismo: así los dos puntos quedan en el centro. */
+.parte {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: var(--radio);
+  background: transparent;
+  color: inherit;
+  /* 16 px evita el zoom automático de iOS al enfocar. */
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.parteHoras {
+  text-align: right;
+}
+
+.parteMinutos {
+  text-align: left;
+}
+
+/* El foco se ve en la casilla; la parte activa se distingue con el fondo. */
+.parte:focus-visible {
+  outline: none;
+}
+
+.parte:focus {
+  background: var(--color-fondo);
+}
+
+.separador {
+  align-self: center;
   font-weight: 700;
-  touch-action: manipulation;
-  cursor: pointer;
+  user-select: none;
+}
+
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ayuda {

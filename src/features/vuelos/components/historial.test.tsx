@@ -16,6 +16,7 @@ import { DetalleVueloPage } from './DetalleVueloPage'
 import { EditarVueloPage } from './EditarVueloPage'
 import { HistorialPage } from './HistorialPage'
 import { MisVuelosPage } from './MisVuelosPage'
+import { escribirTiempo, valorDelTiempo } from '@/test/tiempo'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -390,14 +391,15 @@ describe('Editar vuelo', () => {
 
   it('carga los datos del vuelo, guarda los cambios y vuelve al detalle', async () => {
     const router = renderizar('/historial/v-1/editar')
-    expect(await screen.findByLabelText('Hora aterrizaje')).toHaveValue('09:25')
-    expect(screen.getByLabelText('Hora encendido')).toHaveValue('08:00')
+    await screen.findByLabelText('Hora aterrizaje, horas')
+    expect(valorDelTiempo('Hora aterrizaje')).toBe('09:25')
+    expect(valorDelTiempo('Hora encendido')).toBe('08:00')
     expect(screen.getByLabelText('Aeronave')).toHaveValue('av-900')
     expect(screen.getByLabelText('Piloto')).toHaveValue('t-ana')
     expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
 
-    fireEvent.change(screen.getByLabelText('Hora apagado'), { target: { value: '1000' } })
-    fireEvent.change(screen.getByLabelText('Hora aterrizaje'), { target: { value: '0955' } })
+    escribirTiempo('Hora apagado', '1000')
+    escribirTiempo('Hora aterrizaje', '0955')
     fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '77' } })
     guardarCambios()
     expect(await screen.findByText('Vuelo actualizado correctamente.')).toBeInTheDocument()
@@ -415,8 +417,8 @@ describe('Editar vuelo', () => {
 
   it('mantiene las mismas validaciones del registro', async () => {
     renderizar('/historial/v-1/editar')
-    await screen.findByLabelText('Hora aterrizaje')
-    fireEvent.change(screen.getByLabelText('Hora aterrizaje'), { target: { value: '1200' } })
+    await screen.findByLabelText('Hora aterrizaje, horas')
+    escribirTiempo('Hora aterrizaje', '1200')
     guardarCambios()
     expect(
       await screen.findByText(/no puede superar el tiempo total \(01:30\)/),
@@ -452,10 +454,11 @@ describe('Editar vuelo', () => {
         }),
       ],
     })
-    expect(await screen.findByLabelText('Hora encendido')).toHaveValue('08:00')
-    expect(screen.getByLabelText('Hora apagado')).toHaveValue('09:30')
-    expect(screen.getByLabelText('Hora despegue')).toHaveValue('08:05')
-    expect(screen.getByLabelText('Hora aterrizaje')).toHaveValue('09:25')
+    await screen.findByLabelText('Hora encendido, horas')
+    expect(valorDelTiempo('Hora encendido')).toBe('08:00')
+    expect(valorDelTiempo('Hora apagado')).toBe('09:30')
+    expect(valorDelTiempo('Hora despegue')).toBe('08:05')
+    expect(valorDelTiempo('Hora aterrizaje')).toBe('09:25')
     expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
     fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '78' } })
     guardarCambios()
@@ -502,7 +505,7 @@ describe('Editar vuelo', () => {
       { tripulante_id: 't-ana', estado: 'libre' },
     ])
     renderizar('/historial/v-1/editar')
-    await screen.findByLabelText('Hora aterrizaje')
+    await screen.findByLabelText('Hora aterrizaje, horas')
     fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '9' } })
     guardarCambios()
     const dialogo = await screen.findByRole('dialog', { name: 'Revisa antes de guardar' })
@@ -519,7 +522,7 @@ describe('Editar vuelo', () => {
       { tripulante_id: 't-ana', fecha: `${mesActual}-02`, minutos: 330, origen: 'vuelo' },
     ])
     renderizar('/historial/v-1/editar')
-    await screen.findByLabelText('Hora aterrizaje')
+    await screen.findByLabelText('Hora aterrizaje, horas')
     // 04:00 previas + 01:30 de este vuelo = 05:30 (61 %): ámbar, no 07:00 (77 %).
     const nota = await screen.findByRole('status', { name: 'Nota sobre límites de horas' })
     expect(nota).toHaveTextContent(
@@ -529,7 +532,7 @@ describe('Editar vuelo', () => {
 
   it('un error de la base al guardar se muestra', async () => {
     renderizar('/historial/v-1/editar')
-    await screen.findByLabelText('Hora aterrizaje')
+    await screen.findByLabelText('Hora aterrizaje, horas')
     controlSimulado.fallar('vuelos', 'update', errorPostgrest('42501'))
     guardarCambios()
     expect(
@@ -539,7 +542,7 @@ describe('Editar vuelo', () => {
 
   it('si el update no afecta filas (RLS), dice que no tiene permiso', async () => {
     renderizar('/historial/v-1/editar')
-    await screen.findByLabelText('Hora aterrizaje')
+    await screen.findByLabelText('Hora aterrizaje, horas')
     controlSimulado.vaciar('vuelos')
     guardarCambios()
     expect(

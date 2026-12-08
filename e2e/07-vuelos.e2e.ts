@@ -8,7 +8,14 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { AERONAVES, AEROPUERTOS, TRIPULANTES } from './apoyo/constantes.ts'
-import { comoRol, dialogo, esperarAviso, pdfDePrueba } from './apoyo/pruebas.ts'
+import {
+  comoRol,
+  dialogo,
+  esperarAviso,
+  pdfDePrueba,
+  esperarTiempo,
+  llenarTiempo,
+} from './apoyo/pruebas.ts'
 
 const MATRICULA = AERONAVES.principal.matricula
 
@@ -35,10 +42,10 @@ async function llenar(page: Page, v: Vuelo) {
   if (v.copiloto) await page.getByLabel('Copiloto').selectOption({ label: v.copiloto })
   if (v.operador) await page.getByLabel('Operador').selectOption({ label: v.operador })
   const [encendido, apagado, despegue, aterrizaje] = v.horas
-  await page.getByLabel('Hora encendido').fill(encendido)
-  await page.getByLabel('Hora apagado').fill(apagado)
-  await page.getByLabel('Hora despegue').fill(despegue)
-  await page.getByLabel('Hora aterrizaje').fill(aterrizaje)
+  await llenarTiempo(page, 'Hora encendido', encendido)
+  await llenarTiempo(page, 'Hora apagado', apagado)
+  await llenarTiempo(page, 'Hora despegue', despegue)
+  await llenarTiempo(page, 'Hora aterrizaje', aterrizaje)
 }
 
 const guardar = (page: Page) => page.getByRole('button', { name: 'Guardar reporte' }).click()
@@ -68,7 +75,7 @@ test.describe('director registra vuelos', () => {
 
   test('V1: cálculo en vivo, visual + instrumentos, combustible, adjunto y nota ámbar', async ({
     page,
-  }) => {
+  }, info) => {
     await llenar(page, {
       fecha: '2031-03-02',
       tipo: 'Survey',
@@ -82,17 +89,22 @@ test.describe('director registra vuelos', () => {
     })
     // El origen escrito en minúsculas pasa a mayúsculas; la hora «0800» queda «08:00».
     await expect(page.getByLabel('Origen')).toHaveValue(AEROPUERTOS.a.codigo)
-    await expect(page.getByLabel('Hora encendido')).toHaveValue('08:00')
+    await esperarTiempo(page, 'Hora encendido', '08:00')
     await expect(calculo(page)).toHaveText('Tiempo total: 05:00 · Tiempo de vuelo: 04:40')
 
     // Visual + instrumentos mayor que el tiempo total: error.
-    await page.getByLabel('Tiempo visual (HH:MM)').fill('04:00')
-    await page.getByLabel('Tiempo instrumentos (HH:MM)').fill('02:00')
+    await llenarTiempo(page, 'Tiempo visual (HH:MM)', '04:00')
+    await llenarTiempo(page, 'Tiempo instrumentos (HH:MM)', '02:00')
     await guardar(page)
     await expect(
       page.getByText('Visual + instrumentos (06:00) no pueden superar el tiempo total (05:00).'),
     ).toBeVisible()
-    await page.getByLabel('Tiempo instrumentos (HH:MM)').fill('01:00')
+    await llenarTiempo(page, 'Tiempo instrumentos (HH:MM)', '01:00')
+    // Captura de la tarjeta completa (ventana alta para que el encabezado fijo no la tape).
+    const ventana = page.viewportSize()!
+    await page.setViewportSize({ width: ventana.width, height: 1400 })
+    await page.screenshot({ path: info.outputPath('tiempos-pc.png') })
+    await page.setViewportSize(ventana)
 
     // Combustible en lb y gal: 1000 lb − 120 gal × 6,7 = 196 lb (29,3 gal).
     await page.getByLabel('Tipo de combustible').selectOption({ label: 'Jet A1' })

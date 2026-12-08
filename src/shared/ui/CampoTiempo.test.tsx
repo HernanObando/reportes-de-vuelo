@@ -1,100 +1,248 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { CampoTiempo } from './CampoTiempo'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import type { TipoDeTiempo } from '@/domain/tiempos'
+import { partesDelCampo, pegar, valorDelTiempo } from '@/test/tiempo'
+import { CampoTiempo, type CampoTiempoProps } from './CampoTiempo'
 
-const BOTON = { name: 'Escribir dos puntos' }
+type Extras = Partial<Omit<CampoTiempoProps, 'value' | 'onChange'>> & { inicial?: string }
 
-function conCambios(tipo: 'hora' | 'duracion' = 'duracion') {
+function montar(tipo: TipoDeTiempo, { inicial = '', ...extras }: Extras = {}) {
   const cambios: string[] = []
-  const salir = vi.fn()
-  render(
-    <CampoTiempo
-      tipo={tipo}
-      etiqueta="Tiempo"
-      onChange={(e) => cambios.push(e.target.value)}
-      onBlur={salir}
-    />,
-  )
-  return { campo: screen.getByLabelText<HTMLInputElement>('Tiempo'), cambios, salir }
+  function Prueba() {
+    const [valor, setValor] = useState(inicial)
+    return (
+      <>
+        <CampoTiempo
+          etiqueta="Tiempo"
+          {...extras}
+          tipo={tipo}
+          value={valor}
+          onChange={(texto) => {
+            cambios.push(texto)
+            setValor(texto)
+          }}
+        />
+        <button type="button">Fuera</button>
+      </>
+    )
+  }
+  render(<Prueba />)
+  return { ...partesDelCampo('Tiempo'), cambios }
 }
 
-describe('CampoTiempo (H-04)', () => {
-  it('no pone máscara; al salir muestra HH:MM y avisa el cambio', () => {
-    const { campo, cambios, salir } = conCambios()
-    expect(campo).toHaveAttribute('inputmode', 'decimal')
-    expect(campo).toHaveAttribute('placeholder', 'HH:MM (ej. 10:00)')
-    fireEvent.change(campo, { target: { value: '0200' } })
-    expect(campo).toHaveValue('0200')
-    fireEvent.blur(campo)
-    expect(campo).toHaveValue('02:00')
-    expect(cambios).toEqual(['0200', '02:00'])
+const enfocar = (elemento: HTMLElement) => act(() => elemento.focus())
+const salir = () => enfocar(screen.getByRole('button', { name: 'Fuera' }))
 
-    fireEvent.change(campo, { target: { value: '90' } })
-    fireEvent.blur(campo)
-    expect(campo).toHaveValue('90')
-    expect(salir).toHaveBeenCalledTimes(2)
+/** Teclea sobre lo que tenga el foco, reemplazando lo seleccionado. */
+function teclear(teclas: string) {
+  for (const tecla of teclas) {
+    const input = document.activeElement as HTMLInputElement
+    if (!fireEvent.keyDown(input, { key: tecla })) continue
+    const desde = input.selectionStart ?? input.value.length
+    const hasta = input.selectionEnd ?? input.value.length
+    const value = input.value.slice(0, desde) + tecla + input.value.slice(hasta)
+    fireEvent.change(input, { target: { value } })
+  }
+}
+
+const borrar = (parte: HTMLElement) => fireEvent.keyDown(parte, { key: 'Backspace' })
+
+describe('CampoTiempo [HH] : [MM] (H-04)', () => {
+  it('es una casilla con dos partes de solo números, dos puntos fijos y ningún botón propio', () => {
+    const { horas, minutos } = montar('hora')
+    for (const parte of [horas, minutos]) {
+      expect(parte).toHaveAttribute('inputmode', 'numeric')
+      expect(parte).toHaveAttribute('pattern', '[0-9]*')
+    }
+    expect(horas).toHaveAttribute('placeholder', 'HH')
+    expect(minutos).toHaveAttribute('placeholder', 'MM')
+    expect(screen.getByRole('group', { name: 'Tiempo' })).toHaveTextContent(':')
+    expect(screen.getAllByRole('button')).toHaveLength(1) // solo el «Fuera» de la prueba
   })
 
-  it('una hora del día no convierte 1 o 2 dígitos', () => {
-    const { campo } = conCambios('hora')
-    fireEvent.change(campo, { target: { value: '45' } })
-    fireEvent.blur(campo)
-    expect(campo).toHaveValue('45')
-    fireEvent.change(campo, { target: { value: '800' } })
-    fireEvent.blur(campo)
-    expect(campo).toHaveValue('08:00')
+  it('hora del día: 1 0 0 0 queda 10:00, y al 2.º dígito pasa a los minutos', () => {
+    const { horas, minutos } = montar('hora')
+    enfocar(horas)
+    teclear('1')
+    expect(horas).toHaveFocus()
+    teclear('0')
+    expect(minutos).toHaveFocus()
+    teclear('00')
+    expect(valorDelTiempo('Tiempo')).toBe('10:00')
   })
 
-  it('al tocarlo selecciona todo, para escribir encima', () => {
-    render(<CampoTiempo tipo="duracion" etiqueta="Tiempo" defaultValue="1250:30" />)
-    const campo = screen.getByLabelText<HTMLInputElement>('Tiempo')
-    fireEvent.focus(campo)
-    expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, 7])
+  it('no deja un tercer dígito en una parte llena ni letras', () => {
+    const { horas, minutos } = montar('hora', { inicial: '10:30' })
+    enfocar(minutos)
+    minutos.setSelectionRange(2, 2)
+    teclear('5')
+    expect(minutos).toHaveValue('30')
+    enfocar(horas)
+    teclear('a')
+    expect(horas).toHaveValue('')
+  })
+
+  it('duración: las horas aceptan las cifras que haga falta y no saltan solas', () => {
+    const { horas, minutos, cambios } = montar('duracion')
+    enfocar(horas)
+    teclear('25159')
+    expect(horas).toHaveFocus()
+    expect(horas).toHaveValue('25159')
+    enfocar(minutos)
+    teclear('16')
+    expect(valorDelTiempo('Tiempo')).toBe('25159:16')
+    expect(cambios.at(-1)).toBe('25159:16')
+  })
+
+  it.each([':', '.', ',', 'Enter'])('«%s» en las horas pasa a los minutos', (tecla) => {
+    const { horas, minutos } = montar('duracion')
+    enfocar(horas)
+    teclear('1250')
+    expect(fireEvent.keyDown(horas, { key: tecla })).toBe(false) // no envía ni escribe
+    expect(minutos).toHaveFocus()
+  })
+
+  it('un separador que llega como texto (sin la tecla) también pasa a los minutos', () => {
+    const { horas, minutos } = montar('duracion')
+    enfocar(horas)
+    fireEvent.change(horas, { target: { value: '1250.' } })
+    expect(minutos).toHaveFocus()
+    expect(horas).toHaveValue('1250')
+    fireEvent.change(minutos, { target: { value: '3,' } })
+    expect(minutos).toHaveValue('3')
+  })
+
+  it('al salir completa con ceros; pasar de horas a minutos no es salir', () => {
+    const onBlur = vi.fn()
+    const { horas, minutos } = montar('duracion', { onBlur })
+    enfocar(horas)
+    teclear('1')
+    enfocar(minutos)
+    expect(horas).toHaveValue('01')
+    expect(minutos).toHaveValue('')
+    expect(onBlur).not.toHaveBeenCalled()
+    teclear('5')
+    salir()
+    expect(valorDelTiempo('Tiempo')).toBe('01:05')
+    expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+
+  it('vacío se queda vacío', () => {
+    const { horas, cambios } = montar('hora')
+    enfocar(horas)
+    salir()
+    expect(valorDelTiempo('Tiempo')).toBe('')
+    expect(cambios).toEqual([])
+  })
+
+  it('borrar en los minutos vacíos regresa a las horas', () => {
+    const { horas, minutos } = montar('duracion', { inicial: '10:30' })
+    enfocar(minutos)
+    expect(borrar(minutos)).toBe(true) // con contenido, borra normal
+    expect(minutos).toHaveFocus()
+    fireEvent.change(minutos, { target: { value: '' } })
+    expect(borrar(minutos)).toBe(false)
+    expect(horas).toHaveFocus()
+    expect(horas).toHaveValue('10')
+  })
+
+  it('al entrar a una parte con valor se selecciona su contenido', () => {
+    const { horas, minutos } = montar('duracion', { inicial: '1250:30' })
+    enfocar(horas)
+    expect([horas.selectionStart, horas.selectionEnd]).toEqual([0, 4])
     // El clic que dio el foco no deshace la selección; los siguientes sí mueven el cursor.
-    expect(fireEvent.mouseUp(campo)).toBe(false)
-    expect(fireEvent.mouseUp(campo)).toBe(true)
+    expect(fireEvent.mouseUp(horas)).toBe(false)
+    expect(fireEvent.mouseUp(horas)).toBe(true)
+    enfocar(minutos)
+    expect([minutos.selectionStart, minutos.selectionEnd]).toEqual([0, 2])
   })
 
-  it('el botón «:» escribe los dos puntos en el cursor, sin repetirlos', () => {
-    const { campo, cambios } = conCambios()
-    const boton = screen.getByRole('button', BOTON)
-    expect(boton).toHaveAccessibleDescription('Tiempo')
-    campo.focus()
-    fireEvent.change(campo, { target: { value: '10' } })
-    // Tocar el botón no le quita el foco al campo.
-    expect(fireEvent.mouseDown(boton)).toBe(false)
-    fireEvent.click(boton)
-    expect(campo).toHaveValue('10:')
-    expect(campo.selectionStart).toBe(3)
-    expect(campo).toHaveFocus()
-    fireEvent.click(boton)
-    expect(campo).toHaveValue('10:')
-    expect(cambios).toEqual(['10', '10:'])
+  it('tocar los dos puntos no saca del campo: lleva a los minutos', () => {
+    const onBlur = vi.fn()
+    const { horas, minutos } = montar('hora', { onBlur })
+    enfocar(horas)
+    expect(fireEvent.mouseDown(screen.getByText(':'))).toBe(false)
+    expect(minutos).toHaveFocus()
+    expect(onBlur).not.toHaveBeenCalled()
   })
 
-  it('si el foco pasa al botón no formatea todavía; al irse del botón sí', () => {
-    const { campo } = conCambios()
-    const boton = screen.getByRole('button', BOTON)
-    fireEvent.change(campo, { target: { value: '10' } })
-    fireEvent.blur(campo, { relatedTarget: boton })
-    expect(campo).toHaveValue('10')
-    fireEvent.blur(boton, { relatedTarget: campo })
-    expect(campo).toHaveValue('10')
-    fireEvent.blur(boton, { relatedTarget: null })
-    expect(campo).toHaveValue('00:10')
+  describe.each(['horas', 'minutos'] as const)('pegar en la parte de %s', (parte) => {
+    it.each([
+      ['10:00', '10:00'],
+      ['1250:30', '1250:30'],
+      ['10.00', '10:00'],
+      ['1000', '10:00'],
+    ])('%j reparte %s', (texto, esperado) => {
+      const campos = montar('duracion', { inicial: '07:07' })
+      enfocar(campos[parte])
+      pegar(campos[parte], texto)
+      salir()
+      expect(valorDelTiempo('Tiempo')).toBe(esperado)
+    })
   })
 
-  it('pasar de solo lectura a editable no vuelve a crear el campo', () => {
-    const { rerender } = render(<CampoTiempo tipo="duracion" etiqueta="Tiempo" readOnly />)
-    const campo = screen.getByLabelText('Tiempo')
-    rerender(<CampoTiempo tipo="duracion" etiqueta="Tiempo" />)
-    expect(screen.getByLabelText('Tiempo')).toBe(campo)
-    expect(screen.getByRole('button', BOTON)).toBeVisible()
+  it('pegar 1 o 2 dígitos lo deja al navegador; otra cosa no se pega', () => {
+    const { horas, cambios } = montar('hora')
+    const portapapeles = (texto: string) => ({ clipboardData: { getData: () => texto } })
+    expect(fireEvent.paste(horas, portapapeles('45'))).toBe(true)
+    expect(fireEvent.paste(horas, portapapeles('diez'))).toBe(false)
+    expect(fireEvent.paste(horas, portapapeles('12.5'))).toBe(false)
+    expect(cambios).toEqual([])
   })
 
-  it('de solo lectura no tiene botón ni se toca', () => {
-    render(<CampoTiempo tipo="duracion" etiqueta="Fijo" readOnly defaultValue="0200" />)
-    expect(screen.queryByRole('button', BOTON)).not.toBeInTheDocument()
-    fireEvent.blur(screen.getByLabelText('Fijo'))
-    expect(screen.getByLabelText('Fijo')).toHaveValue('0200')
+  it('un tiempo completo rellenado de golpe (autocompletar) se reparte', () => {
+    const { horas } = montar('hora')
+    enfocar(horas)
+    fireEvent.change(horas, { target: { value: '0830' } })
+    expect(valorDelTiempo('Tiempo')).toBe('08:30')
+  })
+
+  it.each([
+    ['hora', '2500', 'La hora va de 00 a 23'],
+    ['hora', '1075', 'Los minutos van de 00 a 59'],
+    ['duracion', '125075', 'Los minutos van de 00 a 59'],
+  ] as const)('límites (%s %s): al salir avisa «%s»', (tipo, texto, mensaje) => {
+    const { horas, minutos } = montar(tipo)
+    enfocar(horas)
+    pegar(horas, texto)
+    expect(screen.queryByText(mensaje)).not.toBeInTheDocument() // mientras escribe, no
+    salir()
+    expect(screen.getByRole('alert')).toHaveTextContent(mensaje)
+    for (const parte of [horas, minutos]) {
+      expect(parte).toHaveAttribute('aria-invalid', 'true')
+      expect(parte).toHaveAccessibleDescription(expect.stringContaining(mensaje))
+    }
+  })
+
+  it('el lector de pantalla oye la etiqueta de cada parte y el valor completo', () => {
+    const { horas, minutos } = montar('hora', { inicial: '10:00', ayuda: 'En 24 horas' })
+    expect(horas).toHaveAccessibleName('Tiempo, horas')
+    expect(minutos).toHaveAccessibleName('Tiempo, minutos')
+    expect(horas).toHaveAccessibleDescription('10 horas 0 minutos En 24 horas')
+  })
+
+  it('muestra el error del formulario asociado al campo', () => {
+    const { minutos } = montar('hora', { error: 'Falta la hora.' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Falta la hora.')
+    expect(minutos).toHaveAttribute('aria-invalid', 'true')
+    expect(minutos).toHaveAccessibleDescription('Falta la hora.')
+  })
+
+  it('la etiqueta visible lleva a las horas, y la ref también', () => {
+    const ref = vi.fn()
+    const { horas } = montar('hora', { ref })
+    expect(screen.getByText('Tiempo')).toHaveAttribute('for', horas.id)
+    expect(ref).toHaveBeenCalledWith(horas)
+  })
+
+  it('de solo lectura no cambia ni al pegar ni al salir', () => {
+    const { horas, minutos, cambios } = montar('duracion', { inicial: '2:5', readOnly: true })
+    expect(horas).toHaveAttribute('readonly')
+    expect(minutos).toHaveAttribute('readonly')
+    enfocar(horas)
+    expect(fireEvent.keyDown(horas, { key: 'Enter' })).toBe(true)
+    pegar(horas, '10:00')
+    salir()
+    expect(cambios).toEqual([])
   })
 })

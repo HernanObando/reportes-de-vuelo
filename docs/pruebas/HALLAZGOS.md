@@ -127,13 +127,14 @@ pruebas pasaron en 4,8 minutos y la limpieza dejó la base sin datos de la prueb
 - **Causa:** los campos de duración solo aceptaban el texto con «:». Las horas de 24 h sí funcionaban
   porque insertan los dos puntos solas.
 - **Prueba:** la encontró Darío en la prueba manual; la automática escribía las duraciones con «:». Ahora
-  `pantallas-pequenas.e2e.ts` usa el botón «:» y escribe con punto y solo con números en iPad y iPhone emulados.
-- **Estado: corregido.** Primero en el commit `33ad241` (solo números) y luego, por decisión de Darío, en
-  «Tiempos HH:MM escritos con dos puntos»: los diez campos de tiempo usan `CampoTiempo` y la lógica de
-  `src/domain/tiempos.ts` (reglas en el ADR-0003). La persona escribe como siempre (`10:00`, `1:15`,
-  `25159:16`); también valen punto, coma y solo números. Al lado de cada campo hay un botón «:», porque el
-  teclado numérico del iPhone no lo trae; al tocar un campo se selecciona todo y al salir se muestra en
-  HH:MM. Se sigue guardando en minutos. Cambio de comportamiento: en las horas de aeronave, `1250` ya no son
-  1250 horas sino 12:50.
-- **Por confirmar en el iPhone real:** que el botón «:» escriba sin cerrar el teclado y que al tocar un campo
-  con valor quede todo seleccionado (la prueba automática emula el iPhone en Chromium, no en Safari).
+  `pantallas-pequenas.e2e.ts` teclea en las dos partes, borra, pega y revisa los límites en iPad y iPhone
+  emulados.
+- **Estado: corregido.** Tres pasos: commit `33ad241` (solo números), `cc80066` (un campo de texto con un
+  botón «:» al lado) y, porque a Darío no le gustó el botón, «Campo de tiempo HH:MM con dos puntos fijos»:
+  una sola casilla con dos partes, `[HH] : [MM]`, de solo números y con los dos puntos fijos. Los diez campos
+  de tiempo usan `CampoTiempo` y las reglas de `src/domain/tiempos.ts` (ADR-0003 y ADR-0005). Se sigue
+  guardando en minutos. Cambio frente a `cc80066`: **tecleado** en las horas de una duración, `1250` vuelve a
+  ser 1250 horas; **pegado**, `1250` sigue siendo 12:50 (los dos últimos números son los minutos).
+- **Por confirmar en el iPhone real:** que salga el teclado de números, que pase solo a los minutos sin
+  cerrarlo, que borrar en los minutos vacíos regrese a las horas, que al tocar una parte quede seleccionada y
+  que pegar reparta bien (la prueba automática emula el iPhone en Chromium, no en Safari).

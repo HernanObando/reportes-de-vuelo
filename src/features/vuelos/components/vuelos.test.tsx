@@ -11,6 +11,7 @@ import {
 } from '@/test/supabaseSimulado'
 import { BUCKET_VUELOS } from '../types'
 import { VueloPage } from './VueloPage'
+import { escribirTiempo, partesDelCampo, valorDelTiempo } from '@/test/tiempo'
 
 vi.mock('@/lib/supabase', async () => ({
   supabase: (await import('@/test/supabaseSimulado')).supabaseSimulado,
@@ -67,12 +68,6 @@ function renderizar(rol: RolPrueba = 'director', perfil = {}) {
 const escribir = (etiqueta: string, valor: string) =>
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
 
-/** Escribe una hora y sale del campo, que es cuando se muestra como HH:MM. */
-function escribirHora(etiqueta: string, valor: string) {
-  escribir(etiqueta, valor)
-  fireEvent.blur(screen.getByLabelText(etiqueta))
-}
-
 function elegirAeropuerto(campo: 'Origen' | 'Destino', codigo: string) {
   escribir(campo, codigo)
 }
@@ -86,10 +81,10 @@ async function llenarVuelo() {
   elegirAeropuerto('Destino', 'SKBO')
   escribir('Piloto', 't-ana')
   escribir('Copiloto', 't-beto')
-  escribirHora('Hora encendido', '2330')
-  escribirHora('Hora apagado', '0100')
-  escribirHora('Hora despegue', '2335')
-  escribirHora('Hora aterrizaje', '0055')
+  escribirTiempo('Hora encendido', '2330')
+  escribirTiempo('Hora apagado', '0100')
+  escribirTiempo('Hora despegue', '2335')
+  escribirTiempo('Hora aterrizaje', '0055')
 }
 
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar reporte' }))
@@ -136,14 +131,11 @@ describe('Registrar vuelo: pantalla', () => {
   it('calcula en vivo el tiempo total y de vuelo cruzando la medianoche', async () => {
     renderizar()
     await screen.findByLabelText('Aeronave')
-    escribir('Hora encendido', '2330')
-    escribir('Hora apagado', '0100')
-    // Sin máscara: lo escrito no cambia hasta salir del campo.
-    expect(screen.getByLabelText('Hora encendido')).toHaveValue('2330')
-    fireEvent.blur(screen.getByLabelText('Hora encendido'))
-    expect(screen.getByLabelText('Hora encendido')).toHaveValue('23:30')
-    escribir('Hora despegue', '2335')
-    escribir('Hora aterrizaje', '0055')
+    escribirTiempo('Hora encendido', '2330')
+    escribirTiempo('Hora apagado', '0100')
+    expect(valorDelTiempo('Hora encendido')).toBe('23:30')
+    escribirTiempo('Hora despegue', '2335')
+    escribirTiempo('Hora aterrizaje', '0055')
     expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo total: 01:30')
     expect(screen.getByTestId('calculo-tiempos')).toHaveTextContent('Tiempo de vuelo: 01:20')
   })
@@ -164,8 +156,8 @@ describe('Registrar vuelo: pantalla', () => {
   it('valida visual + instrumentos, tiempo de vuelo y combustible al guardar', async () => {
     renderizar()
     await llenarVuelo()
-    escribir('Tiempo visual (HH:MM)', '01:00')
-    escribir('Tiempo instrumentos (HH:MM)', '00:45')
+    escribirTiempo('Tiempo visual (HH:MM)', '01:00')
+    escribirTiempo('Tiempo instrumentos (HH:MM)', '00:45')
     escribir('Tipo de combustible', 'jet_a1')
     escribir('Total en aeronave', '100')
     escribir('Remanente', '120')
@@ -180,17 +172,14 @@ describe('Registrar vuelo: pantalla', () => {
   it('H-04: «0200» en visual e instrumentos se ve como 02:00 y se guarda en minutos', async () => {
     renderizar()
     await llenarVuelo()
-    escribir('Hora encendido', '0800')
-    escribir('Hora apagado', '1300')
-    escribir('Hora despegue', '0810')
-    escribir('Hora aterrizaje', '1250')
+    escribirTiempo('Hora encendido', '0800')
+    escribirTiempo('Hora apagado', '1300')
+    escribirTiempo('Hora despegue', '0810')
+    escribirTiempo('Hora aterrizaje', '1250')
     for (const etiqueta of ['Tiempo visual (HH:MM)', 'Tiempo instrumentos (HH:MM)']) {
-      const campo = screen.getByLabelText(etiqueta)
-      expect(campo).toHaveAttribute('inputmode', 'decimal')
-      escribir(etiqueta, '0200')
-      expect(campo).toHaveValue('0200')
-      fireEvent.blur(campo)
-      expect(campo).toHaveValue('02:00')
+      expect(partesDelCampo(etiqueta).horas).toHaveAttribute('inputmode', 'numeric')
+      escribirTiempo(etiqueta, '0200')
+      expect(valorDelTiempo(etiqueta)).toBe('02:00')
     }
     guardar()
     await waitFor(() => expect(controlSimulado.filas('vuelos')).toHaveLength(1))
@@ -250,7 +239,7 @@ describe('Registrar vuelo: guardado', () => {
       observaciones: 'Sin novedad',
       combustible_tipo: null,
     })
-    await waitFor(() => expect(screen.getByLabelText('Hora encendido')).toHaveValue(''))
+    await waitFor(() => expect(valorDelTiempo('Hora encendido')).toBe(''))
     expect(screen.getByLabelText('Piloto')).toHaveValue('')
   })
 
@@ -368,7 +357,7 @@ describe('Registrar vuelo: guardado', () => {
     expect(
       await screen.findByText(/No tienes permiso para registrar este vuelo/),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Hora encendido')).toHaveValue('23:30')
+    expect(valorDelTiempo('Hora encendido')).toBe('23:30')
   })
 })
 
@@ -472,10 +461,10 @@ describe('Registrar vuelo: según el rol', () => {
     escribir('Tipo de vuelo', 'survey')
     elegirAeropuerto('Origen', 'SKAR')
     elegirAeropuerto('Destino', 'SKBO')
-    escribir('Hora encendido', '0800')
-    escribir('Hora apagado', '0900')
-    escribir('Hora despegue', '0805')
-    escribir('Hora aterrizaje', '0855')
+    escribirTiempo('Hora encendido', '0800')
+    escribirTiempo('Hora apagado', '0900')
+    escribirTiempo('Hora despegue', '0805')
+    escribirTiempo('Hora aterrizaje', '0855')
     guardar()
     await screen.findByText('Vuelo registrado correctamente.')
     expect(controlSimulado.filas('vuelos')[0]).toMatchObject({ piloto_id: 't-piloto' })

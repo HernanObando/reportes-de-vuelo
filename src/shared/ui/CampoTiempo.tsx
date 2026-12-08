@@ -1,116 +1,269 @@
-import { useRef, type ChangeEvent } from 'react'
-import { formatearTiempoEscrito, type TipoDeTiempo } from '@/domain/tiempos'
-import { CampoTexto, type CampoTextoProps } from './Campo'
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import {
+  completarParte,
+  completarTiempo,
+  errorDeTiempo,
+  partesDeTiempo,
+  repartirTiempo,
+  tiempoEnPalabras,
+  unirTiempo,
+  type PartesDeTiempo,
+  type TipoDeTiempo,
+} from '@/domain/tiempos'
+import { Pie } from './Campo'
 import estilos from './Campo.module.css'
 
-export interface CampoTiempoProps extends CampoTextoProps {
+export interface CampoTiempoProps {
   /** Hora del día (00:00 a 23:59) o duración (horas sin límite). */
   tipo: TipoDeTiempo
+  etiqueta: string
+  /** El tiempo como texto "HH:MM"; a medio escribir puede ser "10:" o ":30". */
+  value: string
+  onChange: (texto: string) => void
+  /** Se llama al salir del campo completo, no al pasar de horas a minutos. */
+  onBlur?: () => void
+  /** Va a la parte de las horas (react-hook-form la usa para enfocar el error). */
+  ref?: Ref<HTMLInputElement>
+  error?: string
+  ayuda?: ReactNode
+  readOnly?: boolean
+  disabled?: boolean
+}
+
+type Parte = keyof PartesDeTiempo
+
+const SEPARADORES = [':', '.', ',']
+
+/** Cuál de las dos partes es (cada `input` la lleva en `data-parte`). */
+const parteDe = (input: HTMLInputElement) => input.dataset.parte as Parte
+
+/** ¿`nuevo` es `previo` con un solo dígito de más? (se tecleó en una parte ya llena). */
+function esUnDigitoDeMas(previo: string, nuevo: string): boolean {
+  return (
+    previo.length === 2 &&
+    nuevo.length === 3 &&
+    [0, 1, 2].some((i) => nuevo.slice(0, i) + nuevo.slice(i + 1) === previo)
+  )
 }
 
 /**
- * Campo de un tiempo "HH:MM" (H-04). La persona escribe como siempre; no hay máscara. Al tocarlo
- * se selecciona todo para escribir encima y al salir muestra lo que quedó. Ningún teclado numérico
- * del iPhone asegura la tecla ":", así que al lado va un botón que la escribe. Sirve con `register`
- * de react-hook-form y controlado.
+ * Campo de un tiempo (H-04): una sola casilla con dos partes de solo números y los dos puntos fijos
+ * en el medio, [HH] : [MM]. Las reglas están en `domain/tiempos.ts`.
  */
 export function CampoTiempo({
   tipo,
+  etiqueta,
+  value,
   onChange,
   onBlur,
-  onFocus,
-  onMouseUp,
   ref,
-  ...resto
+  error,
+  ayuda,
+  readOnly,
+  disabled,
 }: CampoTiempoProps) {
-  const entrada = useRef<HTMLInputElement | null>(null)
-  const boton = useRef<HTMLButtonElement | null>(null)
+  const id = useId()
+  const horasRef = useRef<HTMLInputElement | null>(null)
+  const minutosRef = useRef<HTMLInputElement | null>(null)
   const recienEnfocado = useRef(false)
+  const [escribiendo, setEscribiendo] = useState(false)
+  // Sin dependencias: react-hook-form puede olvidar la ref al reiniciar el formulario.
+  useImperativeHandle(ref, () => horasRef.current as HTMLInputElement)
 
-  /** Cambia el texto del campo y lo avisa al formulario. */
-  function escribir(input: HTMLInputElement, valor: string) {
-    input.value = valor
-    onChange?.({
-      target: input,
-      currentTarget: input,
-      type: 'change',
-    } as unknown as ChangeEvent<HTMLInputElement>)
+  const partes = partesDeTiempo(value)
+  // Fuera del campo, una hora o unos minutos imposibles se avisan sin esperar a guardar.
+  const mensaje = error ?? (!escribiendo && value !== '' ? errorDeTiempo(value, tipo) : null)
+  const palabras = tiempoEnPalabras(partes)
+  const descripcion = [
+    palabras ? `${id}-valor` : null,
+    ayuda ? `${id}-ayuda` : null,
+    mensaje ? `${id}-error` : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  /** Lo que hay ahora en las dos partes (`value` puede ir un paso atrás dentro de un evento). */
+  const actuales = (): PartesDeTiempo => ({
+    horas: horasRef.current?.value ?? '',
+    minutos: minutosRef.current?.value ?? '',
+  })
+
+  function poner(nuevas: PartesDeTiempo) {
+    if (horasRef.current) horasRef.current.value = nuevas.horas
+    if (minutosRef.current) minutosRef.current.value = nuevas.minutos
+    onChange(unirTiempo(nuevas))
   }
 
-  function formatear(input: HTMLInputElement) {
-    const formateado = formatearTiempoEscrito(input.value, tipo)
-    if (!input.readOnly && formateado !== input.value) escribir(input, formateado)
+  /** Reparte un tiempo completo (pegado o rellenado) entre las dos partes. */
+  function repartir(nuevas: PartesDeTiempo) {
+    poner(nuevas)
+    minutosRef.current?.focus()
   }
 
-  /** Escribe ":" donde está el cursor (reemplaza lo seleccionado). Nunca pone dos. */
-  function insertarDosPuntos() {
-    const input = entrada.current
-    if (!input) return
-    const desde = input.selectionStart ?? input.value.length
-    const hasta = input.selectionEnd ?? input.value.length
-    input.focus()
-    const antes = input.value.slice(0, desde)
-    const despues = input.value.slice(hasta)
-    if (!(antes + despues).includes(':')) escribir(input, `${antes}:${despues}`)
-    const cursor = input.value.indexOf(':') + 1
-    input.setSelectionRange(cursor, cursor)
+  function alEscribir(evento: ChangeEvent<HTMLInputElement>) {
+    const parte = parteDe(evento.target)
+    const crudo = evento.target.value
+    const digitos = crudo.replace(/\D/g, '')
+    const otras = { ...actuales(), [parte]: partes[parte] }
+
+    if (SEPARADORES.some((s) => crudo.includes(s))) {
+      const entero = repartirTiempo(crudo)
+      if (entero?.horas && entero.minutos) return repartir(entero)
+      // Un separador suelto (teclados que no avisan la tecla): de las horas pasa a los minutos.
+      if (parte === 'minutos') return poner({ ...otras, minutos: digitos.slice(0, 2) })
+      return repartir({ ...otras, horas: crudo.split(/[:.,]/)[0].replace(/\D/g, '') })
+    }
+
+    const topeDeDos = parte === 'minutos' || tipo === 'hora'
+    if (topeDeDos && digitos.length > 2) {
+      if (esUnDigitoDeMas(partes[parte], digitos)) return poner(otras)
+      const entero = repartirTiempo(digitos)
+      if (entero) repartir(entero)
+      return
+    }
+
+    poner({ ...otras, [parte]: digitos })
+    if (parte === 'horas' && tipo === 'hora' && digitos.length === 2) minutosRef.current?.focus()
   }
+
+  function alPulsar(evento: KeyboardEvent<HTMLInputElement>) {
+    if (readOnly) return
+    const parte = parteDe(evento.currentTarget)
+    if (parte === 'horas') {
+      if (SEPARADORES.includes(evento.key) || evento.key === 'Enter') {
+        evento.preventDefault()
+        minutosRef.current?.focus()
+      }
+    } else if (SEPARADORES.includes(evento.key)) {
+      evento.preventDefault()
+    } else if (evento.key === 'Backspace' && evento.currentTarget.value === '') {
+      evento.preventDefault()
+      horasRef.current?.focus()
+    }
+  }
+
+  function alPegar(evento: ClipboardEvent<HTMLInputElement>) {
+    const texto = evento.clipboardData.getData('text').trim()
+    // 1 o 2 dígitos se pegan tal cual en la parte donde está el cursor.
+    if (/^\d{1,2}$/.test(texto)) return
+    evento.preventDefault()
+    const entero = repartirTiempo(texto)
+    if (entero && !readOnly) repartir(entero)
+  }
+
+  function alEntrar(evento: FocusEvent<HTMLInputElement>) {
+    const input = evento.target
+    const valor = input.value
+    setEscribiendo(true)
+    input.select()
+    recienEnfocado.current = valor !== ''
+    // Safari de iOS puede quitar la selección después del toque: se repite si no han escrito.
+    if (valor !== '') {
+      requestAnimationFrame(() => {
+        if (document.activeElement === input && input.value === valor) input.select()
+      })
+    }
+  }
+
+  function alSalir(evento: FocusEvent<HTMLInputElement>) {
+    const parte = parteDe(evento.target)
+    const destino = evento.relatedTarget
+    const sigueEnElCampo = destino === horasRef.current || destino === minutosRef.current
+    if (!readOnly) {
+      const antes = actuales()
+      const despues = sigueEnElCampo
+        ? { ...antes, [parte]: completarParte(antes[parte]) }
+        : completarTiempo(antes, tipo)
+      if (unirTiempo(despues) !== unirTiempo(antes)) poner(despues)
+    }
+    if (!sigueEnElCampo) {
+      setEscribiendo(false)
+      onBlur?.()
+    }
+  }
+
+  const comunes = {
+    type: 'text',
+    inputMode: 'numeric',
+    pattern: '[0-9]*',
+    autoComplete: 'off',
+    'aria-describedby': descripcion || undefined,
+    'aria-invalid': mensaje ? true : undefined,
+    readOnly,
+    disabled,
+    onChange: alEscribir,
+    onKeyDown: alPulsar,
+    onPaste: alPegar,
+    onFocus: alEntrar,
+    onBlur: alSalir,
+    onMouseUp: (e: MouseEvent<HTMLInputElement>) => {
+      // El clic que dio el foco no debe deshacer la selección.
+      if (recienEnfocado.current) e.preventDefault()
+      recienEnfocado.current = false
+    },
+  } as const
 
   return (
-    <CampoTexto
-      inputMode="decimal"
-      autoComplete="off"
-      placeholder="HH:MM (ej. 10:00)"
-      {...resto}
-      ref={(nodo) => {
-        entrada.current = nodo
-        if (typeof ref === 'function') ref(nodo)
-        else if (ref) ref.current = nodo
-      }}
-      onChange={onChange}
-      onFocus={(e) => {
-        const input = e.target
-        const valor = input.value
-        input.select()
-        recienEnfocado.current = valor !== ''
-        // Safari de iOS puede quitar la selección después del toque: se repite si no han escrito.
-        if (valor !== '') {
-          requestAnimationFrame(() => {
-            if (document.activeElement === input && input.value === valor) input.select()
-          })
-        }
-        onFocus?.(e)
-      }}
-      onMouseUp={(e) => {
-        // El clic que dio el foco no debe deshacer la selección.
-        if (recienEnfocado.current) e.preventDefault()
-        recienEnfocado.current = false
-        onMouseUp?.(e)
-      }}
-      onBlur={(e) => {
-        // Si el foco pasa al botón ":", la persona todavía está escribiendo.
-        if (e.relatedTarget !== boton.current) formatear(e.target)
-        onBlur?.(e)
-      }}
-      // El botón va siempre (oculto si no se puede escribir): quitarlo volvería a crear el campo.
-      junto={(idEtiqueta) => (
-        <button
-          ref={boton}
-          type="button"
-          hidden={resto.readOnly || resto.disabled}
-          className={estilos.dosPuntos}
-          aria-label="Escribir dos puntos"
-          aria-describedby={idEtiqueta}
-          // Que tocarlo no le quite el foco (ni el teclado) al campo.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={insertarDosPuntos}
-          onBlur={(e) => {
-            if (e.relatedTarget !== entrada.current && entrada.current) formatear(entrada.current)
+    <div className={estilos.campo}>
+      <label id={`${id}-etiqueta`} htmlFor={`${id}-horas`} className={estilos.etiqueta}>
+        {etiqueta}
+      </label>
+      <div
+        role="group"
+        aria-labelledby={`${id}-etiqueta`}
+        className={estilos.tiempo}
+        data-invalido={mensaje ? true : undefined}
+      >
+        <input
+          {...comunes}
+          ref={horasRef}
+          id={`${id}-horas`}
+          data-parte="horas"
+          aria-label={`${etiqueta}, horas`}
+          value={partes.horas}
+          className={`${estilos.parte} ${estilos.parteHoras}`}
+          placeholder="HH"
+        />
+        <span
+          className={estilos.separador}
+          aria-hidden="true"
+          // Tocar los dos puntos no saca del campo: lleva a los minutos.
+          onMouseDown={(e) => {
+            e.preventDefault()
+            minutosRef.current?.focus()
           }}
         >
           :
-        </button>
+        </span>
+        <input
+          {...comunes}
+          ref={minutosRef}
+          id={`${id}-minutos`}
+          data-parte="minutos"
+          aria-label={`${etiqueta}, minutos`}
+          value={partes.minutos}
+          className={`${estilos.parte} ${estilos.parteMinutos}`}
+          placeholder="MM"
+        />
+      </div>
+      {palabras && (
+        <span id={`${id}-valor`} className={estilos.soloLector}>
+          {palabras}
+        </span>
       )}
-    />
+      <Pie id={id} error={mensaje ?? undefined} ayuda={ayuda} />
+    </div>
   )
 }

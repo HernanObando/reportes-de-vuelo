@@ -71,33 +71,36 @@ export type TipoDeTiempo = 'hora' | 'duracion'
 
 export const ERROR_DE_FORMATO_DE_TIEMPO = 'Escribe la hora como HH:MM, por ejemplo 10:00'
 export const ERROR_DE_MINUTOS = 'Los minutos van de 00 a 59'
+export const ERROR_DE_HORA = 'La hora va de 00 a 23'
 
 /**
  * Lee un tiempo como lo escribe la persona y devuelve minutos:
- * - Con ":" ("10:00", "1:15", "25159:16"), o con "." o "," y dos dígitos ("10.00", "10,00").
+ * - Con ":" ("10:00", "1:15", "25159:16"); la parte que falte se completa con ceros
+ *   ("10:" → 10:00, "8:5" → 08:05, ":30" → 00:30). Así llega desde las dos partes del campo.
+ * - Con "." o "," y dos dígitos ("10.00", "10,00").
  * - Solo dígitos: los dos puntos van antes de los dos últimos ("1000" → 10:00, "800" → 08:00).
  *
- * En una **hora del día** hay 1 o 2 dígitos de hora (hasta 23), siempre 2 de minutos, y se
- * necesitan 3 o 4 dígitos: "8" o "45" no se sabe qué hora son. En una **duración** las horas no
- * tienen límite, 1 o 2 dígitos son minutos ("45" → 00:45), "1250:5" vale y vacío = 0.
+ * En una **hora del día** las horas van hasta 23 y, sin separador, se necesitan 3 o 4 dígitos: "8"
+ * o "45" no se sabe qué hora son. En una **duración** las horas no tienen límite, 1 o 2 dígitos sin
+ * separador son minutos ("45" → 00:45) y vacío = 0.
  */
 function leerTiempo(
   texto: string | null | undefined,
   tipo: TipoDeTiempo,
-): number | 'formato' | 'minutos' {
+): number | 'formato' | 'minutos' | 'hora' {
   const limpio = (texto ?? '').trim()
   const esHora = tipo === 'hora'
   if (limpio === '') return esHora ? 'formato' : 0
   const partes =
-    (esHora ? /^(\d{1,2}):(\d{2})$/ : /^(\d+):(\d{1,2})$/).exec(limpio) ??
+    (limpio === ':' ? null : /^(\d*):(\d{0,2})$/.exec(limpio)) ??
     /^(\d+)[.,](\d{2})$/.exec(limpio) ??
     // Solo dígitos: el grupo de las horas queda vacío cuando hay 1 o 2.
     (esHora ? /^(\d{1,2})(\d{2})$/ : /^(\d*?)(\d{1,2})$/).exec(limpio)
   if (!partes) return 'formato'
   const horas = Number(partes[1])
   const minutos = Number(partes[2])
-  if (minutos > 59) return 'minutos'
-  return esHora && horas > 23 ? 'formato' : horas * 60 + minutos
+  if (esHora && horas > 23) return 'hora'
+  return minutos > 59 ? 'minutos' : horas * 60 + minutos
 }
 
 /** Minutos de una duración escrita; vacío = 0; null si no es válida. */
@@ -110,7 +113,8 @@ export function minutosDeDuracion(texto: string | null | undefined): number | nu
 export function errorDeTiempo(texto: string, tipo: TipoDeTiempo): string | null {
   const leido = leerTiempo(texto, tipo)
   if (typeof leido === 'number') return null
-  return leido === 'minutos' ? ERROR_DE_MINUTOS : ERROR_DE_FORMATO_DE_TIEMPO
+  if (leido === 'minutos') return ERROR_DE_MINUTOS
+  return leido === 'hora' ? ERROR_DE_HORA : ERROR_DE_FORMATO_DE_TIEMPO
 }
 
 /**
@@ -120,6 +124,68 @@ export function errorDeTiempo(texto: string, tipo: TipoDeTiempo): string | null 
 export function formatearTiempoEscrito(texto: string, tipo: TipoDeTiempo): string {
   const leido = leerTiempo(texto, tipo)
   return texto.trim() === '' || typeof leido !== 'number' ? texto : formatearDuracion(leido)
+}
+
+// --- Las dos partes del campo de tiempo: [HH] : [MM] ------------------------------------------
+
+export interface PartesDeTiempo {
+  horas: string
+  minutos: string
+}
+
+/**
+ * Texto pegado → horas y minutos: con separador ("10:00", "1250:30", "10.00") o con 3 dígitos o
+ * más, donde los dos últimos son los minutos ("1000" → 10 y 00). null si no hay cómo repartirlo
+ * (1 o 2 dígitos van tal cual a la parte donde se pegan).
+ */
+export function repartirTiempo(texto: string): PartesDeTiempo | null {
+  const limpio = texto.trim()
+  const partes =
+    /^(\d*):(\d{0,2})$/.exec(limpio) ??
+    // Con punto o coma, dos dígitos: "12.5" podría ser 12 horas y media y no se adivina.
+    /^(\d+)[.,](\d{2})$/.exec(limpio) ??
+    /^(\d+)(\d{2})$/.exec(limpio)
+  return partes ? { horas: partes[1], minutos: partes[2] } : null
+}
+
+/** El texto de un tiempo → lo que muestra cada parte del campo. */
+export function partesDeTiempo(texto: string): PartesDeTiempo {
+  const dosPuntos = texto.indexOf(':')
+  if (dosPuntos >= 0) {
+    return { horas: texto.slice(0, dosPuntos), minutos: texto.slice(dosPuntos + 1) }
+  }
+  return repartirTiempo(texto) ?? { horas: texto, minutos: '' }
+}
+
+/** Las dos partes → el texto del tiempo ("10:", ":30"); sin nada en ninguna, vacío. */
+export function unirTiempo({ horas, minutos }: PartesDeTiempo): string {
+  return horas === '' && minutos === '' ? '' : `${horas}:${minutos}`
+}
+
+/** Completa una parte con ceros ("1" → "01"); una parte vacía sigue vacía. */
+export function completarParte(parte: string): string {
+  return parte === '' ? '' : parte.padStart(2, '0')
+}
+
+/**
+ * Cómo queda el campo al salir: la parte que falte se completa con ceros y, si es válido, las dos
+ * partes se muestran como HH:MM. Lo que no es válido (minutos 75) queda a la vista para corregirlo.
+ */
+export function completarTiempo(partes: PartesDeTiempo, tipo: TipoDeTiempo): PartesDeTiempo {
+  if (unirTiempo(partes) === '') return partes
+  const llenas = {
+    horas: completarParte(partes.horas || '0'),
+    minutos: completarParte(partes.minutos || '0'),
+  }
+  return partesDeTiempo(formatearTiempoEscrito(unirTiempo(llenas), tipo))
+}
+
+/** Lo que lee el lector de pantalla: "10 horas 0 minutos"; vacío si no hay nada escrito. */
+export function tiempoEnPalabras({ horas, minutos }: PartesDeTiempo): string {
+  if (horas === '' && minutos === '') return ''
+  const h = Number(horas)
+  const m = Number(minutos)
+  return `${h} ${h === 1 ? 'hora' : 'horas'} ${m} ${m === 1 ? 'minuto' : 'minutos'}`
 }
 
 /** Fecha de calendario "YYYY-MM-DD" de un instante en Colombia. Prototipo: `hoyB()`. */

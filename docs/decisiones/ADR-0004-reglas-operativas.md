@@ -171,8 +171,9 @@ cursos es ámbar.
 2. **VUELO/ESCUELA = VUELO** (decisión P12). El prototipo ya lo trataba igual al mostrarlo y al contar
    asignaciones.
 3. **Horas de aeronave en minutos:** `hmIn` devolvía horas decimales (ADR-0002, decisión 4). Además, `hmIn`
-   leía un número sin «:» como horas enteras (`1250` → 1250 h); desde H-04 es 12:50 y las 1250 horas se
-   escriben `1250:00` (decisión de Darío; la prueba de paridad documenta la diferencia).
+   leía un número sin «:» como horas enteras (`1250` → 1250 h); desde H-04 un texto sin separar es 12:50
+   (decisión de Darío; la prueba de paridad documenta la diferencia). En el campo, las 1250 horas se teclean
+   en la parte de horas (ADR-0005).
 4. **Chequeo sin efecto en `candProg`:** el prototipo descarta repartos con un bloque de trabajo de más de 5
    días, pero eso nunca ocurre: con 20 días como máximo, cada bloque es de 5 o menos. Se omitió; la prueba de
    paridad confirma que los candidatos son los mismos.

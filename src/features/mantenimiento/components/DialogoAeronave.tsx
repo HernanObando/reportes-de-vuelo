@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
@@ -113,6 +113,7 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
   // Si la consulta falla no se bloquea: el trigger de la base manda igual.
   const baseBloqueada = aeronave !== undefined && (servicios.isPending || servicios.data === true)
   const {
+    control,
     register,
     handleSubmit,
     getValues,
@@ -245,40 +246,70 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             error={errors.intervalo?.message}
             {...register('intervalo', { onChange: actualizarFaltan })}
           />
-          <CampoTiempo
-            tipo="duracion"
-            etiqueta="Horas iniciales (HH:MM)"
-            ayuda="Ej. 1250:30"
-            error={errors.horasIniciales?.message}
-            {...register('horasIniciales', { onChange: actualizarFaltan })}
+          <Controller
+            control={control}
+            name="horasIniciales"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                onChange={(texto) => {
+                  field.onChange(texto)
+                  actualizarFaltan()
+                }}
+                tipo="duracion"
+                etiqueta="Horas iniciales (HH:MM)"
+                ayuda="Ej. 1250:30"
+                error={errors.horasIniciales?.message}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="duracion"
-            etiqueta="Horas al último servicio (HH:MM)"
-            readOnly={baseBloqueada}
-            ayuda={
-              totalActual === null
-                ? 'Ej. 1250:30'
-                : baseBloqueada
-                  ? servicios.isPending
-                    ? 'Comprobando sus servicios…'
-                    : 'Sale del último servicio registrado: se cambia desde «Servicios».'
-                  : `Horas totales actuales: ${formatearDuracion(totalActual)}`
-            }
-            error={errors.servicioBase?.message}
-            {...register('servicioBase', { onChange: actualizarFaltan })}
+          <Controller
+            control={control}
+            name="servicioBase"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                onChange={(texto) => {
+                  field.onChange(texto)
+                  actualizarFaltan()
+                }}
+                tipo="duracion"
+                etiqueta="Horas al último servicio (HH:MM)"
+                readOnly={baseBloqueada}
+                ayuda={
+                  totalActual === null
+                    ? 'Ej. 1250:30'
+                    : baseBloqueada
+                      ? servicios.isPending
+                        ? 'Comprobando sus servicios…'
+                        : 'Sale del último servicio registrado: se cambia desde «Servicios».'
+                      : `Horas totales actuales: ${formatearDuracion(totalActual)}`
+                }
+                error={errors.servicioBase?.message}
+              />
+            )}
           />
-          <CampoTiempo
-            tipo="duracion"
-            etiqueta="Faltan para el próximo servicio (HH:MM)"
-            readOnly={servicios.isPending && aeronave !== undefined}
-            ayuda={
-              baseBloqueada
-                ? 'Si lo cambias, se registra en «Servicios» un ajuste manual de hoy (la base sale del servicio más reciente).'
-                : 'Entre 00:00 y el intervalo. Se calcula con la base de servicio y al revés: escribirlo cambia «Horas al último servicio».'
-            }
-            error={errors.faltan?.message}
-            {...register('faltan', { onChange: (e) => actualizarBase(e.target.value) })}
+          <Controller
+            control={control}
+            name="faltan"
+            render={({ field }) => (
+              <CampoTiempo
+                {...field}
+                onChange={(texto) => {
+                  field.onChange(texto)
+                  actualizarBase(texto)
+                }}
+                tipo="duracion"
+                etiqueta="Faltan para el próximo servicio (HH:MM)"
+                readOnly={servicios.isPending && aeronave !== undefined}
+                ayuda={
+                  baseBloqueada
+                    ? 'Si lo cambias, se registra en «Servicios» un ajuste manual de hoy (la base sale del servicio más reciente).'
+                    : 'Entre 00:00 y el intervalo. Se calcula con la base de servicio y al revés: escribirlo cambia «Horas al último servicio».'
+                }
+                error={errors.faltan?.message}
+              />
+            )}
           />
         </div>
         <Casilla
