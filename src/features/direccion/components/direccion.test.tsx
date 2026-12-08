@@ -32,6 +32,7 @@ function renderizar(ruta = '/direccion/aeropuertos', rol: RolPrueba = 'director'
           { path: 'respaldos', element: <p>Respaldos</p> },
           { path: 'limpieza', element: <p>Limpieza</p> },
           { path: 'certificaciones', element: <p>Certificaciones de horas</p> },
+          { path: 'documentos', element: <p>Documentos subidos</p> },
         ],
       },
     ],
@@ -89,6 +90,7 @@ describe('Secciones de Dirección', () => {
     ['/direccion/aerocivil/reportes', 'Aerocivil'],
     ['/direccion/aerocivil/estadisticas', 'Aerocivil'],
     ['/direccion/certificaciones', 'Certificaciones'],
+    ['/direccion/documentos', 'Documentos'],
   ])('en %s la sección actual es «%s»', async (ruta, actual) => {
     renderizar(ruta)
     const secciones = await screen.findByRole('navigation', { name: 'Secciones de Dirección' })
@@ -108,6 +110,7 @@ describe('Secciones de Dirección', () => {
       '/direccion/aeropuertos',
       '/direccion/aerocivil',
       '/direccion/certificaciones',
+      '/direccion/documentos',
     ])
   })
 
@@ -127,6 +130,7 @@ describe('Secciones de Dirección', () => {
         '/direccion/aeropuertos',
         '/direccion/aerocivil',
         '/direccion/certificaciones',
+        '/direccion/documentos',
         '/direccion/respaldos',
         '/direccion/limpieza',
       ]),
