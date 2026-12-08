@@ -6,7 +6,9 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 
 ## Estado
 
-**Fases 3 y 4 — Pantallas.** Listo hasta ahora:
+**Funciones completas (Fases 0 a 8 y mejoras); en revisión final (Fase 9.2).** Falta cargar los datos y los
+formatos definitivos (Fase 9). Las diferencias con el prototipo están en
+[PARIDAD.md](docs/pruebas/PARIDAD.md).
 
 - Estructura del proyecto, menú lateral y rutas (Fase 0).
 - Base de datos en Supabase con roles, RLS, Storage y auditoría (Fases 1.1 y 1.2).
@@ -167,13 +169,38 @@ opciones» → «Enviar a» → «Escritorio (crear acceso directo)»; luego, en
 | `npm run format:check`   | Prettier: solo verifica el formato, sin modificar |
 | `npm run test`           | Vitest (una ejecución)                            |
 | `npm run test:cobertura` | Vitest con reporte de cobertura de `src/domain`   |
+| `npm run e2e`            | Prueba de extremo a extremo (Playwright)          |
+| `npm run e2e:informe`    | Abre el informe de la última prueba E2E           |
+| `npm run e2e:limpiar`    | Borra los datos que dejó una E2E interrumpida     |
 
 Antes de dar un cambio por terminado deben pasar `build`, `lint`, `test` y `format:check`.
 
-Las pruebas se corren desde la consola de VS Code (PowerShell). Desde Git Bash fallan las aserciones de
-jest-dom, porque Vitest carga dos veces `expect` por la diferencia `c:`/`C:` en la ruta.
+**La carpeta de la consola debe tener la unidad en mayúscula (`C:\…`).** Si está en minúscula (`c:\…`, puede
+pasar en la consola de VS Code o en Git Bash), Vitest carga sus módulos dos veces y fallan muchas pruebas con
+`Invalid Chai property: toBeInTheDocument` o `Cannot read properties of undefined (reading 'config')`. No es un
+fallo del código: se arregla entrando de nuevo con `cd C:\Users\…\reportes-vuelo`.
 
-Las pruebas nunca usan la base real: `src/test/supabaseSimulado.ts` simula las tablas y Storage en memoria.
+Las pruebas de Vitest nunca usan la base real: `src/test/supabaseSimulado.ts` simula las tablas y Storage en
+memoria. La E2E **sí** usa la base real; ver [PLAN-DE-DATOS-E2E.md](docs/pruebas/PLAN-DE-DATOS-E2E.md). Al correr
+anota los errores de consola de la app en `e2e/.generado/errores-de-consola.txt`.
+
+## Supabase en el plan Free: pausa por inactividad
+
+Supabase pausa los proyectos del plan Free con poca actividad durante **7 días**
+([documentación oficial](https://supabase.com/docs/guides/platform/free-project-pausing)). Según esa página, unas
+pocas peticiones a la base cada día suelen bastar para que no ocurra, y llega un correo de aviso antes de pausar.
+Con el proyecto pausado la app no puede iniciar sesión ni leer datos.
+
+Para reactivarlo:
+
+1. Entrar a [supabase.com/dashboard](https://supabase.com/dashboard/organizations).
+2. Elegir la organización y luego el proyecto pausado.
+3. Pulsar **Resume project** y confirmar. Vuelve con sus datos y configuración.
+
+El plazo para reactivarlo desde el panel es de **1 año** desde la pausa. No conviene contar con las copias de
+Supabase en el plan Free (su documentación no es consistente sobre si se pueden descargar): descargue un respaldo
+desde Dirección → Respaldos con regularidad, y recuerde que no incluye los archivos adjuntos. Los planes pagos no
+se pausan.
 
 ## Estructura
 
@@ -252,6 +279,7 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
     con las reglas de cruce, el deshacer y la guía de la prueba manual.
   - [ADR-0015](docs/decisiones/ADR-0015-mejoras-1.md): Mejoras 1 (hora en el encabezado, íconos, aeropuertos
     escritos al registrar un vuelo y «faltan para el próximo servicio»).
+  - [ADR-0016](docs/decisiones/ADR-0016-gestion-de-usuarios.md): gestión de usuarios (propuesta, pospuesta).
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e

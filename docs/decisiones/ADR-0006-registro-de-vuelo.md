@@ -77,7 +77,8 @@ terceros devolvió 0. Después: 0 vuelos y 0 filas de programación ese día.
 ## Fase 4.2 — Historial, edición y eliminación
 
 - **Dónde vive:** módulo `vuelos` (historial, detalle, edición y "Mis vuelos"). El `HistorialPage` de
-  `reportes` (en construcción) ya no se usa en las rutas y queda sin tocar.
+  `reportes` (entonces sin terminar) dejó de usarse; el módulo `reportes` aloja desde la Fase 8 las estadísticas,
+  la importación, los respaldos y la limpieza.
 - **Rutas:** `/historial` (director y admin), `/historial/:id`, `/historial/:id/editar`; `/mis-vuelos` y
   `/mis-vuelos/:id` para el piloto (decisión P7: no ve el historial completo; la base ya le devuelve solo sus
   vuelos por RLS). Menú: "Mis vuelos" solo para el piloto.
