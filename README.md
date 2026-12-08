@@ -6,7 +6,7 @@ Aerocivil (Excel y PDF con las plantillas de la compañía).
 
 ## Estado
 
-**Funciones completas (Fases 0 a 8 y mejoras); en revisión final (Fase 9.2).** Falta cargar los datos y los
+**Funciones completas (Fases 0 a 8 y mejoras); en revisión final (Fases 9.2 y 9.2b).** Falta cargar los datos y los
 formatos definitivos (Fase 9). Las diferencias con el prototipo están en
 [PARIDAD.md](docs/pruebas/PARIDAD.md).
 
@@ -86,6 +86,9 @@ formatos definitivos (Fase 9). Las diferencias con el prototipo están en
     una vista previa con los problemas por fila y solo después de confirmar carga todo en una transacción;
   - no duplica lo ya cargado, no crea aeronaves, pide decidir los tripulantes que no encuentra y permite deshacer
     la última importación.
+- Paridad con el prototipo (Fase 9.2b, [ADR-0017](docs/decisiones/ADR-0017-paridad-fase-9-2b.md)): indicadores
+  del mes y alertas de horas en Dirección, horas por aeronave de la flota y por piloto, exportación del historial
+  a Excel y pantalla de Documentos.
 
 ## Stack
 
@@ -280,6 +283,7 @@ direccion y sesion (inicio de sesión, estado de la sesión y pantallas de acces
   - [ADR-0015](docs/decisiones/ADR-0015-mejoras-1.md): Mejoras 1 (hora en el encabezado, íconos, aeropuertos
     escritos al registrar un vuelo y «faltan para el próximo servicio»).
   - [ADR-0016](docs/decisiones/ADR-0016-gestion-de-usuarios.md): gestión de usuarios (propuesta, pospuesta).
+  - [ADR-0017](docs/decisiones/ADR-0017-paridad-fase-9-2b.md): funciones que faltaban frente al prototipo.
 - `supabase/migrations/`: migraciones de la base. Se aplican con la CLI de Supabase; las ya aplicadas no se
   editan.
 - `docs/legacy/`: prototipo original (`reportes_vuelo.html`), solo como referencia funcional, e
