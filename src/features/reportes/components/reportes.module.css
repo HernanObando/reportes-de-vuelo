@@ -136,3 +136,11 @@
   color: var(--color-texto);
   font: inherit;
 }
+
+/* Filtros de la pantalla de documentos (Fase 9.2b). */
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+  gap: var(--espacio-3) var(--espacio-4);
+}

@@ -3,6 +3,8 @@
 // (solo admin).
 export { AerocivilLayout } from './components/AerocivilLayout'
 export { BasesDeDatosPage } from './components/BasesDeDatosPage'
+// Dirección → Documentos (Fase 9.2b): director y admin, solo lectura.
+export { DocumentosPage } from './components/DocumentosPage'
 export { EstadisticasPage } from './components/EstadisticasPage'
 export { ImportarExcelPage } from './components/ImportarExcelPage'
 export { LimpiezaPage } from './components/LimpiezaPage'

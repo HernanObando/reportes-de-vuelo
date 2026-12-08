@@ -1,6 +1,7 @@
 // Tipos del módulo reportes (Fase 8.1, ADR-0013): estadísticas, bases de datos, respaldos y limpieza.
 import type { DatosCombustible } from '@/domain/combustible'
 import type { VueloParaEstadistica } from '@/domain/cartas'
+import type { DocumentoFiltrable } from '@/domain/documentos'
 import type { HorasImportadasDia } from '@/domain/horas'
 import type { ArchivoLeido, CatalogosDeImportacion } from '@/domain/importacion'
 import type { TipoDeArchivo } from '@/domain/importacionLectura'
@@ -81,4 +82,24 @@ export interface DatosDeLectura {
   archivo: ArchivoLeido
   /** null si el archivo no se reconoció (no hay nada que comparar). */
   catalogos: CatalogosDeImportacion | null
+}
+
+// --- Documentos subidos (Fase 9.2b) ---
+
+export interface Documento extends DocumentoFiltrable {
+  id: string
+  bucket: string
+  ruta: string
+  tamanoBytes: number | null
+  /** Qué es: la ruta del vuelo, el tipo de servicio o el tipo de certificado. */
+  detalle:
+    | { clase: 'vuelo'; origen: string; destino: string }
+    | { clase: 'mantenimiento'; tipo: string }
+    | { clase: 'certificado'; tipo: string; nombreCurso: string | null }
+}
+
+export interface DatosDeDocumentos {
+  documentos: Documento[]
+  aeronaves: { id: string; matricula: string }[]
+  tripulantes: { id: string; nombre: string }[]
 }

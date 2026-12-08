@@ -2,6 +2,7 @@ import {
   Award,
   DatabaseBackup,
   Eraser,
+  Files,
   Fuel,
   LayoutDashboard,
   Landmark,
@@ -22,6 +23,7 @@ const RUTA_COMBUSTIBLE = '/direccion/combustible'
 const RUTA_AEROPUERTOS = '/direccion/aeropuertos'
 const RUTA_AEROCIVIL = '/direccion/aerocivil'
 const RUTA_CERTIFICACIONES = '/direccion/certificaciones'
+const RUTA_DOCUMENTOS = '/direccion/documentos'
 const RUTA_RESPALDOS = '/direccion/respaldos'
 const RUTA_LIMPIEZA = '/direccion/limpieza'
 
@@ -33,6 +35,7 @@ const SECCIONES = [
   { ruta: RUTA_AEROPUERTOS, etiqueta: 'Aeropuertos', icono: MapPin },
   { ruta: RUTA_AEROCIVIL, etiqueta: 'Aerocivil', icono: Landmark },
   { ruta: RUTA_CERTIFICACIONES, etiqueta: 'Certificaciones', icono: Award },
+  { ruta: RUTA_DOCUMENTOS, etiqueta: 'Documentos', icono: Files },
 ] as const
 
 /** Secciones solo del admin (Fase 8.1): el director no las ve ni las abre. */
@@ -48,7 +51,7 @@ const SECCIONES_DEL_ADMIN = [
  * programación de tripulaciones (Fase 6, módulo programacion), reportes para la Aerocivil
  * (Fase 7.1, módulo aerocivil), certificaciones de horas (Fase 7.3, módulo aerocivil), estadísticas
  * y bases de datos de Aerocivil (Fase 8.1, módulo reportes) y, solo para el admin, respaldos y
- * limpieza de archivos (Fase 8.1, módulo reportes).
+ * limpieza de archivos (Fase 8.1, módulo reportes). Documentos subidos (Fase 9.2b, módulo reportes).
  */
 export function DireccionPage() {
   const { pathname } = useLocation()
@@ -62,7 +65,7 @@ export function DireccionPage() {
     <section>
       <EncabezadoPagina
         titulo="Dirección"
-        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos; reportes, estadísticas y bases de datos para la Aerocivil; certificaciones de horas."
+        subtitulo="Tripulantes, certificados y vencimientos; control de horas; programación de tripulaciones; combustible del mes; lista de aeropuertos; reportes, estadísticas y bases de datos para la Aerocivil; certificaciones de horas; documentos subidos."
       />
       <nav aria-label="Secciones de Dirección" className={estilos.secciones}>
         {secciones.map((s) => (

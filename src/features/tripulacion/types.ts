@@ -180,3 +180,8 @@ export interface ResultadoEliminacion {
   /** Archivos de Storage que no se pudieron borrar (quedan huérfanos). */
   archivosSinBorrar: number
 }
+
+/** Nombre en pantalla de un tipo de certificado leído de la base. */
+export function etiquetaDeCertificado(tipo: string): string {
+  return (ETIQUETA_TIPO_CERTIFICADO_SINGULAR as Record<string, string>)[tipo] ?? tipo
+}

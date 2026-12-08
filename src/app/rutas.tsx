@@ -10,6 +10,7 @@ import {
   ResumenDelMes,
   BasesDeDatosPage,
   CertificacionesPage,
+  DocumentosPage,
   CombustiblePage,
   ConfiguracionPage,
   ControlHorasPage,
@@ -183,6 +184,7 @@ export const rutas: RouteObject[] = [
                     ],
                   },
                   { path: 'certificaciones', element: <CertificacionesPage /> },
+                  { path: 'documentos', element: <DocumentosPage /> },
                   {
                     path: 'respaldos',
                     element: (
