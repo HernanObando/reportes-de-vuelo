@@ -8,6 +8,7 @@ export function MisVuelosPage() {
       subtitulo="Los vuelos en los que participaste, como piloto o copiloto."
       rutaBase="/mis-vuelos"
       conFiltroTripulante={false}
+      archivoDeExportacion="mis-vuelos"
     />
   )
 }

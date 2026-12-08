@@ -72,12 +72,20 @@ test.describe('director', () => {
 test.describe('piloto', () => {
   test.use(comoRol('piloto'))
 
-  test('no entra a Documentos ni exporta sus vuelos', async ({ page }) => {
+  test('no entra a Documentos y exporta solo sus vuelos', async ({ page }) => {
     await page.goto('/direccion/documentos')
     await expect(page.getByRole('heading', { name: 'No tienes acceso' })).toBeVisible()
     await page.goto('/mis-vuelos')
     await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
     await expect(page.getByTestId('totales-vuelos')).toContainText('1 vuelo')
-    await expect(page.getByRole('button', { name: 'Exportar a Excel' })).toHaveCount(0)
+    const { descarga, datos } = await descargar(page, () =>
+      page.getByRole('button', { name: 'Exportar a Excel' }).click(),
+    )
+    expect(descarga.suggestedFilename()).toBe(`mis-vuelos-${MES_E2E}.xlsx`)
+    const textos = (await textosDelLibro(datos)).get('Historial') ?? []
+    // Solo V6 (PRUEBA Piloto): los vuelos de Ana no son suyos y la base no se los entrega.
+    expect(textos).toContain('PRUEBA Piloto')
+    expect(textos.filter((t) => t === MATRICULA)).toHaveLength(1)
+    expect(textos).not.toContain(TRIPULANTES.ana.nombre)
   })
 })

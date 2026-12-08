@@ -21,11 +21,16 @@ F5, F6 y F7; descartó F2 y, por ahora, F4; F8 queda pendiente de Duvan. No hay 
 3. **F7, horas por aeronave:** en Control de horas, con selector de periodo y la misma fecha de referencia. En
    la flota cada vuelo cuenta una vez; en la tabla piloto × aeronave cuenta para piloto y copiloto. Las horas
    importadas no traen aeronave y van en una columna aparte.
-4. **F3, exportar el historial:** a Excel (no CSV), solo en el Historial de Dirección, con los filtros
-   elegidos y todos los vuelos que los cumplen. Los tiempos van como duración `[h]:mm`.
+4. **F3, exportar el historial:** a Excel (no CSV), en el Historial de Dirección y en «Mis vuelos» del piloto
+   (solo los suyos, por la RLS), con los filtros elegidos y todos los vuelos que los cumplen. Los tiempos van como duración `[h]:mm`.
 5. **F5, Documentos:** pestaña de Dirección con los adjuntos de vuelos, mantenimiento y certificados. El filtro
    «tipo» es el origen del documento. El mes usa la fecha del vuelo, del servicio o del certificado; el filtro
    de aeronave solo aplica a vuelos y mantenimiento, y el de tripulante a vuelos y certificados. Solo lectura.
+
+## Pendiente
+
+- **Formato de bitácora del piloto:** el archivo de «Mis vuelos» usa por ahora las mismas columnas del
+  historial. Darío definirá más adelante un formato propio de bitácora (decisión del 2026-12-08).
 
 ## Consecuencias
 

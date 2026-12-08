@@ -58,10 +58,10 @@ it('arma una fila por vuelo, con los tiempos como duración y lo vacío en null'
 })
 
 it('nombra el archivo con el mes elegido o con la fecha si son todos', () => {
-  expect(nombreDeArchivoDelHistorial('2026-05', '2026-12-08')).toBe(
+  expect(nombreDeArchivoDelHistorial('historial-de-vuelos', '2026-05', '2026-12-08')).toBe(
     'historial-de-vuelos-2026-05.xlsx',
   )
-  expect(nombreDeArchivoDelHistorial('', '2026-12-08')).toBe(
-    'historial-de-vuelos-todos-2026-12-08.xlsx',
+  expect(nombreDeArchivoDelHistorial('mis-vuelos', '', '2026-12-08')).toBe(
+    'mis-vuelos-todos-2026-12-08.xlsx',
   )
 })

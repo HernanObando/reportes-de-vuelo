@@ -6,6 +6,7 @@ import {
   totalesDeVuelos,
   type FiltroVuelos,
 } from '@/domain/historialVuelos'
+import type { ArchivoDeExportacion } from '@/domain/exportacionHistorial'
 import { formatearDuracion } from '@/domain/tiempos'
 import type { Aeronave } from '@/features/mantenimiento'
 import {
@@ -36,8 +37,8 @@ interface ListaVuelosProps {
   /** El piloto ve solo sus vuelos (RLS): no necesita filtrar por tripulante. */
   conFiltroTripulante: boolean
   nombreDeLaLista: string
-  /** Botón «Exportar a Excel» con los filtros elegidos (solo el historial). */
-  conExportacion?: boolean
+  /** Nombre inicial del archivo de «Exportar a Excel», que respeta los filtros elegidos. */
+  archivoDeExportacion: ArchivoDeExportacion
 }
 
 /** Lista de vuelos con filtros (mes, aeronave, tripulante, tipo) y totales del filtro. */
@@ -48,7 +49,7 @@ export function ListaVuelos({
   rutaBase,
   conFiltroTripulante,
   nombreDeLaLista,
-  conExportacion = false,
+  archivoDeExportacion,
 }: ListaVuelosProps) {
   const [filtro, setFiltro] = useState<FiltroVuelos>({ ...FILTRO_VUELOS_VACIO, mes: mesInicial })
   const consulta = useVuelos(filtro.mes === '' ? null : filtro.mes)
@@ -125,13 +126,14 @@ export function ListaVuelos({
               Se muestran los primeros {MAXIMO_FILAS_API} vuelos. Elige un mes para ver el resto.
             </p>
           )}
-          {conExportacion && vuelos.length > 0 && (
+          {vuelos.length > 0 && (
             <p>
               <Boton
                 variante="secundario"
                 disabled={exportacion.isPending}
                 onClick={() =>
                   exportacion.mutate({
+                    archivo: archivoDeExportacion,
                     filtro,
                     textos: { matricula, nombre, tipo: etiquetaTipoVuelo },
                   })

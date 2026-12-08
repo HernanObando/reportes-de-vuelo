@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { ArchivoDeExportacion } from '@/domain/exportacionHistorial'
 import { useAeronaves } from '@/features/mantenimiento'
 import { useHoy } from '@/shared/hooks/useHoy'
 import { Cargando, EncabezadoPagina, MensajeError } from '@/shared/ui'
@@ -11,7 +12,7 @@ interface PaginaDeListaProps {
   subtitulo?: ReactNode
   rutaBase: string
   conFiltroTripulante: boolean
-  conExportacion?: boolean
+  archivoDeExportacion: ArchivoDeExportacion
 }
 
 /** Carga flota y tripulación y muestra la lista de vuelos con su encabezado. */
@@ -20,7 +21,7 @@ export function PaginaDeLista({
   subtitulo,
   rutaBase,
   conFiltroTripulante,
-  conExportacion,
+  archivoDeExportacion,
 }: PaginaDeListaProps) {
   const hoy = useHoy()
   const aeronaves = useAeronaves()
@@ -48,7 +49,7 @@ export function PaginaDeLista({
           rutaBase={rutaBase}
           conFiltroTripulante={conFiltroTripulante}
           nombreDeLaLista={titulo}
-          conExportacion={conExportacion}
+          archivoDeExportacion={archivoDeExportacion}
         />
       )}
     </>

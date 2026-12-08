@@ -130,8 +130,18 @@ it('si falla la lectura muestra el error y no descarga', async () => {
   expect(simulado.descargarArchivo).not.toHaveBeenCalled()
 })
 
-it('el piloto en «Mis vuelos» no tiene el botón', async () => {
+// Que el piloto solo lea sus vuelos lo garantiza la RLS (el simulador no la aplica): lo comprueba
+// la E2E contra la base real.
+it('el piloto exporta desde «Mis vuelos» con sus filtros', async () => {
   renderizar(<MisVuelosPage />, 'piloto')
-  await screen.findByTestId('totales-vuelos')
-  expect(screen.queryByRole('button', { name: 'Exportar a Excel' })).not.toBeInTheDocument()
+  const boton = await screen.findByRole('button', { name: 'Exportar a Excel' })
+  fireEvent.change(screen.getByLabelText('Aeronave'), { target: { value: 'av-901' } })
+  fireEvent.click(boton)
+  await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
+  expect(tablaGenerada().filas).toHaveLength(1)
+  expect(simulado.descargarArchivo).toHaveBeenCalledWith(
+    `mis-vuelos-${mes}.xlsx`,
+    expect.any(Uint8Array),
+    'xlsx',
+  )
 })

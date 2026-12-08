@@ -527,7 +527,7 @@ Con los datos de prueba (tripulantes PRUEBA y HK900/HK901), en un mes de prueba.
   - Notas:
 
 - [ ] Entra como piloto.
-  - Esperado: No tiene Dirección ni Documentos, y «Mis vuelos» no tiene «Exportar a Excel».
+  - Esperado: No tiene Dirección ni Documentos. En «Mis vuelos», «Exportar a Excel» descarga solo sus vuelos, con los filtros elegidos.
   - Notas:
 
 - [ ] iPad o iPhone: revisa el Tablero y Documentos.

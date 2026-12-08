@@ -8,7 +8,7 @@ export function HistorialPage() {
       subtitulo="Todos los vuelos registrados. Entra a uno para ver su detalle, editarlo o eliminarlo."
       rutaBase="/historial"
       conFiltroTripulante
-      conExportacion
+      archivoDeExportacion="historial-de-vuelos"
     />
   )
 }

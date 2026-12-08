@@ -1,6 +1,7 @@
 import {
   nombreDeArchivoDelHistorial,
   tablaDelHistorial,
+  type ArchivoDeExportacion,
   type TextosDelHistorial,
 } from '@/domain/exportacionHistorial'
 import { filtrarVuelos, type FiltroVuelos } from '@/domain/historialVuelos'
@@ -10,9 +11,11 @@ import { listarTodosLosVuelos } from './vuelosService'
 
 /**
  * Excel del historial: lee todos los vuelos (no solo los que caben en una consulta), aplica los
- * mismos filtros de la pantalla y carga src/lib/excel bajo demanda.
+ * mismos filtros de la pantalla y carga src/lib/excel bajo demanda. Qué vuelos se leen lo decide
+ * la base (RLS): el piloto solo obtiene los suyos.
  */
 export async function generarExcelDelHistorial(
+  archivo: ArchivoDeExportacion,
   filtro: FiltroVuelos,
   textos: TextosDelHistorial<VueloGuardado>,
   ahora: Date,
@@ -23,7 +26,7 @@ export async function generarExcelDelHistorial(
   )
   const { generarLibroDeTablas } = await import('@/lib/excel')
   return {
-    nombre: nombreDeArchivoDelHistorial(filtro.mes, fechaEnBogota(ahora)),
+    nombre: nombreDeArchivoDelHistorial(archivo, filtro.mes, fechaEnBogota(ahora)),
     datos: await generarLibroDeTablas([tablaDelHistorial(vuelos, textos)]),
   }
 }

@@ -101,7 +101,14 @@ export function tablaDelHistorial<T extends VueloDelHistorial>(
   }
 }
 
-/** "historial-de-vuelos-<mes elegido>.xlsx", o con "todos-<fecha>" sin filtro de mes. */
-export function nombreDeArchivoDelHistorial(mes: string, hoy: string): string {
-  return `historial-de-vuelos-${mes === '' ? `todos-${hoy}` : mes}.xlsx`
+/** Cómo empieza el nombre del archivo: el historial de Dirección o los vuelos del piloto. */
+export type ArchivoDeExportacion = 'historial-de-vuelos' | 'mis-vuelos'
+
+/** "<archivo>-<mes elegido>.xlsx", o con "todos-<fecha>" sin filtro de mes. */
+export function nombreDeArchivoDelHistorial(
+  archivo: ArchivoDeExportacion,
+  mes: string,
+  hoy: string,
+): string {
+  return `${archivo}-${mes === '' ? `todos-${hoy}` : mes}.xlsx`
 }
