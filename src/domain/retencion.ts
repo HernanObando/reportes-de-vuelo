@@ -1,7 +1,7 @@
 /**
  * Retención de documentos (Fase 9.2d, ADR-0018): los documentos de un mes se conservan en la app
- * 12 meses calendario (la norma exige mínimo 3). Cumplido el plazo, el admin descarga una copia
- * (ZIP) y luego los elimina de la app. Reglas puras: meses vencidos, textos de la alerta, rutas
+ * 12 meses calendario (la norma exige mínimo 3). Cumplido el plazo, el director de operaciones o el
+ * admin descarga una copia (ZIP) y luego los elimina de la app. Reglas puras: meses vencidos, textos de la alerta, rutas
  * dentro del ZIP y qué paquete o aplazamiento aplica.
  */
 import { NOMBRES_DE_MES } from './reportesAerocivil'
@@ -113,20 +113,26 @@ export interface PaqueteRegistrado {
 }
 
 /**
- * Paquete descargado del mes y todavía sin aplicar que permite «Eliminar de la app»: el más
- * reciente del usuario (la base solo deja aplicar los paquetes propios).
+ * Paquete descargado del mes y todavía sin aplicar que se muestra en la alerta: el más reciente del
+ * usuario (solo ese le habilita «Eliminar de la app»: la base solo deja aplicar los paquetes propios)
+ * o, si no tiene, el más reciente de otra persona (se muestra «Copia descargada por …»).
  */
 export function paquetePendiente<T extends PaqueteRegistrado>(
   mes: string,
   paquetes: readonly T[],
   usuarioId: string,
 ): T | null {
-  let elegido: T | null = null
+  let propio: T | null = null
+  let ajeno: T | null = null
   for (const p of paquetes) {
-    if (p.mes !== mes || p.aplicadoEn !== null || p.creadoPor !== usuarioId) continue
-    if (!elegido || p.creadoEn > elegido.creadoEn) elegido = p
+    if (p.mes !== mes || p.aplicadoEn !== null) continue
+    if (p.creadoPor === usuarioId) {
+      if (!propio || p.creadoEn > propio.creadoEn) propio = p
+    } else if (!ajeno || p.creadoEn > ajeno.creadoEn) {
+      ajeno = p
+    }
   }
-  return elegido
+  return propio ?? ajeno
 }
 
 /** Segmento de ruta seguro dentro del ZIP: sin separadores ni caracteres que Windows no admite. */

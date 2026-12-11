@@ -18,29 +18,44 @@ import {
   useMantenerPorAhora,
   useRetencion,
 } from '../hooks/useRetencion'
-import type { MesParaArchivar } from '../types'
+import type { MesParaArchivar, PaqueteSinAplicar } from '../types'
 import estilos from './reportes.module.css'
 
 const TITULO = 'Documentos para archivar'
 
+/** «Copia descargada el 10/12/2026 (documentos-2020-03.zip).» o «… por <nombre> el …». */
+function textoDeLaCopia(paquete: PaqueteSinAplicar): string {
+  const fecha = fechaParaMostrar(fechaEnBogota(new Date(paquete.creadoEn)))
+  if (paquete.propio) return `Copia descargada el ${fecha} (${paquete.nombreArchivo}).`
+  return `Copia descargada por ${paquete.descargadoPor ?? 'otra persona'} el ${fecha}.`
+}
+
+function ayudaDeEliminar(paquete: PaqueteSinAplicar | null): string | undefined {
+  if (!paquete) return 'Primero descarga la copia de este mes.'
+  if (!paquete.propio)
+    return 'Solo quien descargó la copia puede eliminar los documentos de la app.'
+  return undefined
+}
+
 /**
- * Alerta de retención de documentos (Fase 9.2d, ADR-0018), en el tablero y en Documentos. SOLO
- * el admin la ve (el director no): por cada mes cuyos documentos cumplieron 12 meses, «Descargar
- * copia», «Eliminar de la app» (solo con una copia descargada y sin aplicar) y «Mantener por
- * ahora». Sin meses pendientes no muestra nada.
+ * Alerta de retención de documentos (Fase 9.2d, ADR-0018), en el tablero y en Documentos. La ven
+ * el director de operaciones (responsable de conservar los registros) y el admin; el piloto no. Por
+ * cada mes cuyos documentos cumplieron 12 meses: «Descargar copia», «Eliminar de la app» (solo para
+ * quien descargó la copia y mientras no se haya aplicado) y «Mantener por ahora». Sin meses
+ * pendientes no muestra nada.
  */
 export function AlertasDeRetencion() {
   const { perfil, usuario } = useSesion()
-  const esAdmin = perfil?.rol === 'admin'
+  const puedeArchivar = perfil?.rol === 'director' || perfil?.rol === 'admin'
   const hoy = useHoy()
-  const consulta = useRetencion(hoy, usuario?.id ?? null, esAdmin)
+  const consulta = useRetencion(hoy, usuario?.id ?? null, puedeArchivar)
   const descargar = useDescargarCopia()
   const archivar = useArchivarMes()
   const mantener = useMantenerPorAhora()
   const { avisar } = useAvisos()
   const [porEliminar, setPorEliminar] = useState<MesParaArchivar | null>(null)
 
-  if (!esAdmin) return null
+  if (!puedeArchivar) return null
   if (consulta.isError) {
     return (
       <Tarjeta titulo={TITULO}>
@@ -112,12 +127,7 @@ export function AlertasDeRetencion() {
         {meses.map((m) => (
           <li key={m.mes} className={estilos.mesRetencion}>
             <p>{textoDeAlerta(m.mes, m.documentos.length, m.bytes)}</p>
-            {m.paquete && (
-              <p>
-                Copia descargada el {fechaParaMostrar(fechaEnBogota(new Date(m.paquete.creadoEn)))}{' '}
-                ({m.paquete.nombreArchivo}).
-              </p>
-            )}
+            {m.paquete && <p>{textoDeLaCopia(m.paquete)}</p>}
             <div className={estilos.acciones}>
               <Boton
                 variante="secundario"
@@ -132,8 +142,8 @@ export function AlertasDeRetencion() {
               <Boton
                 variante="peligro"
                 tamano="pequeno"
-                disabled={ocupado || !m.paquete}
-                title={m.paquete ? undefined : 'Primero descarga la copia de este mes.'}
+                disabled={ocupado || !m.paquete?.propio}
+                title={ayudaDeEliminar(m.paquete)}
                 onClick={() => setPorEliminar(m)}
               >
                 Eliminar de la app

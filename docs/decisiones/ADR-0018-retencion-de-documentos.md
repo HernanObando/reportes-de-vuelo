@@ -23,6 +23,19 @@ El plazo vive en dos lugares que deben coincidir:
 Un mes cuenta cuando **todo él** cumplió el plazo: el corte es el día 1 del mes de (hoy − 12 meses), en hora de
 Colombia. La fecha es la del vuelo, del servicio o del certificado.
 
+## Responsable: el director de operaciones (decisión de Darío, 10-dic-2026)
+
+El **director de operaciones** es el responsable de conservar los registros. La alerta de retención y sus tres
+acciones están disponibles para el **director y el admin** (`privado.es_director()`, que ya incluye al admin). El
+**piloto no ve la alerta**. Se mantiene: `archivar_documentos` solo aplica un paquete creado por quien llama
+(`created_by = auth.uid()`), y nadie puede borrar en `paquetes_de_documentos`.
+
+Comprobado **leyendo las migraciones** (sin ejecutar nada) que el director ya puede todo lo que hace falta, sin
+permisos nuevos: borrar filas de `adjuntos` (grant `delete` y política `adjuntos_delete_director`), borrar archivos
+de los tres buckets de documentos (`vuelos_adjuntos_delete`, `mantenimiento_adjuntos_delete` y
+`tripulacion_certificados_delete`, todas con `es_director()`) y leer los nombres de los perfiles
+(`perfiles_select_director`), que se usan para «Copia descargada por …».
+
 ## Contexto
 
 Los adjuntos se acumulan en Storage. El plan Free de Supabase incluye **1 GB de archivos**, sumado entre todos
@@ -45,7 +58,7 @@ consultadas el 2026-12-08:
 - Los vuelos, servicios y certificados **no se tocan**: se borran el archivo de Storage y su fila de `adjuntos`, y
   queda una constancia en `adjuntos_archivados`.
 
-### Alerta para el admin (solo admin; el director no la ve)
+### Alerta para el director y el admin (el piloto no la ve)
 
 En el **tablero de Dirección** y en **Dirección → Documentos**, una tarjeta «Documentos para archivar» con un renglón
 por cada mes que cumplió 12 meses y tiene documentos archivables (según `documentos_archivables`):
@@ -67,8 +80,9 @@ Sin meses pendientes la tarjeta no aparece. Cada mes tiene tres botones:
    hay ZIP ni paquete. Con el ZIP armado, registra el paquete en `paquetes_de_documentos` (mes, nombre, ids y
    tamaño) y lo descarga.
 
-2. **Eliminar de la app.** Deshabilitado hasta que exista un paquete **descargado por ese mismo admin** de ese mes y
-   **sin aplicar**. Pide confirmación: «Se eliminarán N documentos de la app. Asegúrate de haber guardado la
+2. **Eliminar de la app.** Deshabilitado hasta que exista un paquete de ese mes **sin aplicar** y **descargado por
+   la misma persona** que lo quiere eliminar. Si la copia la descargó otra persona, el mes muestra «Copia descargada
+   por <nombre> el <fecha>» y el botón queda deshabilitado (cada quien puede descargar su propia copia). Pide confirmación: «Se eliminarán N documentos de la app. Asegúrate de haber guardado la
    copia.». Llama a `archivar_documentos` (la base comprueba que el paquete coincide con lo que hoy se puede
    archivar, deja las constancias, borra las filas de `adjuntos` y marca el paquete como aplicado, todo o nada) y
    después borra los archivos con la API de Storage. Si algún archivo no se borra, lo informa: queda huérfano y lo
@@ -102,32 +116,36 @@ archivos de los tres buckets (grant y políticas por `es_director()`); `authenti
 Correcciones hechas a la propuesta y aprobadas por Darío:
 
 1. **Una sola regla de elegibilidad:** `privado.documentos_archivables(p_mes)`. La app la usa para armar el ZIP
-   y `archivar_documentos` la usa para borrar. Solo el admin la puede usar.
+   y `archivar_documentos` la usa para borrar. Solo el director y el admin la pueden usar.
 2. **El plazo en un solo lugar de la base:** `privado.meses_de_conservacion()`.
 3. **Coincidencia estricta:** si algún id del paquete ya no es elegible, «El paquete ya no coincide, descárgalo de
    nuevo».
 4. **Paquete vacío:** si no hay nada elegible, error y `aplicado_en` no se marca.
 5. **Comprobación del borrado:** si las constancias insertadas o las filas borradas no son tantas como los ids del
    paquete, error y se deshace toda la transacción.
-6. **Permisos de `paquetes_de_documentos`:** insertar solo el admin; actualizar solo la columna `aplicado_en`;
-   nadie borra. Descargar el ZIP también queda solo para el admin.
+6. **Permisos de `paquetes_de_documentos`:** insertar director y admin (al principio era solo el admin; cambió con
+   la decisión del 10-dic-2026); actualizar solo la columna `aplicado_en`; nadie borra.
 
 ## Cambios en la base (Fase 9.2d)
 
 Migración: [`supabase/migrations/20261210120000_archivo_de_documentos.sql`](../../supabase/migrations/20261210120000_archivo_de_documentos.sql),
 movida desde `docs/propuestas/` con fecha nueva. **Está solo en la rama y no se ha aplicado.**
 
-Cambios respecto del SQL aprobado como propuesta (necesitan el visto bueno de Darío):
+Cambios respecto del SQL aprobado como propuesta:
 
 - Comentario del plazo confirmado en `meses_de_conservacion()`.
 - Columna `paquete_nombre` en `adjuntos_archivados` (copia del nombre del ZIP, para que el piloto vea la
-  constancia completa); `archivar_documentos` la llena.
+  constancia completa); `archivar_documentos` la llena. **Aceptada por Darío.**
 - Tabla nueva `retencion_pospuesta` («Mantener por ahora»): `mes` único y `hasta`; RLS de lectura, inserción,
-  actualización y borrado **solo para el admin**. El borrado se permite para que la limpieza E2E quite sus filas;
+  actualización y borrado para **director y admin**. El borrado se permite para que la limpieza E2E quite sus filas;
   borrar una fila solo hace que la alerta vuelva a verse.
+- De `es_admin()` a `es_director()` (decisión del 10-dic-2026): `documentos_archivables` y `archivar_documentos`
+  (mensaje «Solo el director de operaciones o el administrador pueden archivar documentos»), las políticas de
+  insertar y actualizar de `paquetes_de_documentos`, la de insertar de `adjuntos_archivados` y las de
+  `retencion_pospuesta`.
 
 Los tipos de las tablas y funciones nuevas se escribieron **a mano** en `src/lib/database.types.ts` porque la
-migración no está aplicada. Al aplicarla, se regenera el archivo completo con
+migración no está aplicada (**aceptado por Darío**). Al aplicarla, se regenera el archivo completo con
 `npx supabase gen types --lang typescript --remote`.
 
 ## Antes de aplicar: probar en un entorno de prueba
@@ -143,7 +161,8 @@ Al probar, verificar especialmente:
 2. Que `public.archivar_documentos` funcione bien siendo una función SQL que llama a otra que modifica datos
    (inserta constancias, borra adjuntos y marca el paquete): que los cambios queden hechos, que devuelva las
    rutas y que un error deshaga todo.
-3. Que el admin pueda guardar, cambiar y borrar en `retencion_pospuesta`, y que el director y el piloto no.
+3. Que el director y el admin puedan crear paquetes, archivar y guardar, cambiar y borrar en `retencion_pospuesta`,
+   y que el piloto no; y que nadie pueda aplicar un paquete que descargó otra persona.
 
 ## Condición para unir la rama a `main`
 
@@ -162,20 +181,23 @@ aún no existen.
   Supabase (`retencionService.test.ts`), de la alerta (`retencion.test.tsx`) y de las constancias en vuelos,
   mantenimiento y tripulación.
 - E2E preparada y **no ejecutada**: `e2e/15-retencion.e2e.ts`, con vuelos de HKE2E1 en marzo y abril de 2020 que
-  crea y borra la propia prueba ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md)). Deja un paquete en
+  crea y borra la propia prueba ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md)). Cubre al director (descarga,
+  aplaza y elimina), al admin (ve «Copia descargada por …» y no puede eliminar) y al piloto (no ve nada). **Solo
+  corre con `E2E_RETENCION=1` y nunca contra la base real**: se niega si la URL es la del proyecto enlazado con la
+  CLI (`supabase/.temp/project-ref`), acepta una base local y, si no puede saberlo, no corre. Sin la variable,
+  la prueba se salta y la limpieza no toca las tablas de retención. Deja un paquete en
   `paquetes_de_documentos` por corrida, porque esa tabla no permite borrar: **pendiente de decisión de Darío**.
 
 ## Pendiente (no entra en la Fase 9.2d)
 
-De la propuesta original quedan sin hacer, porque el pedido de la Fase 9.2d definió otro flujo:
-
-- `indice.xlsx` dentro del ZIP.
-- La casilla «Abrí el ZIP y lo guardé en un lugar seguro» (se cambió por el texto de confirmación).
-- Mostrar el espacio usado (`uso_de_almacenamiento()` queda en la migración, sin pantalla).
+- `indice.xlsx` dentro del ZIP: **opcional** (decisión de Darío); no se hace por ahora.
+- Mostrar el espacio usado: **Fase 9.5** (decisión de Darío). `uso_de_almacenamiento()` queda en la migración,
+  sin pantalla.
+- La casilla «Abrí el ZIP y lo guardé en un lugar seguro» se cambió por el texto de confirmación.
 
 ## Límites
 
-- «Solo el admin» aplica a **archivar**. El director ya puede hoy quitar adjuntos uno por uno desde el vuelo, el
+- Archivar por mes es del director y del admin. Ambos ya podían quitar adjuntos uno por uno desde el vuelo, el
   servicio o la ficha, y eso no cambia.
 - El navegador no puede comprobar que el ZIP quedó guardado: lo recuerda el texto de confirmación.
 - Si falla el borrado de un archivo en Storage, queda huérfano y lo recoge Limpieza.

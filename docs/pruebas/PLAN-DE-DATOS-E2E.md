@@ -47,6 +47,9 @@ HKE2E1 con E2E-Ana y un PDF cada uno: **14 de marzo de 2020** (se descarga la co
 abril de 2020** (se pulsa «Mantener por ahora»). Antes de crearlos pregunta a la base (con la misma función que usa la
 app) si esos meses ya tienen documentos para archivar; si tienen alguno, la prueba **falla sin crear ni archivar nada**.
 Así nunca archiva un documento tuyo. Necesita la migración `20261210120000_archivo_de_documentos.sql` aplicada.
+**Solo corre con `E2E_RETENCION=1` y nunca contra la base real** (se niega si la URL es la del proyecto enlazado con
+la CLI). Sin esa variable se salta, y la limpieza no toca las tablas de retención. La prueba recorre al director
+(descarga, aplaza y elimina), al admin (ve «Copia descargada por …» sin poder eliminar) y al piloto (no ve nada).
 
 ## 4. Cómo se garantiza la limpieza
 

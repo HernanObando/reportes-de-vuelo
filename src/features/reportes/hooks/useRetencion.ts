@@ -1,5 +1,5 @@
 /**
- * Controlador de la alerta de retención de documentos (Fase 9.2d, ADR-0018; solo admin): meses
+ * Controlador de la alerta de retención de documentos (Fase 9.2d, ADR-0018; director y admin): meses
  * que cumplieron 12 meses y sus tres acciones. Después de cada acción se vuelven a leer la
  * alerta y la lista de Documentos.
  */
@@ -18,7 +18,7 @@ const CLAVE = ['reportes', 'retencion'] as const
 /** Tipo MIME de un ZIP. */
 const TIPO_ZIP = 'application/zip'
 
-/** `activo` en false (director, piloto) no consulta nada. */
+/** `activo` en false (el piloto) no consulta nada: la alerta es del director y del admin. */
 export function useRetencion(hoy: string, usuarioId: string | null, activo: boolean) {
   return useQuery({
     queryKey: [...CLAVE, hoy, usuarioId],

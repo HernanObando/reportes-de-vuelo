@@ -11,13 +11,18 @@
 --      que se sacó de la app («documento archivado fuera de la app»).
 --   4. `privado.documentos_archivables(p_mes)`: LA regla de qué se puede archivar. La app la usa para
 --      armar el ZIP y `archivar_documentos` la usa para borrar: no puede haber dos reglas.
---   5. `archivar_documentos(p_paquete)`: SOLO el admin y solo sobre un paquete que él mismo descargó.
+--   5. `archivar_documentos(p_paquete)`: director de operaciones o admin (es_director()), y solo
+--      sobre un paquete que la misma persona descargó.
 --      En una transacción registra las constancias y borra las filas de `adjuntos`; devuelve las rutas
 --      para que la app borre los archivos con la API de Storage. Si algo no cuadra, lanza un error y
 --      no queda nada a medias.
 --   6. `uso_de_almacenamiento()`: archivos y bytes por bucket (director y admin).
---   7. `retencion_pospuesta`: «Mantener por ahora» de la alerta de un mes, hasta una fecha (solo admin).
+--   7. `retencion_pospuesta`: «Mantener por ahora» de la alerta de un mes, hasta una fecha (director
+--      y admin).
 -- Nada se ejecuta solo: no hay tareas programadas.
+--
+-- Decisión de Darío (10-dic-2026): el DIRECTOR DE OPERACIONES es el responsable de conservar los
+-- registros. Archivar es de director y admin: privado.es_director() ya incluye al admin. El piloto no.
 --
 -- Las tres tablas nuevas están en TABLAS_DEL_RESPALDO (src/domain/respaldos.ts).
 -- ANTES DE APLICARLA: probar este SQL en un entorno de prueba (ADR-0018). Solo se ha comprobado,
@@ -59,20 +64,20 @@ create trigger registrar_auditoria after insert or update or delete on public.pa
 
 alter table public.paquetes_de_documentos enable row level security;
 revoke all on table public.paquetes_de_documentos from anon, authenticated;
--- Solo el admin crea paquetes y solo puede marcar `aplicado_en`. Sin delete: la lista se conserva.
+-- Director y admin crean paquetes y solo pueden marcar `aplicado_en`. Sin delete: la lista se conserva.
 grant select, insert on public.paquetes_de_documentos to authenticated;
 grant update (aplicado_en) on public.paquetes_de_documentos to authenticated;
 
 create policy paquetes_de_documentos_select_director on public.paquetes_de_documentos
   for select to authenticated
   using ((select privado.es_director()));
-create policy paquetes_de_documentos_insert_admin on public.paquetes_de_documentos
+create policy paquetes_de_documentos_insert_director on public.paquetes_de_documentos
   for insert to authenticated
-  with check ((select privado.es_admin()));
-create policy paquetes_de_documentos_update_admin on public.paquetes_de_documentos
+  with check ((select privado.es_director()));
+create policy paquetes_de_documentos_update_director on public.paquetes_de_documentos
   for update to authenticated
-  using ((select privado.es_admin()))
-  with check ((select privado.es_admin()));
+  using ((select privado.es_director()))
+  with check ((select privado.es_director()));
 
 -- 3. Constancia de los documentos archivados --------------------------------------------------
 
@@ -117,9 +122,9 @@ create policy adjuntos_archivados_select_propio on public.adjuntos_archivados
     (vuelo_id is not null and privado.vuelo_es_propio(vuelo_id::text))
     or (certificado_id is not null and privado.certificado_es_propio(certificado_id::text))
   );
-create policy adjuntos_archivados_insert_admin on public.adjuntos_archivados
+create policy adjuntos_archivados_insert_director on public.adjuntos_archivados
   for insert to authenticated
-  with check ((select privado.es_admin()));
+  with check ((select privado.es_director()));
 
 -- 4. La regla de qué se puede archivar --------------------------------------------------------
 -- Adjuntos de un mes ("AAAA-MM") que ya se pueden archivar:
@@ -128,7 +133,7 @@ create policy adjuntos_archivados_insert_admin on public.adjuntos_archivados
 --   - la fecha es la del vuelo, del servicio o del certificado;
 --   - si es de un certificado, solo cuando hay otro MÁS NUEVO del mismo tipo, equipo y curso para
 --     esa persona: el certificado vigente nunca se archiva (y uno sin fecha tampoco).
--- SECURITY INVOKER: lee `adjuntos` con la RLS de quien llama; además pide ser admin.
+-- SECURITY INVOKER: lee `adjuntos` con la RLS de quien llama; además pide ser director o admin.
 
 create or replace function privado.documentos_archivables(p_mes text)
 returns table (
@@ -150,8 +155,9 @@ as $$
 declare
   v_corte date;
 begin
-  if not (select privado.es_admin()) then
-    raise exception 'Solo el administrador puede archivar documentos' using errcode = '42501';
+  if not (select privado.es_director()) then
+    raise exception 'Solo el director de operaciones o el administrador pueden archivar documentos'
+      using errcode = '42501';
   end if;
   if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then
     raise exception 'Mes no válido' using errcode = '22023';
@@ -188,7 +194,7 @@ begin
 end;
 $$;
 
--- 5. Archivar (solo admin) --------------------------------------------------------------------
+-- 5. Archivar (director y admin) --------------------------------------------------------------
 -- Todo o nada: si algo no cuadra se lanza un error y se deshace la transacción completa.
 
 create or replace function privado.archivar_documentos(p_paquete uuid)
@@ -206,8 +212,9 @@ declare
   v_rutas jsonb;
   v_borrados integer;
 begin
-  if not (select privado.es_admin()) then
-    raise exception 'Solo el administrador puede archivar documentos' using errcode = '42501';
+  if not (select privado.es_director()) then
+    raise exception 'Solo el director de operaciones o el administrador pueden archivar documentos'
+      using errcode = '42501';
   end if;
 
   select p.* into v_paquete
@@ -287,7 +294,7 @@ begin
 end;
 $$;
 
--- 7. «Mantener por ahora» (solo admin) --------------------------------------------------------
+-- 7. «Mantener por ahora» (director y admin) --------------------------------------------------
 -- La alerta del mes se oculta mientras `hasta` sea posterior a hoy (la app guarda el primer día
 -- del mes siguiente). Una fila por mes: volver a posponer cambia `hasta`. Se puede borrar (la
 -- limpieza de la prueba E2E lo necesita); borrarla vuelve a mostrar la alerta.
@@ -311,24 +318,24 @@ alter table public.retencion_pospuesta enable row level security;
 revoke all on table public.retencion_pospuesta from anon, authenticated;
 grant select, insert, update, delete on public.retencion_pospuesta to authenticated;
 
-create policy retencion_pospuesta_select_admin on public.retencion_pospuesta
+create policy retencion_pospuesta_select_director on public.retencion_pospuesta
   for select to authenticated
-  using ((select privado.es_admin()));
-create policy retencion_pospuesta_insert_admin on public.retencion_pospuesta
+  using ((select privado.es_director()));
+create policy retencion_pospuesta_insert_director on public.retencion_pospuesta
   for insert to authenticated
-  with check ((select privado.es_admin()));
-create policy retencion_pospuesta_update_admin on public.retencion_pospuesta
+  with check ((select privado.es_director()));
+create policy retencion_pospuesta_update_director on public.retencion_pospuesta
   for update to authenticated
-  using ((select privado.es_admin()))
-  with check ((select privado.es_admin()));
-create policy retencion_pospuesta_delete_admin on public.retencion_pospuesta
+  using ((select privado.es_director()))
+  with check ((select privado.es_director()));
+create policy retencion_pospuesta_delete_director on public.retencion_pospuesta
   for delete to authenticated
-  using ((select privado.es_admin()));
+  using ((select privado.es_director()));
 
 -- Funciones expuestas a la app -----------------------------------------------------------------
 -- Como importar_libro: función en `privado` + envoltorio en `public` (security invoker). Todos los
 -- usuarios con sesión tienen el permiso de ejecutar; quién puede usarlas lo decide la propia función
--- (documentos_archivables y archivar_documentos: admin; uso_de_almacenamiento: director y admin).
+-- (documentos_archivables y archivar_documentos: director y admin; uso_de_almacenamiento: director y admin).
 
 create or replace function public.documentos_archivables(p_mes text)
 returns table (

@@ -57,6 +57,19 @@ it('arma una fila por vuelo, con los tiempos como duración y lo vacío en null'
   })
 })
 
+it('una hora vacía queda en null', () => {
+  const sinHoras = {
+    ...vuelo,
+    horaEncendido: '',
+    horaApagado: '',
+    horaDespegue: '',
+    horaAterrizaje: '',
+  }
+  const tabla = tablaDelHistorial([sinHoras], textos)
+  const fila = Object.fromEntries(tabla.columnas.map((c, i) => [c, tabla.filas[0][i]]))
+  expect(fila).toMatchObject({ Encendido: null, Apagado: null, Despegue: null, Aterrizaje: null })
+})
+
 it('nombra el archivo con el mes elegido o con la fecha si son todos', () => {
   expect(nombreDeArchivoDelHistorial('historial-de-vuelos', '2026-05', '2026-12-08')).toBe(
     'historial-de-vuelos-2026-05.xlsx',

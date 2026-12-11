@@ -105,7 +105,7 @@ export interface DatosDeDocumentos {
   tripulantes: { id: string; nombre: string }[]
 }
 
-// --- Retención de documentos (Fase 9.2d, ADR-0018; solo admin) -------------------------------
+// --- Retención de documentos (Fase 9.2d, ADR-0018; director y admin) -------------------------
 
 /** Un documento que cumplió el plazo (fila de documentos_archivables) con su carpeta del ZIP. */
 export interface DocumentoArchivable extends DocumentoDelPaquete {
@@ -115,11 +115,17 @@ export interface DocumentoArchivable extends DocumentoDelPaquete {
   tamanoBytes: number
 }
 
-/** Paquete descargado del mes y sin aplicar: habilita «Eliminar de la app». */
+/**
+ * Paquete descargado del mes y sin aplicar. Solo habilita «Eliminar de la app» a quien lo descargó
+ * (`propio`); a los demás se les muestra quién lo descargó.
+ */
 export interface PaqueteSinAplicar {
   id: string
   nombreArchivo: string
   creadoEn: string
+  propio: boolean
+  /** Nombre de quien lo descargó (null si no se conoce). */
+  descargadoPor: string | null
   /** Documentos que se eliminarán al aplicarlo. */
   documentos: number
 }

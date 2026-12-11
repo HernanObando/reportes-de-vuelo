@@ -2,11 +2,16 @@
  * Retención de documentos (Fase 9.2d, ADR-0018). NECESITA la migración
  * 20261210120000_archivo_de_documentos.sql aplicada (la prueba Duvan en el entorno de prueba).
  *
- * Datos: dos vuelos de HKE2E1 con un PDF cada uno, en marzo y abril de 2020, que crea esta prueba
- * por la API como admin (antes comprueba que esos meses no tienen documentos para archivar). El de
- * marzo se archiva (copia ZIP y «Eliminar de la app»); el de abril se aplaza («Mantener por ahora»).
- * La limpieza borra los vuelos con HKE2E1 y los aplazamientos de esos dos meses. El paquete
- * registrado queda en la base (no se puede borrar): ver docs/pruebas/PLAN-DE-DATOS-E2E.md.
+ * Solo corre con E2E_RETENCION=1 y NUNCA contra la base real (ver motivoParaNoProbarRetencion en
+ * e2e/apoyo/entorno.ts): sin esa variable la prueba se salta.
+ *
+ * Archivar es del director de operaciones y del admin (decisión de Darío, 10-dic-2026); el piloto no ve
+ * la alerta. Datos: dos vuelos de HKE2E1 con un PDF cada uno, en marzo y abril de 2020, que crea esta
+ * prueba por la API como admin (antes comprueba que esos meses no tienen documentos para archivar). El
+ * director descarga la copia de marzo y la elimina de la app; el admin ve que la copia la descargó otra
+ * persona y no puede eliminar; el director aplaza abril («Mantener por ahora»). La limpieza borra los
+ * vuelos con HKE2E1 y los aplazamientos de esos dos meses. El paquete registrado queda en la base (no se
+ * puede borrar): ver docs/pruebas/PLAN-DE-DATOS-E2E.md.
  */
 import { expect, type Page } from '@playwright/test'
 import JSZip from 'jszip'
@@ -17,7 +22,7 @@ import {
   type DatosDeRetencion,
 } from './apoyo/baseDeDatos.ts'
 import { AERONAVES, RETENCION } from './apoyo/constantes.ts'
-import { leerEntorno } from './apoyo/entorno.ts'
+import { leerEntorno, motivoParaNoProbarRetencion, retencionActivada } from './apoyo/entorno.ts'
 import {
   comoRol,
   descargar,
@@ -50,9 +55,16 @@ function primerDiaDelMesSiguiente(hoy: string): string {
 let datos: DatosDeRetencion
 
 test.describe.configure({ mode: 'serial' })
+test.skip(
+  !retencionActivada(),
+  'Prueba de retención: solo con E2E_RETENCION=1 y la migración aplicada.',
+)
 
 test.beforeAll(async () => {
-  const c = await conectarComoAdmin(leerEntorno())
+  const entorno = leerEntorno()
+  const motivo = motivoParaNoProbarRetencion(entorno)
+  if (motivo) throw new Error(motivo)
+  const c = await conectarComoAdmin(entorno)
   try {
     const { buffer } = await pdfDePrueba(RETENCION.archivar.archivo)
     datos = await prepararRetencion(c, buffer)
@@ -61,21 +73,19 @@ test.beforeAll(async () => {
   }
 })
 
-test.describe('director', () => {
-  test.use(comoRol('director'))
+test.describe('piloto', () => {
+  test.use(comoRol('piloto'))
 
-  test('no ve la alerta de retención ni en el tablero ni en Documentos', async ({ page }) => {
-    await page.goto('/direccion')
-    await expect(page.getByRole('region', { name: 'Alertas de horas' })).toBeVisible()
-    await page.goto('/direccion/documentos')
-    await expect(page.getByRole('table', { name: 'Documentos subidos' })).toBeVisible()
+  test('no ve la alerta de retención', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('main')).toBeVisible()
     await expect(page.getByText(/cumplieron 12 meses/)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Eliminar de la app' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Descargar copia' })).toHaveCount(0)
   })
 })
 
-test.describe('admin', () => {
-  test.use(comoRol('admin'))
+test.describe('director: ve la alerta y descarga la copia', () => {
+  test.use(comoRol('director'))
 
   test('Documentos muestra los meses vencidos; «Eliminar» espera la copia', async ({ page }) => {
     await page.goto('/direccion/documentos')
@@ -127,6 +137,22 @@ test.describe('admin', () => {
     await expect(marzo.getByText(/^Copia descargada el \d\d\/\d\d\/\d{4}/)).toBeVisible()
     await expect(marzo.getByRole('button', { name: 'Eliminar de la app' })).toBeEnabled()
   })
+})
+
+test.describe('admin: la copia la descargó otra persona', () => {
+  test.use(comoRol('admin'))
+
+  test('ve «Copia descargada por …» y no puede eliminar', async ({ page }) => {
+    await page.goto('/direccion')
+    const marzo = mesDeLaAlerta(page, MARZO)
+    await expect(marzo).toBeVisible({ timeout: 60_000 })
+    await expect(marzo.getByText(/^Copia descargada por .+ el \d\d\/\d\d\/\d{4}/)).toBeVisible()
+    await expect(marzo.getByRole('button', { name: 'Eliminar de la app' })).toBeDisabled()
+  })
+})
+
+test.describe('director: elimina de la app', () => {
+  test.use(comoRol('director'))
 
   test('«Eliminar de la app» confirma, archiva y deja la constancia en el vuelo', async ({
     page,

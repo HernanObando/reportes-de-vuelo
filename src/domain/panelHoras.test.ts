@@ -258,6 +258,17 @@ describe('horas por aeronave de la flota (F7)', () => {
     expect(tiempoDeLaFlota(vuelos, 'dia', '2026-05-20').filas).toEqual([])
   })
 
+  it('a igual tiempo total, ordena las aeronaves por id', () => {
+    const empatados = [
+      vuelo('2026-05-02', 'ana', 60, { aeronaveId: 'av-902' }),
+      vuelo('2026-05-03', 'ana', 60, { aeronaveId: 'av-900' }),
+    ]
+    expect(tiempoDeLaFlota(empatados, 'mes', '2026-05-20').filas.map((f) => f.aeronaveId)).toEqual([
+      'av-900',
+      'av-902',
+    ])
+  })
+
   it('piloto por aeronave: cuenta al copiloto, omite a quien no voló y ordena por nombre', () => {
     const filas = pilotosPorAeronave(
       tripulantes,

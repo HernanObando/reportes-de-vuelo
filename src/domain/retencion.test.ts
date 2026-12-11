@@ -111,13 +111,25 @@ describe('paquete pendiente', () => {
       paquete('medio', { creadoEn: '2026-12-10T11:00:00Z' }),
       paquete('aplicado', { creadoEn: '2026-12-11T00:00:00Z', aplicadoEn: '2026-12-11T00:01:00Z' }),
       paquete('otro-mes', { mes: '2020-04', creadoEn: '2026-12-12T00:00:00Z' }),
+      // Más reciente, pero de otra persona: el propio va primero.
       paquete('de-otro', { creadoPor: 'otro', creadoEn: '2026-12-12T00:00:00Z' }),
     ]
     expect(paquetePendiente('2020-03', paquetes, 'admin')?.id).toBe('nuevo')
   })
 
+  it('sin paquete propio, el más reciente de otra persona', () => {
+    const paquetes = [
+      paquete('director-viejo', { creadoPor: 'director', creadoEn: '2026-12-09T10:00:00Z' }),
+      paquete('sin-autor', { creadoPor: null, creadoEn: '2026-12-10T10:00:00Z' }),
+      paquete('director-medio', { creadoPor: 'director', creadoEn: '2026-12-09T12:00:00Z' }),
+    ]
+    expect(paquetePendiente('2020-03', paquetes, 'admin')?.id).toBe('sin-autor')
+  })
+
   it('sin paquetes que sirvan devuelve null', () => {
-    expect(paquetePendiente('2020-03', [paquete('a', { creadoPor: null })], 'admin')).toBeNull()
+    expect(
+      paquetePendiente('2020-03', [paquete('a', { aplicadoEn: '2026-12-11T00:00:00Z' })], 'admin'),
+    ).toBeNull()
   })
 })
 

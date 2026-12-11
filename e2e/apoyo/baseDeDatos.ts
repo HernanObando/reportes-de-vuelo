@@ -11,7 +11,7 @@
  * - Lista de protección: nada de HK900, HK901, HK902, SKAR ni de tripulantes «PRUEBA», salvo su
  *   programación del mes de trabajo.
  * - Retención (Fase 9.2d): los vuelos de marzo y abril de 2020 son de HKE2E1 (se borran con su
- *   aeronave, y con ellos sus constancias de archivo); los aplazamientos de esos dos meses se borran
+ *   aeronave, y con ellos sus constancias de archivo); con E2E_RETENCION=1, los aplazamientos de esos dos meses se borran
  *   solo con corrida registrada. Los paquetes registrados NO se pueden borrar (la base no lo permite):
  *   ver PLAN-DE-DATOS-E2E.md.
  */
@@ -39,7 +39,7 @@ import {
   TRIPULANTES,
   ULTIMO_DIA_E2E,
 } from './constantes.ts'
-import type { Entorno } from './entorno.ts'
+import { retencionActivada, type Entorno } from './entorno.ts'
 
 export type Cliente = SupabaseClient
 
@@ -499,8 +499,9 @@ export async function limpiarDatosE2E(
   )
 
   // 7. Aplazamientos de la alerta de retención de los meses de la prueba (solo con corrida
-  //    registrada). Los vuelos de 2020 ya se borraron con HKE2E1 (paso 2).
-  if (conMes) {
+  //    registrada y con E2E_RETENCION=1: sin la migración aplicada la tabla no existe). Los vuelos
+  //    de 2020 ya se borraron con HKE2E1 (paso 2).
+  if (conMes && retencionActivada()) {
     const filas = comprobar(
       await c.from('retencion_pospuesta').delete().in('mes', MESES_RETENCION).select('id'),
       'No se pudieron borrar los aplazamientos de retención',
@@ -625,8 +626,12 @@ export async function contarRestos(c: Cliente): Promise<Record<string, number>> 
     [`programación ${MES_E2E}`]: mes.programacion,
     [`horas importadas ${MES_E2E}`]: mes.horasImportadas,
     [`reporte archivado ${MES_E2E}`]: mes.reportes,
-    'aplazamientos de retención 2020-03/2020-04': await contar(
-      c.from('retencion_pospuesta').select('id', cabeza).in('mes', MESES_RETENCION),
-    ),
+    ...(retencionActivada()
+      ? {
+          'aplazamientos de retención 2020-03/2020-04': await contar(
+            c.from('retencion_pospuesta').select('id', cabeza).in('mes', MESES_RETENCION),
+          ),
+        }
+      : {}),
   }
 }

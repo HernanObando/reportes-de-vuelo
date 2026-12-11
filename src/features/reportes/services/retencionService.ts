@@ -1,5 +1,5 @@
 /**
- * Retención de documentos (Fase 9.2d, ADR-0018; solo admin): meses cuyos documentos cumplieron
+ * Retención de documentos (Fase 9.2d, ADR-0018; director de operaciones y admin): meses cuyos documentos cumplieron
  * 12 meses, la copia en ZIP, su eliminación de la app y «Mantener por ahora». Qué documentos
  * cumplieron el plazo y qué se elimina lo decide la base (documentos_archivables y
  * archivar_documentos); aquí solo se arma el ZIP y se borran los archivos de Storage.
@@ -28,7 +28,7 @@ import type {
 import { consultarDocumentos } from './documentosService'
 import { leerTodas } from './lecturas'
 
-const SIN_PERMISO = 'Solo el administrador puede archivar documentos.'
+const SIN_PERMISO = 'Solo el director de operaciones o el administrador pueden archivar documentos.'
 
 /**
  * Las funciones de la base lanzan sus propios mensajes en español (por ejemplo «El paquete ya no
@@ -95,6 +95,15 @@ async function documentosArchivables(
   })
 }
 
+/** Nombres de los perfiles (el director y el admin leen todos los perfiles: RLS). */
+async function nombresDe(ids: readonly string[]): Promise<Map<string, string>> {
+  const unicos = [...new Set(ids)]
+  if (unicos.length === 0) return new Map()
+  const { data, error } = await supabase.from('perfiles').select('id, nombre').in('id', unicos)
+  if (error) throw errorDeRetencion(error)
+  return new Map((data ?? []).flatMap((p) => (p.nombre ? [[p.id, p.nombre] as const] : [])))
+}
+
 /**
  * Meses con documentos que cumplieron el plazo y cuya alerta se muestra hoy (no pospuesta), del
  * más antiguo al más reciente, con el paquete sin aplicar del usuario si lo hay.
@@ -133,6 +142,9 @@ export async function consultarRetencion(
   }))
 
   const visibles = vencidos.filter((mes) => !alertaPospuesta(mes, pospuestas, hoy))
+  const nombres = await nombresDe(
+    registrados.flatMap((p) => (p.creadoPor && p.creadoPor !== usuarioId ? [p.creadoPor] : [])),
+  )
   const meses: MesParaArchivar[] = []
   for (const mes of visibles) {
     const documentos = await documentosArchivables(mes, datos)
@@ -147,6 +159,8 @@ export async function consultarRetencion(
         nombreArchivo: paquete.nombreArchivo,
         creadoEn: paquete.creadoEn,
         documentos: paquete.documentos,
+        propio: paquete.creadoPor === usuarioId,
+        descargadoPor: (paquete.creadoPor && nombres.get(paquete.creadoPor)) || null,
       },
     })
   }

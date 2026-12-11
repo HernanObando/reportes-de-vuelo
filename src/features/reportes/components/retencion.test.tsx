@@ -104,8 +104,8 @@ const paquete = () =>
 
 const boton = (nombre: string) => screen.getByRole('button', { name: nombre })
 
-it('el director no ve la alerta ni se consulta nada', async () => {
-  renderizar('director')
+it('el piloto no ve la alerta ni se consulta nada', async () => {
+  renderizar('piloto')
   await waitFor(() => expect(supabaseSimulado.auth.getSession).toHaveBeenCalled())
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.queryByText(/cumplieron 12 meses/)).not.toBeInTheDocument()
@@ -118,6 +118,59 @@ it('el admin ve el mes con sus archivos y «Eliminar» espera la copia', async (
   expect(boton('Descargar copia')).toBeEnabled()
   expect(boton('Eliminar de la app')).toBeDisabled()
   expect(boton('Mantener por ahora')).toBeEnabled()
+})
+
+it('el director de operaciones ve la alerta y puede descargar, eliminar y aplazar', async () => {
+  controlSimulado.sembrar('paquetes_de_documentos', [
+    {
+      id: 'p-dir',
+      mes: '2020-03',
+      nombre_archivo: 'documentos-2020-03.zip',
+      adjunto_ids: ['a1', 'a2'],
+      created_at: '2026-12-10T15:00:00Z',
+      created_by: 'u-director',
+      aplicado_en: null,
+    },
+  ])
+  renderizar('director')
+  expect(await screen.findByText(ALERTA)).toBeInTheDocument()
+  expect(boton('Descargar copia')).toBeEnabled()
+  expect(boton('Mantener por ahora')).toBeEnabled()
+  expect(boton('Eliminar de la app')).toBeEnabled()
+  fireEvent.click(boton('Eliminar de la app'))
+  const dialogo = await screen.findByRole('dialog')
+  fireEvent.click(within(dialogo).getByRole('button', { name: 'Eliminar de la app' }))
+  expect(
+    await screen.findByText('Se eliminaron 2 documento(s) de marzo de 2020 de la app.'),
+  ).toBeInTheDocument()
+  expect(supabaseSimulado.rpc).toHaveBeenCalledWith('archivar_documentos', { p_paquete: 'p-dir' })
+})
+
+it('si la copia la descargó otra persona, dice quién y solo esa persona puede eliminar', async () => {
+  controlSimulado.registrar('director')
+  controlSimulado.sembrar('paquetes_de_documentos', [
+    {
+      id: 'p-dir',
+      mes: '2020-03',
+      nombre_archivo: 'documentos-2020-03.zip',
+      adjunto_ids: ['a1', 'a2'],
+      created_at: '2026-12-10T15:00:00Z',
+      created_by: 'u-director',
+      aplicado_en: null,
+    },
+  ])
+  renderizar('admin')
+  await screen.findByText(ALERTA)
+  expect(
+    await screen.findByText('Copia descargada por Prueba Director el 10/12/2026.'),
+  ).toBeInTheDocument()
+  expect(boton('Eliminar de la app')).toBeDisabled()
+  expect(boton('Eliminar de la app')).toHaveAttribute(
+    'title',
+    'Solo quien descargó la copia puede eliminar los documentos de la app.',
+  )
+  // Puede descargar su propia copia.
+  expect(boton('Descargar copia')).toBeEnabled()
 })
 
 it('sin meses vencidos no muestra nada', async () => {
@@ -233,7 +286,9 @@ it('si no se puede aplazar lo informa', async () => {
   await screen.findByText(ALERTA)
   fireEvent.click(boton('Mantener por ahora'))
   expect(
-    await screen.findByText('Solo el administrador puede archivar documentos.'),
+    await screen.findByText(
+      'Solo el director de operaciones o el administrador pueden archivar documentos.',
+    ),
   ).toBeInTheDocument()
 })
 
@@ -241,7 +296,7 @@ it('si la consulta falla muestra el error con «Reintentar»', async () => {
   controlSimulado.fallarFuncion('documentos_archivables', errorPostgrest('42501'))
   renderizar()
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Solo el administrador puede archivar documentos.',
+    'Solo el director de operaciones o el administrador pueden archivar documentos.',
   )
   fireEvent.click(boton('Reintentar'))
   expect(await screen.findByText(ALERTA)).toBeInTheDocument()

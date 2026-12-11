@@ -138,7 +138,73 @@ describe('consultarRetencion', () => {
       nombreArchivo: 'documentos-2020-03.zip',
       creadoEn: '2026-12-10T10:00:00Z',
       documentos: 5,
+      propio: true,
+      descargadoPor: null,
     })
+  })
+
+  it('si la copia la descargó otra persona, dice quién y no es propia', async () => {
+    controlSimulado.sembrar('perfiles', [{ id: 'u-director', nombre: 'Prueba Director' }])
+    controlSimulado.sembrar('paquetes_de_documentos', [
+      {
+        id: 'p-director',
+        mes: '2020-03',
+        nombre_archivo: 'documentos-2020-03.zip',
+        adjunto_ids: ['a1'],
+        created_at: '2026-12-10T10:00:00Z',
+        created_by: 'u-director',
+        aplicado_en: null,
+      },
+      {
+        id: 'p-sin-autor',
+        mes: '2020-04',
+        nombre_archivo: 'documentos-2020-04.zip',
+        adjunto_ids: ['a5'],
+        created_at: '2026-12-10T10:00:00Z',
+        created_by: null,
+        aplicado_en: null,
+      },
+    ])
+    const [marzo] = await consultarRetencion(HOY, ADMIN)
+    expect(marzo.paquete).toMatchObject({
+      id: 'p-director',
+      propio: false,
+      descargadoPor: 'Prueba Director',
+    })
+  })
+
+  it('si el nombre de quien descargó no se conoce, queda en null', async () => {
+    controlSimulado.sembrar('paquetes_de_documentos', [
+      {
+        id: 'p-otro',
+        mes: '2020-03',
+        nombre_archivo: 'documentos-2020-03.zip',
+        adjunto_ids: ['a1'],
+        created_at: '2026-12-10T10:00:00Z',
+        created_by: 'u-borrado',
+        aplicado_en: null,
+      },
+    ])
+    const [marzo] = await consultarRetencion(HOY, ADMIN)
+    expect(marzo.paquete).toMatchObject({ propio: false, descargadoPor: null })
+  })
+
+  it('si no se pueden leer los nombres, avisa', async () => {
+    controlSimulado.sembrar('paquetes_de_documentos', [
+      {
+        id: 'p-otro',
+        mes: '2020-03',
+        nombre_archivo: 'documentos-2020-03.zip',
+        adjunto_ids: ['a1'],
+        created_at: '2026-12-10T10:00:00Z',
+        created_by: 'u-director',
+        aplicado_en: null,
+      },
+    ])
+    controlSimulado.fallar('perfiles', 'select', errorPostgrest('42501'))
+    await expect(consultarRetencion(HOY, ADMIN)).rejects.toThrow(
+      'Solo el director de operaciones o el administrador pueden archivar documentos.',
+    )
   })
 
   it('no consulta nada más si ningún documento cumplió el plazo', async () => {
@@ -165,7 +231,7 @@ describe('consultarRetencion', () => {
     await expect(consultarRetencion(HOY, ADMIN)).rejects.toThrow('Mes no válido')
     controlSimulado.fallarFuncion('documentos_archivables', errorPostgrest('42501'))
     await expect(consultarRetencion(HOY, ADMIN)).rejects.toThrow(
-      'Solo el administrador puede archivar documentos.',
+      'Solo el director de operaciones o el administrador pueden archivar documentos.',
     )
   })
 })
@@ -247,7 +313,7 @@ describe('descargarCopia', () => {
   it('si no se puede registrar el paquete, avisa', async () => {
     controlSimulado.fallar('paquetes_de_documentos', 'insert', errorPostgrest('42501'))
     await expect(descargarCopia(marzo())).rejects.toThrow(
-      'Solo el administrador puede archivar documentos.',
+      'Solo el director de operaciones o el administrador pueden archivar documentos.',
     )
   })
 })
@@ -303,7 +369,7 @@ describe('mantenerPorAhora', () => {
   it('avisa si no se pudo guardar', async () => {
     controlSimulado.fallar('retencion_pospuesta', 'upsert', errorPostgrest('42501'))
     await expect(mantenerPorAhora('2020-03', HOY)).rejects.toThrow(
-      'Solo el administrador puede archivar documentos.',
+      'Solo el director de operaciones o el administrador pueden archivar documentos.',
     )
   })
 })
