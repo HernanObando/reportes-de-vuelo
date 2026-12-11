@@ -122,3 +122,17 @@ tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
   servicio o la ficha, y eso no cambia.
 - Los respaldos de la app guardan datos, no archivos: el ZIP será la única copia de lo archivado.
 - Si falla el borrado de un archivo en Storage, queda huérfano y lo recoge Limpieza.
+
+## Regla de uso mientras la migración no esté aplicada (10-dic-2026)
+
+**Mientras la migración de retención no esté aplicada en la base, la app que usa Darío (iPhone, iPad y
+PC, con `scripts/iniciar-app-red-local.bat`) siempre se compila y se corre desde `main`.**
+
+Por qué: la rama `fase-9.2d-retencion` consulta las tablas nuevas (`adjuntos_archivados`,
+`paquetes_de_documentos`, `retencion_pospuesta`) que todavía no existen en la base. Por ejemplo, la carga de
+la tripulación (`listarTripulantes`) también lee `adjuntos_archivados`, y entonces Dirección mostraba «No se
+pudo cargar la tripulación». Pasó el 10-dic-2026 al correr la app desde esa rama en la red local.
+
+Cómo aplicarlo: antes de compilar para probar en el iPhone o el iPad, comprobar con `git branch --show-current`
+que la rama es `main`. La rama de retención se prueba solo en el entorno de prueba que decida Duvan (ver
+«Antes de aplicar»). Esta regla se quita cuando la migración esté aplicada y la rama unida a `main`.
