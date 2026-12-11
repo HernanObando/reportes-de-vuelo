@@ -35,7 +35,7 @@ consultadas el 2026-12-08:
    certificado.
 2. **Certificados:** solo se archiva el soporte de un certificado **reemplazado** por otro más nuevo del mismo
    tipo (y equipo y curso) de la misma persona. El vigente nunca sale. Sin fecha, no se archiva.
-3. **Paquete ZIP por mes** (director y admin), con `jszip` y un índice en Excel:
+3. **Paquete ZIP por mes** (solo admin, ver «Revisión»), con `jszip` y un índice en Excel:
 
    ```
    documentos-2025-03.zip
@@ -59,20 +59,55 @@ consultadas el 2026-12-08:
 ## Decisiones aprobadas por Darío (2026-12-10) para cuando se implemente
 
 - Archivar solo certificados **reemplazados**; nunca el vigente.
-- Carpetas del ZIP: `vuelos/fecha/aeronave` y `certificados/fecha/tripulante` (y, para mantenimiento,
-  `mantenimiento/fecha/aeronave`).
+- Carpetas del ZIP: `vuelos/fecha/aeronave`, `mantenimiento/fecha/aeronave` y
+  `certificados/fecha/tripulante`.
 - El archivo mensual lo hace solo el admin.
 - La E2E usará datos de prueba en **marzo de 2020**, que se crean y se borran en cada corrida
   ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md), por actualizar entonces).
+
+## Revisión de la propuesta (2026-12-10)
+
+Comprobado **leyendo las migraciones existentes**, sin ejecutar nada: `adjuntos` tiene las columnas que usa la
+propuesta; `es_director()` es verdadero también para el admin; el admin puede borrar filas de `adjuntos` y
+archivos de los tres buckets (grant y políticas por `es_director()`); `authenticated` tiene `usage` sobre
+`privado`, que es como se exponen las funciones desde `importar_libro`; y `vuelo_es_propio` y
+`certificado_es_propio` reciben `text`, como en la propuesta. No hizo falta crear permisos nuevos sobre tablas
+existentes.
+
+Correcciones hechas a la propuesta:
+
+1. **Una sola regla de elegibilidad:** `privado.documentos_archivables(p_mes)`. La app la usa para armar el ZIP
+   y `archivar_documentos` la usa para borrar. Solo el admin la puede usar (la función lo exige; todos los
+   usuarios con sesión pueden llamarla, pero los demás reciben un error).
+2. **El plazo en un solo lugar:** `privado.meses_de_conservacion()`, con la marca «PENDIENTE: confirmar plazo
+   con Darío según la norma». Nada más escribe el número.
+3. **Coincidencia estricta:** si algún id del paquete ya no es elegible, `archivar_documentos` da el error «El
+   paquete ya no coincide, descárgalo de nuevo».
+4. **Paquete vacío:** si no hay nada elegible, error y `aplicado_en` no se marca.
+5. **Comprobación del borrado:** se cuentan las constancias insertadas y las filas borradas de `adjuntos`; si
+   alguna cantidad no es igual a la de ids del paquete, se lanza un error y se deshace toda la transacción.
+6. **Permisos de `paquetes_de_documentos`:** insertar solo el admin; actualizar solo la columna `aplicado_en`;
+   nadie borra.
+7. El SQL recuerda que las dos tablas nuevas deben sumarse a `TABLAS_DEL_RESPALDO`.
+
+Consecuencia por confirmar: como solo el admin crea paquetes y solo el admin consulta
+`documentos_archivables`, **descargar el ZIP también queda solo para el admin** (antes se había propuesto
+director y admin).
+
+## Antes de aplicar: probar en un entorno de prueba
+
+El SQL **no se ha ejecutado en ninguna base**. Antes de aplicarlo hay que probarlo en un entorno de prueba, y
+**Duvan decide cuál**: Docker Desktop con `supabase start`, o un segundo proyecto Supabase Free solo para
+pruebas. Después, `supabase db push --dry-run --remote` y la aprobación de Darío.
 
 ## Cambios en la base
 
 Migración propuesta, **fuera de `supabase/migrations/` a propósito** para que no se aplique por accidente:
 [`docs/propuestas/20261208160000_archivo_de_documentos.sql`](../propuestas/20261208160000_archivo_de_documentos.sql).
 Al aprobarse, se mueve a `supabase/migrations/` (con una marca de tiempo nueva, posterior a la última
-migración aplicada) y se corre `supabase db push --dry-run --remote` antes de aplicarla. Contenido: tablas
-`paquetes_de_documentos` y `adjuntos_archivados` y funciones `archivar_documentos` y `uso_de_almacenamiento`.
-Las dos tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
+migración aplicada). Contenido: tablas `paquetes_de_documentos` y `adjuntos_archivados` y funciones
+`meses_de_conservacion`, `documentos_archivables`, `archivar_documentos` y `uso_de_almacenamiento`. Las dos
+tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
 
 ## Límites
 
