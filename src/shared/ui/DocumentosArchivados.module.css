@@ -1,0 +1,23 @@
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  margin: var(--espacio-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espacio-2);
+}
+
+.nombre {
+  font-weight: 600;
+}
+
+.texto {
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}

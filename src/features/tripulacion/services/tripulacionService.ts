@@ -13,6 +13,8 @@ import {
   subirAdjunto as subirAdjuntoCompartido,
   urlDeAdjunto as urlDeAdjuntoCompartida,
 } from '@/shared/services/adjuntos'
+import { listarArchivados } from '@/shared/services/archivados'
+import type { DocumentoArchivado } from '@/shared/utils/archivados'
 import {
   BUCKET_CERTIFICADOS,
   CAMPOS_POR_TIPO,
@@ -58,6 +60,8 @@ export interface FilasTripulacion {
   licencias: readonly FilaLicencia[]
   certificados: readonly FilaCertificado[]
   adjuntos: readonly FilaAdjunto[]
+  /** Soportes archivados fuera de la app, por id de certificado (Fase 9.2d). */
+  archivados: ReadonlyMap<string, DocumentoArchivado[]>
 }
 
 function esCargo(valor: string): valor is CargoTripulante {
@@ -123,6 +127,7 @@ export function armarTripulantes(filas: FilasTripulacion): Tripulante[] {
       posicion: c.posicion,
       nombreCurso: c.nombre_curso,
       adjuntos: adjuntosPorCertificado.get(c.id) ?? [],
+      archivados: filas.archivados.get(c.id) ?? [],
     })
     certificadosPorTripulante.set(c.tripulante_id, lista)
   }
@@ -149,7 +154,7 @@ export function armarTripulantes(filas: FilasTripulacion): Tripulante[] {
  * Cuatro consultas en paralelo; el director recibe todos y el piloto solo el suyo (RLS).
  */
 export async function listarTripulantes(): Promise<Tripulante[]> {
-  const [tripulantes, licencias, certificados, adjuntos] = await Promise.all([
+  const [tripulantes, licencias, certificados, adjuntos, archivados] = await Promise.all([
     supabase
       .from('tripulantes')
       .select('id, nombre, cargo, documento_identidad, fecha_vinculacion, activo')
@@ -166,6 +171,7 @@ export async function listarTripulantes(): Promise<Tripulante[]> {
       .select('id, certificado_id, ruta, nombre_archivo, tipo_mime, tamano_bytes')
       .eq('bucket', BUCKET_CERTIFICADOS)
       .order('created_at'),
+    listarArchivados('certificado_id'),
   ])
   const error = tripulantes.error ?? licencias.error ?? certificados.error ?? adjuntos.error
   if (error) {
@@ -176,6 +182,7 @@ export async function listarTripulantes(): Promise<Tripulante[]> {
     licencias: licencias.data ?? [],
     certificados: certificados.data ?? [],
     adjuntos: adjuntos.data ?? [],
+    archivados,
   })
 }
 

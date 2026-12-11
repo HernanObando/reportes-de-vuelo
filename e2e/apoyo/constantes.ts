@@ -81,3 +81,15 @@ export const AEROPUERTOS = {
 /** Programación que deja la preparación para probar los avisos de LIBRE y VACACIONES. */
 export const DIA_LIBRE_BETO = '2031-03-20'
 export const DIA_VACACIONES_BETO = '2031-03-21'
+
+/**
+ * Retención de documentos (Fase 9.2d, ADR-0018). La prueba crea por la API dos vuelos en HKE2E1 con un
+ * PDF cada uno: el de marzo de 2020 se archiva (copia y «Eliminar de la app») y el de abril de 2020 se
+ * aplaza («Mantener por ahora»). Antes de crearlos comprueba que esos meses no tengan documentos para
+ * archivar: si los tienen, la prueba falla sin tocar nada.
+ */
+export const RETENCION = {
+  archivar: { mes: '2020-03', fecha: '2020-03-14', archivo: 'E2E-retencion-2020-03.pdf' },
+  posponer: { mes: '2020-04', fecha: '2020-04-14', archivo: 'E2E-retencion-2020-04.pdf' },
+} as const
+export const MESES_RETENCION: readonly string[] = [RETENCION.archivar.mes, RETENCION.posponer.mes]

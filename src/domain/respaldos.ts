@@ -19,6 +19,10 @@ export const TABLAS_DEL_RESPALDO = [
   'servicios_mantenimiento',
   'vuelos',
   'adjuntos',
+  // Retención de documentos (Fase 9.2d, ADR-0018): paquetes antes que sus constancias.
+  'paquetes_de_documentos',
+  'adjuntos_archivados',
+  'retencion_pospuesta',
   'programacion_dias',
   'horas_importadas',
   'reportes_mensuales',

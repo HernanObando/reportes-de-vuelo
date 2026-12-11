@@ -13,6 +13,7 @@ import {
   subirAdjunto,
   urlDeAdjunto,
 } from '@/shared/services/adjuntos'
+import { listarArchivados } from '@/shared/services/archivados'
 import {
   BUCKET_MANTENIMIENTO,
   type AdjuntoDeServicio,
@@ -94,7 +95,11 @@ export async function listarServicios(aeronaveId: string): Promise<HistorialDeSe
       adjuntos.set(a.servicio_id, lista)
     }
   }
-  return { servicios, adjuntos }
+  const archivados = await listarArchivados(
+    'servicio_id',
+    servicios.map((s) => s.id),
+  )
+  return { servicios, adjuntos, archivados }
 }
 
 /** ¿La aeronave tiene algún servicio registrado? (entonces su base la fija el más reciente). */

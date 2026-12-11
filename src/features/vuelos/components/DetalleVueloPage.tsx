@@ -7,6 +7,7 @@ import {
   Boton,
   Cargando,
   DialogoConfirmacion,
+  DocumentosArchivados,
   EncabezadoPagina,
   EnlaceBoton,
   EstadoVacio,
@@ -17,7 +18,7 @@ import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { useDirectorioTripulacion } from '../hooks/useDirectorioTripulacion'
 import { useEliminarVuelo, useUrlDeAdjunto } from '../hooks/useMutacionesVuelo'
-import { useAdjuntosDeVuelo, useVuelo } from '../hooks/useVuelos'
+import { useAdjuntosDeVuelo, useArchivadosDeVuelo, useVuelo } from '../hooks/useVuelos'
 import type { AdjuntoDeVuelo } from '../types'
 import { etiquetaTipoVuelo, textoCombustible, textoCondiciones } from './formato'
 import estilos from './vuelos.module.css'
@@ -45,6 +46,7 @@ export function DetalleVueloPage({ rutaLista, puedeGestionar }: DetalleVueloPage
   const { avisar } = useAvisos()
   const vuelo = useVuelo(id)
   const adjuntos = useAdjuntosDeVuelo(id)
+  const archivados = useArchivadosDeVuelo(id)
   const aeronaves = useAeronaves()
   const tripulacion = useDirectorioTripulacion()
   const url = useUrlDeAdjunto()
@@ -185,7 +187,7 @@ export function DetalleVueloPage({ rutaLista, puedeGestionar }: DetalleVueloPage
         ) : adjuntos.isPending ? (
           <Cargando />
         ) : adjuntos.data.length === 0 ? (
-          <p>Sin documentos adjuntos.</p>
+          (archivados.data ?? []).length === 0 && <p>Sin documentos adjuntos.</p>
         ) : (
           <ul className={estilos.listaArchivos} aria-label="Documentos del vuelo">
             {adjuntos.data.map((a) => (
@@ -212,6 +214,17 @@ export function DetalleVueloPage({ rutaLista, puedeGestionar }: DetalleVueloPage
               </li>
             ))}
           </ul>
+        )}
+        {archivados.isError ? (
+          <MensajeError
+            mensaje={mensajeDeError(archivados.error)}
+            alReintentar={() => void archivados.refetch()}
+          />
+        ) : (
+          <DocumentosArchivados
+            archivados={archivados.data ?? []}
+            etiqueta="Documentos archivados del vuelo"
+          />
         )}
       </Tarjeta>
 

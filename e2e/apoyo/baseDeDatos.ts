@@ -10,6 +10,10 @@
  *   así nunca se borra algo del mes que no haya creado la prueba.
  * - Lista de protección: nada de HK900, HK901, HK902, SKAR ni de tripulantes «PRUEBA», salvo su
  *   programación del mes de trabajo.
+ * - Retención (Fase 9.2d): los vuelos de marzo y abril de 2020 son de HKE2E1 (se borran con su
+ *   aeronave, y con ellos sus constancias de archivo); los aplazamientos de esos dos meses se borran
+ *   solo con corrida registrada. Los paquetes registrados NO se pueden borrar (la base no lo permite):
+ *   ver PLAN-DE-DATOS-E2E.md.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -22,6 +26,7 @@ import {
   LICENCIA_ANA,
   MATRICULAS_PROTEGIDAS,
   MES_E2E,
+  MESES_RETENCION,
   PREFIJO_AEROPUERTO,
   PREFIJO_CERTIFICACION,
   CERTIFICACION_PROPIA,
@@ -30,6 +35,7 @@ import {
   PREFIJO_PROTEGIDO,
   PREFIJO_TRIPULANTE,
   PRIMER_DIA_E2E,
+  RETENCION,
   TRIPULANTES,
   ULTIMO_DIA_E2E,
 } from './constantes.ts'
@@ -157,6 +163,102 @@ export async function prepararDatosBase(c: Cliente): Promise<void> {
     ]),
     'No se pudo crear la programación de Beto',
   )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Retención de documentos (Fase 9.2d)
+// ---------------------------------------------------------------------------------------------
+
+export interface DatosDeRetencion {
+  /** Vuelo de marzo de 2020 (se archiva) y de abril de 2020 (se aplaza). */
+  vueloArchivar: string
+  vueloPosponer: string
+}
+
+/**
+ * Crea los dos vuelos de 2020 en HKE2E1 con su PDF. Antes comprueba, con la misma función que usa la
+ * app, que esos meses no tienen documentos para archivar: así la prueba nunca archiva algo que no creó.
+ */
+export async function prepararRetencion(c: Cliente, pdf: Buffer): Promise<DatosDeRetencion> {
+  for (const mes of MESES_RETENCION) {
+    const ya = comprobar(
+      await c.rpc('documentos_archivables', { p_mes: mes }),
+      `No se pudo revisar ${mes}`,
+    ) as unknown[]
+    if (ya.length > 0) {
+      throw new Error(
+        `${mes} ya tiene ${ya.length} documento(s) para archivar que no creó la prueba. ` +
+          'La prueba de retención no sigue para no archivarlos.',
+      )
+    }
+  }
+  // Un paquete sin aplicar de esos meses (por ejemplo, de una corrida que se cortó entre la copia y
+  // la eliminación) habilitaría «Eliminar de la app» antes de la copia: la prueba no sigue.
+  const sinAplicar = (
+    comprobar(
+      await c.from('paquetes_de_documentos').select('mes, aplicado_en').in('mes', MESES_RETENCION),
+      'No se pudieron revisar los paquetes',
+    ) as { mes: string; aplicado_en: string | null }[]
+  ).filter((p) => p.aplicado_en === null)
+  if (sinAplicar.length > 0) {
+    throw new Error(
+      `Hay ${sinAplicar.length} paquete(s) sin aplicar de ${MESES_RETENCION.join(' o ')}. ` +
+        'La prueba de retención no sigue: revisa paquetes_de_documentos (no se borran solos).',
+    )
+  }
+  const aeronave = comprobar(
+    await c.from('aeronaves').select('id').eq('matricula', AERONAVES.principal.matricula).single(),
+    'No se encontró la aeronave principal E2E',
+  ) as { id: string }
+  const ana = comprobar(
+    await c.from('tripulantes').select('id').eq('nombre', TRIPULANTES.ana.nombre).single(),
+    'No se encontró a E2E-Ana',
+  ) as { id: string }
+
+  const crear = async ({ fecha, archivo }: { fecha: string; archivo: string }) => {
+    const vuelo = comprobar(
+      await c
+        .from('vuelos')
+        .insert({
+          aeronave_id: aeronave.id,
+          piloto_id: ana.id,
+          fecha,
+          origen: AEROPUERTOS.a.codigo,
+          destino: AEROPUERTOS.b.codigo,
+          hora_encendido: '08:00',
+          hora_apagado: '08:30',
+          hora_despegue: '08:05',
+          hora_aterrizaje: '08:25',
+          tiempo_total_min: 30,
+          tiempo_vuelo_min: 20,
+          observaciones: 'E2E retención de documentos',
+        })
+        .select('id')
+        .single(),
+      `No se pudo crear el vuelo E2E del ${fecha}`,
+    ) as { id: string }
+    const ruta = `${vuelo.id}/e2e-${archivo}`
+    const subida = await c.storage
+      .from('vuelos-adjuntos')
+      .upload(ruta, pdf, { contentType: 'application/pdf', upsert: false })
+    if (subida.error) throw new Error(`No se pudo subir ${archivo}: ${subida.error.message}`)
+    comprobar(
+      await c.from('adjuntos').insert({
+        bucket: 'vuelos-adjuntos',
+        vuelo_id: vuelo.id,
+        ruta,
+        nombre_archivo: archivo,
+        tipo_mime: 'application/pdf',
+        tamano_bytes: pdf.length,
+      }),
+      `No se pudo registrar ${archivo}`,
+    )
+    return vuelo.id
+  }
+  return {
+    vueloArchivar: await crear(RETENCION.archivar),
+    vueloPosponer: await crear(RETENCION.posponer),
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -396,7 +498,17 @@ export async function limpiarDatosE2E(
     resumen,
   )
 
-  // 7. Reporte archivado del mes de trabajo (solo con corrida registrada) y sus PDF.
+  // 7. Aplazamientos de la alerta de retención de los meses de la prueba (solo con corrida
+  //    registrada). Los vuelos de 2020 ya se borraron con HKE2E1 (paso 2).
+  if (conMes) {
+    const filas = comprobar(
+      await c.from('retencion_pospuesta').delete().in('mes', MESES_RETENCION).select('id'),
+      'No se pudieron borrar los aplazamientos de retención',
+    ) as { id: string }[]
+    resumen.borrado['aplazamientos de retención (2020-03 y 2020-04)'] = filas.length
+  }
+
+  // 8. Reporte archivado del mes de trabajo (solo con corrida registrada) y sus PDF.
   if (conMes) {
     const reportes = comprobar(
       await c.from('reportes_mensuales').select('id').eq('periodo', PRIMER_DIA_E2E),
@@ -423,7 +535,7 @@ export async function limpiarDatosE2E(
     )
   }
 
-  // 8. Certificaciones de tripulantes E2E, la que pide el piloto de la prueba y respaldos «E2E».
+  // 9. Certificaciones de tripulantes E2E, la que pide el piloto de la prueba y respaldos «E2E».
   const deTripulantesE2E = comprobar(
     await c.from('documentos').select('id, ruta').ilike('nombre', `${PREFIJO_CERTIFICACION}%`),
     'documentos',
@@ -513,5 +625,8 @@ export async function contarRestos(c: Cliente): Promise<Record<string, number>> 
     [`programación ${MES_E2E}`]: mes.programacion,
     [`horas importadas ${MES_E2E}`]: mes.horasImportadas,
     [`reporte archivado ${MES_E2E}`]: mes.reportes,
+    'aplazamientos de retención 2020-03/2020-04': await contar(
+      c.from('retencion_pospuesta').select('id', cabeza).in('mes', MESES_RETENCION),
+    ),
   }
 }

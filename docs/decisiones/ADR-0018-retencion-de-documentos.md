@@ -1,21 +1,27 @@
 # ADR-0018: Retención de documentos y archivo fuera de la app
 
-- **Estado:** Propuesta (2026-12-08). **No se implementa hasta que Darío confirme el plazo de conservación.**
-  La migración está escrita pero **no se ha aplicado**.
-- **Fecha:** 2026-12-08
-- **Fase:** 9.2c
+- **Estado:** Implementada en la rama `fase-9.2d-retencion` (2026-12-10). **La migración NO se ha aplicado** y la
+  rama **no se une a `main`** hasta que Duvan pruebe la migración en el entorno de prueba y pasen las pruebas E2E
+  (ver «Condición para unir la rama»).
+- **Fecha:** 2026-12-08 (propuesta) · 2026-12-10 (plazo confirmado e implementación)
+- **Fase:** 9.2c (propuesta) · 9.2d (implementación)
 - **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md),
   [ADR-0013](ADR-0013-estadisticas-exportacion-respaldos-y-limpieza.md),
   [ADR-0017](ADR-0017-paridad-fase-9-2b.md)
 
-## Plazo de conservación: pendiente de confirmar por Darío
+## Plazo de conservación: confirmado
 
-**Pendiente.** No se implementa la retención hasta que Darío lo confirme.
+**Confirmado por Darío el 10-dic-2026: la norma exige mínimo 3 meses; se conservan 12 meses calendario.**
 
-Los **12 meses** son una sugerencia de trabajo. **Darío debe confirmar el plazo según la normativa
-aplicable** (por ejemplo, la de la Aerocivil para registros de vuelo, mantenimiento y certificados de
-tripulación) antes de archivar documentos reales. No he verificado ninguna norma. El plazo puede ser distinto
-para cada tipo de documento.
+El plazo vive en dos lugares que deben coincidir:
+
+- En la base: `privado.meses_de_conservacion()` devuelve 12, con ese comentario. Es la regla que decide qué se
+  archiva.
+- En la app: `MESES_DE_CONSERVACION = 12` en `src/domain/retencion.ts`, solo para calcular qué meses consultar y
+  escribir «cumplieron 12 meses».
+
+Un mes cuenta cuando **todo él** cumplió el plazo: el corte es el día 1 del mes de (hoy − 12 meses), en hora de
+Colombia. La fecha es la del vuelo, del servicio o del certificado.
 
 ## Contexto
 
@@ -28,42 +34,62 @@ consultadas el 2026-12-08:
 [facturación](https://supabase.com/docs/guides/platform/billing-faq). El plan también limita las descargas
 (5 GB de egreso), y cada paquete ZIP consume parte.
 
-## Propuesta
+## Decisión
 
-1. **Aviso** en Dirección → Documentos: cuántos documentos tienen más de 12 meses y cuánto ocupan, por mes.
-   Un mes cuenta cuando **todo él** tiene más de 12 meses. La fecha es la del vuelo, del servicio o del
-   certificado.
-2. **Certificados:** solo se archiva el soporte de un certificado **reemplazado** por otro más nuevo del mismo
-   tipo (y equipo y curso) de la misma persona. El vigente nunca sale. Sin fecha, no se archiva.
-3. **Paquete ZIP por mes** (solo admin, ver «Revisión»), con `jszip` y un índice en Excel:
+### Qué se archiva
+
+- Documentos de vuelos, de servicios de mantenimiento y soportes de certificados de los meses que cumplieron
+  12 meses.
+- **Certificados:** solo el soporte de un certificado **reemplazado** por otro más nuevo del mismo tipo (y equipo y
+  curso) de la misma persona. El vigente nunca sale. Sin fecha, no se archiva.
+- Los vuelos, servicios y certificados **no se tocan**: se borran el archivo de Storage y su fila de `adjuntos`, y
+  queda una constancia en `adjuntos_archivados`.
+
+### Alerta para el admin (solo admin; el director no la ve)
+
+En el **tablero de Dirección** y en **Dirección → Documentos**, una tarjeta «Documentos para archivar» con un renglón
+por cada mes que cumplió 12 meses y tiene documentos archivables (según `documentos_archivables`):
+
+> Documentos de marzo de 2020 cumplieron 12 meses: N archivos, X MB
+
+Sin meses pendientes la tarjeta no aparece. Cada mes tiene tres botones:
+
+1. **Descargar copia.** Baja cada archivo de Storage y arma el ZIP en el navegador (`jszip`, ya instalada):
 
    ```
-   documentos-2025-03.zip
-     indice.xlsx
-     vuelos/2025-03-14/HK900/hoja-de-vuelo.pdf
-     mantenimiento/2025-03-02/HK901/orden-de-trabajo.pdf
-     certificados/2025-03-10/Nombre del tripulante/medico.pdf
+   documentos-2020-03.zip
+     vuelos/2020-03-14/HK900/hoja-de-vuelo.pdf
+     mantenimiento/2020-03-02/HK901/orden-de-trabajo.pdf
+     certificados/2020-03-10/Nombre del tripulante/medico.pdf
    ```
 
-   Si un solo archivo no se puede bajar, no hay paquete y no se puede archivar.
+   Si dos archivos quedan con la misma ruta, el segundo lleva « (2)». Si **un solo** archivo no se puede bajar, no
+   hay ZIP ni paquete. Con el ZIP armado, registra el paquete en `paquetes_de_documentos` (mes, nombre, ids y
+   tamaño) y lo descarga.
 
-4. **Archivar** (solo admin): después de descargar él mismo el paquete de ese mes. La confirmación muestra
-   mes, cantidad y tamaño, y exige marcar «Abrí el ZIP y lo guardé en un lugar seguro»: el navegador no puede
-   comprobar que el archivo quedó guardado. Nunca hay borrado automático.
-5. **Qué queda:** los vuelos, servicios y certificados no se tocan. Se borran el archivo y su fila de
-   `adjuntos`, y queda una constancia que se muestra como «documento archivado fuera de la app», con el nombre
-   del ZIP.
-6. **Espacio usado:** total de todos los buckets de este proyecto frente a 1 GB, avisando que el límite es de
-   la organización y se mide como promedio.
+2. **Eliminar de la app.** Deshabilitado hasta que exista un paquete **descargado por ese mismo admin** de ese mes y
+   **sin aplicar**. Pide confirmación: «Se eliminarán N documentos de la app. Asegúrate de haber guardado la
+   copia.». Llama a `archivar_documentos` (la base comprueba que el paquete coincide con lo que hoy se puede
+   archivar, deja las constancias, borra las filas de `adjuntos` y marca el paquete como aplicado, todo o nada) y
+   después borra los archivos con la API de Storage. Si algún archivo no se borra, lo informa: queda huérfano y lo
+   recoge **Limpieza**.
 
-## Decisiones aprobadas por Darío (2026-12-10) para cuando se implemente
+3. **Mantener por ahora.** No borra nada: oculta la alerta de **ese mes** hasta el **día 1 del mes siguiente**. Se
+   guarda en la base (tabla `retencion_pospuesta`, una fila por mes con la fecha `hasta`), no en el navegador.
 
-- Archivar solo certificados **reemplazados**; nunca el vigente.
-- Carpetas del ZIP: `vuelos/fecha/aeronave`, `mantenimiento/fecha/aeronave` y
-  `certificados/fecha/tripulante`.
-- El archivo mensual lo hace solo el admin.
-- La E2E usará datos de prueba en **marzo de 2020**, que se crean y se borran en cada corrida
-  ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md), por actualizar entonces).
+### Dónde se veía el documento
+
+En el detalle del vuelo, en el historial de servicios de la aeronave y en el certificado de la ficha del
+tripulante, cada documento archivado se muestra con su nombre y «Documento archivado fuera de la app (paquete
+documentos-2020-03.zip, 10/12/2026)». La fecha es la del archivo (hora de Colombia). El piloto ve las constancias de
+sus vuelos y certificados (RLS); por eso la constancia guarda una copia del nombre del paquete (`paquete_nombre`),
+ya que el piloto no puede leer `paquetes_de_documentos`.
+
+### Respaldo
+
+`paquetes_de_documentos`, `adjuntos_archivados` y `retencion_pospuesta` entran a `TABLAS_DEL_RESPALDO`, después de
+`adjuntos` (el paquete antes de sus constancias). Los respaldos guardan datos, no archivos: **el ZIP es la única
+copia** de lo archivado.
 
 ## Revisión de la propuesta (2026-12-10)
 
@@ -71,27 +97,38 @@ Comprobado **leyendo las migraciones existentes**, sin ejecutar nada: `adjuntos`
 propuesta; `es_director()` es verdadero también para el admin; el admin puede borrar filas de `adjuntos` y
 archivos de los tres buckets (grant y políticas por `es_director()`); `authenticated` tiene `usage` sobre
 `privado`, que es como se exponen las funciones desde `importar_libro`; y `vuelo_es_propio` y
-`certificado_es_propio` reciben `text`, como en la propuesta. No hizo falta crear permisos nuevos sobre tablas
-existentes.
+`certificado_es_propio` reciben `text`, como en la propuesta.
 
-Correcciones hechas a la propuesta:
+Correcciones hechas a la propuesta y aprobadas por Darío:
 
 1. **Una sola regla de elegibilidad:** `privado.documentos_archivables(p_mes)`. La app la usa para armar el ZIP
-   y `archivar_documentos` la usa para borrar. Solo el admin la puede usar (la función lo exige; todos los
-   usuarios con sesión pueden llamarla, pero los demás reciben un error).
-2. **El plazo en un solo lugar:** `privado.meses_de_conservacion()`, con la marca «PENDIENTE: confirmar plazo
-   con Darío según la norma». Nada más escribe el número.
-3. **Coincidencia estricta:** si algún id del paquete ya no es elegible, `archivar_documentos` da el error «El
-   paquete ya no coincide, descárgalo de nuevo».
+   y `archivar_documentos` la usa para borrar. Solo el admin la puede usar.
+2. **El plazo en un solo lugar de la base:** `privado.meses_de_conservacion()`.
+3. **Coincidencia estricta:** si algún id del paquete ya no es elegible, «El paquete ya no coincide, descárgalo de
+   nuevo».
 4. **Paquete vacío:** si no hay nada elegible, error y `aplicado_en` no se marca.
-5. **Comprobación del borrado:** se cuentan las constancias insertadas y las filas borradas de `adjuntos`; si
-   alguna cantidad no es igual a la de ids del paquete, se lanza un error y se deshace toda la transacción.
+5. **Comprobación del borrado:** si las constancias insertadas o las filas borradas no son tantas como los ids del
+   paquete, error y se deshace toda la transacción.
 6. **Permisos de `paquetes_de_documentos`:** insertar solo el admin; actualizar solo la columna `aplicado_en`;
-   nadie borra.
-7. El SQL recuerda que las dos tablas nuevas deben sumarse a `TABLAS_DEL_RESPALDO`.
+   nadie borra. Descargar el ZIP también queda solo para el admin.
 
-Como solo el admin crea paquetes y consulta `documentos_archivables`, **descargar el ZIP también queda solo
-para el admin**. Confirmado por Darío (2026-12-10), que aprobó el SQL corregido como propuesta.
+## Cambios en la base (Fase 9.2d)
+
+Migración: [`supabase/migrations/20261210120000_archivo_de_documentos.sql`](../../supabase/migrations/20261210120000_archivo_de_documentos.sql),
+movida desde `docs/propuestas/` con fecha nueva. **Está solo en la rama y no se ha aplicado.**
+
+Cambios respecto del SQL aprobado como propuesta (necesitan el visto bueno de Darío):
+
+- Comentario del plazo confirmado en `meses_de_conservacion()`.
+- Columna `paquete_nombre` en `adjuntos_archivados` (copia del nombre del ZIP, para que el piloto vea la
+  constancia completa); `archivar_documentos` la llena.
+- Tabla nueva `retencion_pospuesta` («Mantener por ahora»): `mes` único y `hasta`; RLS de lectura, inserción,
+  actualización y borrado **solo para el admin**. El borrado se permite para que la limpieza E2E quite sus filas;
+  borrar una fila solo hace que la alerta vuelva a verse.
+
+Los tipos de las tablas y funciones nuevas se escribieron **a mano** en `src/lib/database.types.ts` porque la
+migración no está aplicada. Al aplicarla, se regenera el archivo completo con
+`npx supabase gen types --lang typescript --remote`.
 
 ## Antes de aplicar: probar en un entorno de prueba
 
@@ -106,19 +143,39 @@ Al probar, verificar especialmente:
 2. Que `public.archivar_documentos` funcione bien siendo una función SQL que llama a otra que modifica datos
    (inserta constancias, borra adjuntos y marca el paquete): que los cambios queden hechos, que devuelva las
    rutas y que un error deshaga todo.
+3. Que el admin pueda guardar, cambiar y borrar en `retencion_pospuesta`, y que el director y el piloto no.
 
-## Cambios en la base
+## Condición para unir la rama a `main`
 
-Migración propuesta, **fuera de `supabase/migrations/` a propósito** para que no se aplique por accidente:
-[`docs/propuestas/20261208160000_archivo_de_documentos.sql`](../propuestas/20261208160000_archivo_de_documentos.sql).
-Al aprobarse, se mueve a `supabase/migrations/` (con una marca de tiempo nueva, posterior a la última
-migración aplicada). Contenido: tablas `paquetes_de_documentos` y `adjuntos_archivados` y funciones
-`meses_de_conservacion`, `documentos_archivables`, `archivar_documentos` y `uso_de_almacenamiento`. Las dos
-tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
+La rama `fase-9.2d-retencion` **no se une a `main`** hasta que:
+
+1. Duvan pruebe la migración en el entorno de prueba (puntos de arriba);
+2. se aplique la migración a la base con la aprobación de Darío y se regeneren los tipos; y
+3. pasen las pruebas E2E, incluida `e2e/15-retencion.e2e.ts`, que necesita la migración aplicada.
+
+Mientras tanto, esta rama **no sirve contra la base actual**: la app y el respaldo consultan tablas y funciones que
+aún no existen.
+
+## Pruebas
+
+- Unitarias del dominio (`src/domain/retencion.test.ts`, 100 % de cobertura), del servicio con el doble de
+  Supabase (`retencionService.test.ts`), de la alerta (`retencion.test.tsx`) y de las constancias en vuelos,
+  mantenimiento y tripulación.
+- E2E preparada y **no ejecutada**: `e2e/15-retencion.e2e.ts`, con vuelos de HKE2E1 en marzo y abril de 2020 que
+  crea y borra la propia prueba ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md)). Deja un paquete en
+  `paquetes_de_documentos` por corrida, porque esa tabla no permite borrar: **pendiente de decisión de Darío**.
+
+## Pendiente (no entra en la Fase 9.2d)
+
+De la propuesta original quedan sin hacer, porque el pedido de la Fase 9.2d definió otro flujo:
+
+- `indice.xlsx` dentro del ZIP.
+- La casilla «Abrí el ZIP y lo guardé en un lugar seguro» (se cambió por el texto de confirmación).
+- Mostrar el espacio usado (`uso_de_almacenamiento()` queda en la migración, sin pantalla).
 
 ## Límites
 
 - «Solo el admin» aplica a **archivar**. El director ya puede hoy quitar adjuntos uno por uno desde el vuelo, el
   servicio o la ficha, y eso no cambia.
-- Los respaldos de la app guardan datos, no archivos: el ZIP será la única copia de lo archivado.
+- El navegador no puede comprobar que el ZIP quedó guardado: lo recuerda el texto de confirmación.
 - Si falla el borrado de un archivo en Storage, queda huérfano y lo recoge Limpieza.

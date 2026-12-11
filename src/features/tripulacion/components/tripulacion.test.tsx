@@ -444,6 +444,29 @@ describe('Adjuntos en la ficha', () => {
     abrir.mockRestore()
   })
 
+  it('un soporte archivado fuera de la app muestra su constancia (Fase 9.2d)', async () => {
+    sembrarTripulacion()
+    controlSimulado.sembrar('adjuntos_archivados', [
+      {
+        id: 'ar-1',
+        vuelo_id: null,
+        servicio_id: null,
+        certificado_id: 'c-beto-crm',
+        nombre_archivo: 'crm-viejo.pdf',
+        paquete_nombre: 'documentos-2024-11.zip',
+        created_at: '2026-12-10T15:00:00Z',
+      },
+    ])
+    renderizar('/direccion/tripulantes/t-beto')
+    const crm = await screen.findByRole('region', { name: 'Curso CRM' })
+    expect(
+      within(crm).getByRole('list', { name: /^Soportes archivados de Curso CRM/ }),
+    ).toHaveTextContent(
+      'crm-viejo.pdfDocumento archivado fuera de la app (paquete documentos-2024-11.zip, 10/12/2026)',
+    )
+    expect(within(crm).queryByText('Sin soportes adjuntos.')).not.toBeInTheDocument()
+  })
+
   it('rechaza un archivo que no es PDF, JPG ni PNG', async () => {
     sembrarTripulacion()
     renderizar('/direccion/tripulantes/t-beto')

@@ -281,6 +281,39 @@ describe('Detalle del vuelo', () => {
     expect(ventana.location.href).toContain(`${BUCKET_VUELOS}/v-1/uuid-hoja.pdf`)
   })
 
+  it('un documento archivado fuera de la app muestra su constancia (Fase 9.2d)', async () => {
+    renderizar('/historial/v-1', 'director', {
+      antes: () =>
+        controlSimulado.sembrar('adjuntos_archivados', [
+          {
+            id: 'ar-1',
+            vuelo_id: 'v-1',
+            servicio_id: null,
+            certificado_id: null,
+            nombre_archivo: 'hoja-vieja.pdf',
+            paquete_nombre: 'documentos-2020-03.zip',
+            created_at: '2026-12-10T15:00:00Z',
+          },
+        ]),
+    })
+    const lista = await screen.findByRole('list', { name: 'Documentos archivados del vuelo' })
+    expect(lista).toHaveTextContent(
+      'hoja-vieja.pdfDocumento archivado fuera de la app (paquete documentos-2020-03.zip, 10/12/2026)',
+    )
+    expect(screen.queryByText('Sin documentos adjuntos.')).not.toBeInTheDocument()
+  })
+
+  it('si no se pueden leer los archivados lo dice, sin ocultar los documentos', async () => {
+    renderizar('/historial/v-1', 'director', {
+      antes: () => {
+        sembrarDetalle()
+        controlSimulado.fallar('adjuntos_archivados', 'select', errorPostgrest('42501'))
+      },
+    })
+    expect(await screen.findByRole('list', { name: 'Documentos del vuelo' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+
   it('un vuelo que no existe lo dice', async () => {
     renderizar('/historial/no-existe')
     expect(await screen.findByText('No se encontró el vuelo.')).toBeInTheDocument()

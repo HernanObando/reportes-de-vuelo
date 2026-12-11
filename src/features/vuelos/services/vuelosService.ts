@@ -17,6 +17,8 @@ import {
   subirAdjunto,
   urlDeAdjunto,
 } from '@/shared/services/adjuntos'
+import { listarArchivados } from '@/shared/services/archivados'
+import type { DocumentoArchivado } from '@/shared/utils/archivados'
 import {
   BUCKET_VUELOS,
   MAXIMO_FILAS_API,
@@ -321,6 +323,11 @@ export async function listarAdjuntosDeVuelo(vueloId: string): Promise<AdjuntoDeV
     tipoMime: a.tipo_mime,
     tamanoBytes: a.tamano_bytes,
   }))
+}
+
+/** Documentos del vuelo que se archivaron fuera de la app (Fase 9.2d, ADR-0018). */
+export async function listarArchivadosDeVuelo(vueloId: string): Promise<DocumentoArchivado[]> {
+  return (await listarArchivados('vuelo_id', [vueloId])).get(vueloId) ?? []
 }
 
 /** Guarda los cambios de un vuelo. Solo el director y el admin pueden (RLS). */

@@ -22,6 +22,7 @@ import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { useDocumentos, useUrlDeDocumento } from '../hooks/useDocumentos'
 import type { Documento } from '../types'
+import { AlertasDeRetencion } from './AlertasDeRetencion'
 import estilos from './reportes.module.css'
 
 const ETIQUETA_ORIGEN = Object.fromEntries(
@@ -96,6 +97,7 @@ export function DocumentosPage() {
 
   return (
     <>
+      <AlertasDeRetencion />
       <Tarjeta titulo="Filtros">
         <div className={estilos.filtros}>
           <CampoTexto

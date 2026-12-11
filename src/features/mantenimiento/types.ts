@@ -1,4 +1,5 @@
 // Tipos del módulo mantenimiento (Fase 3.2): flota de aeronaves.
+import type { DocumentoArchivado } from '@/shared/utils/archivados'
 
 /** Aeronave de la flota (tabla aeronaves). Horas en minutos enteros (ADR-0002, decisión 4). */
 export interface Aeronave {
@@ -77,6 +78,8 @@ export interface HistorialDeServicios {
   servicios: ServicioMantenimiento[]
   /** Documentos por id de servicio. Vacío para quien no puede verlos (el piloto). */
   adjuntos: Map<string, AdjuntoDeServicio[]>
+  /** Documentos archivados fuera de la app por id de servicio (Fase 9.2d, ADR-0018). */
+  archivados: Map<string, DocumentoArchivado[]>
 }
 
 /** Resultado de subir los documentos de un servicio ya guardado. */

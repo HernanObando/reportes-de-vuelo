@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { ACEPTA_ARCHIVOS, AYUDA_ARCHIVOS } from '@/shared/utils/archivos'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
-import { Boton, CampoTexto, DialogoConfirmacion } from '@/shared/ui'
+import { Boton, CampoTexto, DialogoConfirmacion, DocumentosArchivados } from '@/shared/ui'
 import {
   useEliminarAdjunto,
   useSubirAdjunto,
@@ -13,7 +13,7 @@ import { avisoArchivosSinBorrar, tamanoLegible } from './formato'
 import estilos from './tripulacion.module.css'
 
 interface ListaAdjuntosProps {
-  certificado: Pick<Certificado, 'id' | 'adjuntos'>
+  certificado: Pick<Certificado, 'id' | 'adjuntos' | 'archivados'>
   /** Nombre del ítem para las etiquetas accesibles (varios ítems en la misma página). */
   nombreItem: string
   editable: boolean
@@ -83,7 +83,9 @@ export function ListaAdjuntos({ certificado, nombreItem, editable }: ListaAdjunt
   return (
     <div className={estilos.adjuntos}>
       {certificado.adjuntos.length === 0 ? (
-        <p className={estilos.vacio}>Sin soportes adjuntos.</p>
+        certificado.archivados.length === 0 && (
+          <p className={estilos.vacio}>Sin soportes adjuntos.</p>
+        )
       ) : (
         <ul className={estilos.listaAdjuntos} aria-label={`Soportes de ${nombreItem}`}>
           {certificado.adjuntos.map((a) => (
@@ -123,6 +125,10 @@ export function ListaAdjuntos({ certificado, nombreItem, editable }: ListaAdjunt
           ))}
         </ul>
       )}
+      <DocumentosArchivados
+        archivados={certificado.archivados}
+        etiqueta={`Soportes archivados de ${nombreItem}`}
+      />
       {editable && (
         <CampoTexto
           className={estilos.subirArchivo}

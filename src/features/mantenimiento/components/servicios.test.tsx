@@ -148,6 +148,31 @@ describe('Historial de servicios: lo que ve cada rol', () => {
     expect(await filas()).toHaveLength(2)
   })
 
+  it('un documento archivado fuera de la app muestra su constancia (Fase 9.2d)', async () => {
+    controlSimulado.sembrar('adjuntos_archivados', [
+      {
+        id: 'ar-1',
+        vuelo_id: null,
+        servicio_id: 's-viejo',
+        certificado_id: null,
+        nombre_archivo: 'orden-vieja.pdf',
+        paquete_nombre: 'documentos-2026-01.zip',
+        created_at: '2027-02-01T15:00:00Z',
+      },
+    ])
+    renderizar('director')
+    await historial()
+    expect(
+      await screen.findByRole('list', { name: 'Documentos archivados del 10/01/2026' }),
+    ).toHaveTextContent(
+      'orden-vieja.pdfDocumento archivado fuera de la app (paquete documentos-2026-01.zip, 01/02/2027)',
+    )
+    // El servicio con documento vigente sigue mostrándolo.
+    expect(screen.getByRole('list', { name: 'Documentos del 10/06/2026' })).toHaveTextContent(
+      'informe.pdf',
+    )
+  })
+
   it('piloto: solo lectura, sin acciones ni documentos', async () => {
     renderizar('piloto')
     const t = await historial()

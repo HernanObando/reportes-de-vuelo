@@ -6,6 +6,7 @@ import type {
   MotivoVencimiento,
   TipoCertificado,
 } from '@/domain/vencimientos'
+import type { DocumentoArchivado } from '@/shared/utils/archivados'
 
 export type { CargoTripulante, TipoCertificado }
 
@@ -124,6 +125,8 @@ export interface Certificado extends CertificadoTripulante {
   id: string
   tripulanteId: string
   adjuntos: Adjunto[]
+  /** Soportes archivados fuera de la app (Fase 9.2d, ADR-0018). */
+  archivados: DocumentoArchivado[]
 }
 
 export interface Tripulante {

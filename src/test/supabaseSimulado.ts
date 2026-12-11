@@ -28,7 +28,7 @@ type Escuchador = (evento: string, sesion: SesionSimulada | null) => void
 
 export type FilaSimulada = Record<string, unknown>
 type Operacion = 'select' | 'insert' | 'upsert' | 'update' | 'delete'
-type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl' | 'list'
+type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl' | 'list' | 'download'
 interface Resultado {
   data: unknown
   error: unknown
@@ -57,9 +57,15 @@ const CASCADAS: Record<string, { tabla: string; columna: string }[]> = {
     { tabla: 'tripulante_licencias', columna: 'tripulante_id' },
     { tabla: 'tripulante_certificados', columna: 'tripulante_id' },
   ],
-  tripulante_certificados: [{ tabla: 'adjuntos', columna: 'certificado_id' }],
+  tripulante_certificados: [
+    { tabla: 'adjuntos', columna: 'certificado_id' },
+    { tabla: 'adjuntos_archivados', columna: 'certificado_id' },
+  ],
   aeronaves: [{ tabla: 'servicios_mantenimiento', columna: 'aeronave_id' }],
-  vuelos: [{ tabla: 'adjuntos', columna: 'vuelo_id' }],
+  vuelos: [
+    { tabla: 'adjuntos', columna: 'vuelo_id' },
+    { tabla: 'adjuntos_archivados', columna: 'vuelo_id' },
+  ],
 }
 
 export const USUARIOS_PRUEBA = {
@@ -199,6 +205,12 @@ class ConsultaSimulada implements PromiseLike<Resultado> {
   }
   in(columna: string, valores: readonly unknown[]) {
     this.filtros.push((f) => valores.includes(f[columna]))
+    return this
+  }
+  /** Solo `.not(columna, 'is', null)`: filas con la columna no nula. */
+  not(columna: string, operador: 'is', valor: null) {
+    if (operador !== 'is' || valor !== null) throw new Error('El simulador solo admite not is null')
+    this.filtros.push((f) => f[columna] !== null && f[columna] !== undefined)
     return this
   }
   order(columna: string, opciones?: { ascending?: boolean }) {
@@ -367,6 +379,13 @@ function almacenSimulado(bucket: string) {
       const desde = opciones?.offset ?? 0
       const hasta = opciones?.limit === undefined ? undefined : desde + opciones.limit
       return { data: [...nivel.values()].slice(desde, hasta), error: null }
+    }),
+    /** Descarga: el contenido simulado es el texto "contenido de <bucket>/<ruta>". */
+    download: vi.fn(async (ruta: string) => {
+      const error = fallo('download')
+      if (error) return { data: null, error }
+      if (!archivos.has(ruta)) return { data: null, error: errorStorage(404, 'Object not found') }
+      return { data: new Blob([`contenido de ${bucket}/${ruta}`]), error: null }
     }),
     createSignedUrl: vi.fn(
       async (ruta: string, segundos: number, opciones?: { download?: string | boolean }) => {

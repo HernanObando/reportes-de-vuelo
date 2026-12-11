@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   consultarHorasPrevias,
   listarAdjuntosDeVuelo,
+  listarArchivadosDeVuelo,
   listarVuelos,
   obtenerVuelo,
 } from '../services/vuelosService'
@@ -17,6 +18,14 @@ export function useAdjuntosDeVuelo(vueloId: string) {
   return useQuery({
     queryKey: CLAVES.adjuntos(vueloId),
     queryFn: () => listarAdjuntosDeVuelo(vueloId),
+  })
+}
+
+/** Documentos del vuelo archivados fuera de la app (Fase 9.2d). */
+export function useArchivadosDeVuelo(vueloId: string) {
+  return useQuery({
+    queryKey: CLAVES.archivados(vueloId),
+    queryFn: () => listarArchivadosDeVuelo(vueloId),
   })
 }
 

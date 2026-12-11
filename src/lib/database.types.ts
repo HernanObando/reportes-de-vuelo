@@ -110,6 +110,81 @@ export type Database = {
           },
         ]
       }
+      adjuntos_archivados: {
+        Row: {
+          certificado_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          nombre_archivo: string
+          paquete_id: string
+          paquete_nombre: string
+          servicio_id: string | null
+          tamano_bytes: number | null
+          updated_at: string
+          updated_by: string | null
+          vuelo_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          certificado_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nombre_archivo: string
+          paquete_id: string
+          paquete_nombre: string
+          servicio_id?: string | null
+          tamano_bytes?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          vuelo_id?: string | null
+        }
+        Update: {
+          certificado_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nombre_archivo?: string
+          paquete_id?: string
+          paquete_nombre?: string
+          servicio_id?: string | null
+          tamano_bytes?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          vuelo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "adjuntos_archivados_certificado_id_fkey"
+            columns: ["certificado_id"]
+            isOneToOne: false
+            referencedRelation: "tripulante_certificados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adjuntos_archivados_paquete_id_fkey"
+            columns: ["paquete_id"]
+            isOneToOne: false
+            referencedRelation: "paquetes_de_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adjuntos_archivados_servicio_id_fkey"
+            columns: ["servicio_id"]
+            isOneToOne: false
+            referencedRelation: "servicios_mantenimiento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adjuntos_archivados_vuelo_id_fkey"
+            columns: ["vuelo_id"]
+            isOneToOne: false
+            referencedRelation: "vuelos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aeronaves: {
         Row: {
           activa: boolean
@@ -437,6 +512,46 @@ export type Database = {
         }
         Relationships: []
       }
+      paquetes_de_documentos: {
+        Row: {
+          adjunto_ids: string[]
+          aplicado_en: string | null
+          bytes: number
+          created_at: string
+          created_by: string | null
+          id: string
+          mes: string
+          nombre_archivo: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          adjunto_ids: string[]
+          aplicado_en?: string | null
+          bytes: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mes: string
+          nombre_archivo: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          adjunto_ids?: string[]
+          aplicado_en?: string | null
+          bytes?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mes?: string
+          nombre_archivo?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       perfiles: {
         Row: {
           activo: boolean
@@ -641,6 +756,37 @@ export type Database = {
           nota?: string | null
           ruta?: string
           tamano_bytes?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      retencion_pospuesta: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          hasta: string
+          id: string
+          mes: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          hasta: string
+          id?: string
+          mes: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          hasta?: string
+          id?: string
+          mes?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -1006,8 +1152,29 @@ export type Database = {
       }
     }
     Functions: {
+      archivar_documentos: {
+        Args: { p_paquete: string }
+        Returns: {
+          bucket: string
+          ruta: string
+        }[]
+      }
       asegurar_aeropuerto: { Args: { p_codigo: string }; Returns: undefined }
       deshacer_importacion: { Args: { p_id: string }; Returns: undefined }
+      documentos_archivables: {
+        Args: { p_mes: string }
+        Returns: {
+          adjunto_id: string
+          bucket: string
+          certificado_id: string
+          fecha: string
+          nombre_archivo: string
+          ruta: string
+          servicio_id: string
+          tamano_bytes: number
+          vuelo_id: string
+        }[]
+      }
       estado_programado_del_dia: {
         Args: { p_fecha: string; p_tripulantes: string[] }
         Returns: {
@@ -1025,6 +1192,14 @@ export type Database = {
         }[]
       }
       importar_libro: { Args: { p: Json }; Returns: string }
+      uso_de_almacenamiento: {
+        Args: never
+        Returns: {
+          archivos: number
+          bucket: string
+          bytes: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

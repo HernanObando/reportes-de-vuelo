@@ -21,6 +21,7 @@ cómo los reconoce y cómo los borra.
 | Aeropuertos                                        | códigos ficticios `QQEA`, `QQEB`, `QQEC`, `QQED` (no están en la base; no puedo verificar en una fuente oficial que no existan en el mundo, por eso empiezan por Q, letra que no uso en ningún aeropuerto real del proyecto) |
 | Mes de trabajo                                     | **marzo de 2031** (`2031-03`): vuelos, horas, programación, reportes y cartas de la prueba van en ese mes                                                                                                                    |
 | Respaldos, documentos (certificaciones) y archivos | los creados después de que empieza la corrida, por las cuentas de prueba                                                                                                                                                     |
+| Retención de documentos (Fase 9.2d)                | dos vuelos de **HKE2E1** con un PDF `E2E-retencion-…pdf` en **marzo y abril de 2020** (`e2e/15-retencion.e2e.ts`); aplazamientos de la alerta de esos dos meses                                                              |
 
 ## 3. Qué toca de tus datos de prueba (y cómo vuelve a quedar igual)
 
@@ -41,6 +42,12 @@ Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo es
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
 dura la corrida.
 
+**Retención de documentos (Fase 9.2d, ADR-0018)**: la prueba `15-retencion` crea por la API, como admin, dos vuelos de
+HKE2E1 con E2E-Ana y un PDF cada uno: **14 de marzo de 2020** (se descarga la copia y se elimina de la app) y **14 de
+abril de 2020** (se pulsa «Mantener por ahora»). Antes de crearlos pregunta a la base (con la misma función que usa la
+app) si esos meses ya tienen documentos para archivar; si tienen alguno, la prueba **falla sin crear ni archivar nada**.
+Así nunca archiva un documento tuyo. Necesita la migración `20261210120000_archivo_de_documentos.sql` aplicada.
+
 ## 4. Cómo se garantiza la limpieza
 
 - **Antes de empezar** (preparación global): comprueba que marzo de 2031 está vacío en vuelos, programación, horas
@@ -48,8 +55,9 @@ dura la corrida.
 - **Al terminar** (cierre global de Playwright, que corre **aunque fallen pruebas**): borra en este orden, como admin:
   archivos de Storage de esos datos → adjuntos → vuelos de `HKE2E*`/`HK0E2E*` o de tripulantes `E2E-` → programación y horas
   importadas de 2031-03 → servicios (se van con su aeronave) → aeronaves `HKE2E*` y `HK0E2E*` → licencias y certificados (se van
-  con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → reporte de 2031-03 y sus PDF → certificaciones y
-  respaldos creados en la corrida.
+  con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → aplazamientos de la alerta de retención de 2020-03 y
+  2020-04 → reporte de 2031-03 y sus PDF → certificaciones y respaldos creados en la corrida. Los vuelos de 2020 se van
+  con HKE2E1 y con ellos sus constancias de archivo (en cascada).
 - **Lista de protección**: la limpieza se niega a borrar cualquier fila de HK900, HK901, SKAR o de un tripulante cuyo
   nombre empiece por `PRUEBA`, salvo filas de programación de **2031-03** (punto 3) y la certificación del punto 4.
 - **Si la corrida se corta** (por ejemplo, se cierra la consola), `npm run e2e:limpiar` hace la misma limpieza, y la
@@ -62,6 +70,12 @@ dura la corrida.
   deja ahí el rastro de lo que creó y borró.
 - **Registro de importaciones**: la tabla `importaciones` tampoco permite borrar. Si la prueba importa un Excel y lo
   deshace, queda una fila «deshecha» por archivo importado (como las 2 que ya hay de tu prueba manual).
+- **Paquetes de documentos (retención, Fase 9.2d)**: la tabla `paquetes_de_documentos` no permite borrar (a propósito:
+  es el registro de las copias descargadas). Cada corrida de `15-retencion` deja **un paquete** `documentos-2020-03.zip`
+  (mes 2020-03, ya aplicado). Si una corrida se corta entre la copia y la eliminación, el paquete queda **sin
+  aplicar** y la siguiente corrida de `15-retencion` se detiene con un mensaje (no lo marca ni lo borra por su cuenta).
+  **Decisión pendiente de Darío**: aceptarlo como rastro, o dar a la limpieza un permiso de borrado solo para paquetes
+  de 2020-03 y 2020-04 (cambio en la base).
 - La importación usaría **sus propios archivos** (generados con HKE2E y tripulantes `E2E-` en 2031-03), no los de
   `salida-pruebas`, para no tocar HK900 ni octubre de 2026.
 

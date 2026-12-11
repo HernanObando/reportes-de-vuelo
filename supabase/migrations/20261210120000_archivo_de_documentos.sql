@@ -1,5 +1,8 @@
 -- =============================================================================
--- PROPUESTA (no aplicada) — Archivo de documentos antiguos fuera de la app (Fase 9.2c, ADR-0018)
+-- Archivo de documentos antiguos fuera de la app (Fases 9.2c y 9.2d, ADR-0018)
+--
+-- PENDIENTE DE PRUEBA: Duvan la prueba en el entorno de prueba antes de aplicarla a la base real.
+-- La rama fase-9.2d-retencion no se une a main hasta entonces.
 --
 -- Agrega (no cambia ni borra nada de lo que ya existe):
 --   1. `privado.meses_de_conservacion()`: el plazo, en UN solo lugar.
@@ -13,12 +16,14 @@
 --      para que la app borre los archivos con la API de Storage. Si algo no cuadra, lanza un error y
 --      no queda nada a medias.
 --   6. `uso_de_almacenamiento()`: archivos y bytes por bucket (director y admin).
+--   7. `retencion_pospuesta`: «Mantener por ahora» de la alerta de un mes, hasta una fecha (solo admin).
 -- Nada se ejecuta solo: no hay tareas programadas.
 --
--- AL IMPLEMENTARSE: las dos tablas nuevas (`paquetes_de_documentos` y `adjuntos_archivados`) deben
--- sumarse a TABLAS_DEL_RESPALDO (src/domain/respaldos.ts).
+-- Las tres tablas nuevas están en TABLAS_DEL_RESPALDO (src/domain/respaldos.ts).
 -- ANTES DE APLICARLA: probar este SQL en un entorno de prueba (ADR-0018). Solo se ha comprobado,
 -- leyendo las migraciones, que coincide con las tablas, funciones y permisos que ya existen.
+-- Después de aplicarla, regenerar src/lib/database.types.ts (las tablas y funciones nuevas se
+-- escribieron a mano siguiendo este archivo).
 -- =============================================================================
 
 -- 1. Plazo de conservación (único lugar) ------------------------------------------------------
@@ -30,7 +35,7 @@ immutable
 set search_path = ''
 as $$ select 12 $$;
 comment on function privado.meses_de_conservacion() is
-  'PENDIENTE: confirmar plazo con Darío según la norma';
+  'Confirmado por Darío el 10-dic-2026: la norma exige mínimo 3 meses; se conservan 12 meses calendario';
 
 -- 2. Paquetes descargados ---------------------------------------------------------------------
 
@@ -77,6 +82,8 @@ create table public.adjuntos_archivados (
   servicio_id uuid references public.servicios_mantenimiento (id) on delete cascade,
   certificado_id uuid references public.tripulante_certificados (id) on delete cascade,
   paquete_id uuid not null references public.paquetes_de_documentos (id),
+  -- Copia del nombre del paquete: el piloto ve la constancia de su vuelo, pero no la tabla de paquetes.
+  paquete_nombre text not null,
   nombre_archivo text not null,
   tamano_bytes bigint check (tamano_bytes >= 0),
   created_at timestamptz not null default now(),
@@ -229,8 +236,9 @@ begin
 
   -- Primero las constancias (leen `adjuntos`) y después el borrado.
   insert into public.adjuntos_archivados
-    (vuelo_id, servicio_id, certificado_id, paquete_id, nombre_archivo, tamano_bytes)
-  select d.vuelo_id, d.servicio_id, d.certificado_id, v_paquete.id, d.nombre_archivo, d.tamano_bytes
+    (vuelo_id, servicio_id, certificado_id, paquete_id, paquete_nombre, nombre_archivo, tamano_bytes)
+  select d.vuelo_id, d.servicio_id, d.certificado_id, v_paquete.id, v_paquete.nombre_archivo,
+         d.nombre_archivo, d.tamano_bytes
   from privado.documentos_archivables(v_paquete.mes) d
   where d.adjunto_id = any (v_ids);
   get diagnostics v_constancias = row_count;
@@ -278,6 +286,44 @@ begin
   group by o.bucket_id;
 end;
 $$;
+
+-- 7. «Mantener por ahora» (solo admin) --------------------------------------------------------
+-- La alerta del mes se oculta mientras `hasta` sea posterior a hoy (la app guarda el primer día
+-- del mes siguiente). Una fila por mes: volver a posponer cambia `hasta`. Se puede borrar (la
+-- limpieza de la prueba E2E lo necesita); borrarla vuelve a mostrar la alerta.
+
+create table public.retencion_pospuesta (
+  id uuid primary key default gen_random_uuid(),
+  mes text not null unique check (mes ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  hasta date not null,
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users (id) on delete set null
+);
+
+create trigger fijar_metadatos before insert or update on public.retencion_pospuesta
+  for each row execute function privado.fijar_metadatos();
+create trigger registrar_auditoria after insert or update or delete on public.retencion_pospuesta
+  for each row execute function privado.registrar_auditoria();
+
+alter table public.retencion_pospuesta enable row level security;
+revoke all on table public.retencion_pospuesta from anon, authenticated;
+grant select, insert, update, delete on public.retencion_pospuesta to authenticated;
+
+create policy retencion_pospuesta_select_admin on public.retencion_pospuesta
+  for select to authenticated
+  using ((select privado.es_admin()));
+create policy retencion_pospuesta_insert_admin on public.retencion_pospuesta
+  for insert to authenticated
+  with check ((select privado.es_admin()));
+create policy retencion_pospuesta_update_admin on public.retencion_pospuesta
+  for update to authenticated
+  using ((select privado.es_admin()))
+  with check ((select privado.es_admin()));
+create policy retencion_pospuesta_delete_admin on public.retencion_pospuesta
+  for delete to authenticated
+  using ((select privado.es_admin()));
 
 -- Funciones expuestas a la app -----------------------------------------------------------------
 -- Como importar_libro: función en `privado` + envoltorio en `public` (security invoker). Todos los

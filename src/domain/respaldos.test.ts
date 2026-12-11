@@ -27,6 +27,11 @@ describe('respaldo', () => {
     expect(TABLAS_DEL_RESPALDO).toContain('vuelos')
     expect(TABLAS_DEL_RESPALDO).toContain('auditoria')
     expect(TABLAS_DEL_RESPALDO).not.toContain('respaldos')
+    // Retención (Fase 9.2d): el paquete va antes de las constancias que lo referencian.
+    const posicion = (t: string) => TABLAS_DEL_RESPALDO.indexOf(t as never)
+    expect(posicion('paquetes_de_documentos')).toBeGreaterThan(posicion('adjuntos'))
+    expect(posicion('adjuntos_archivados')).toBeGreaterThan(posicion('paquetes_de_documentos'))
+    expect(TABLAS_DEL_RESPALDO).toContain('retencion_pospuesta')
   })
 
   it('arma el contenido con la fecha y los conteos', () => {

@@ -45,6 +45,7 @@ export const ConfiguracionPage = diferida(configuracion, (m) => m.ConfiguracionP
 
 const reportes = () => import('@/features/reportes')
 export const AerocivilLayout = diferida(reportes, (m) => m.AerocivilLayout)
+export const AlertasDeRetencion = diferida(reportes, (m) => m.AlertasDeRetencion)
 export const BasesDeDatosPage = diferida(reportes, (m) => m.BasesDeDatosPage)
 export const DocumentosPage = diferida(reportes, (m) => m.DocumentosPage)
 export const EstadisticasPage = diferida(reportes, (m) => m.EstadisticasPage)

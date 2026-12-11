@@ -144,3 +144,29 @@
   align-items: start;
   gap: var(--espacio-3) var(--espacio-4);
 }
+
+/* Alerta de retención de documentos (Fase 9.2d): un mes por fila con sus tres acciones. */
+.retencion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mesRetencion {
+  padding: var(--espacio-3) var(--espacio-4);
+  border: 1px solid var(--color-ambar-borde);
+  border-radius: var(--radio);
+  background: var(--color-ambar-fondo);
+  color: var(--color-ambar-texto);
+}
+
+.mesRetencion p {
+  margin: 0 0 var(--espacio-2);
+}
+
+.mesRetencion .acciones {
+  margin-bottom: 0;
+}

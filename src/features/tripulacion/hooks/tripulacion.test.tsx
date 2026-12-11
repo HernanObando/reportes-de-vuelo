@@ -190,6 +190,7 @@ describe('useAlertasDeVencimiento', () => {
           fecha: '2020-01-01',
           vigenciaMeses: null,
           adjuntos: [],
+          archivados: [],
         },
       ],
     }

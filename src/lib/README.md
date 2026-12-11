@@ -9,9 +9,14 @@ Contenido actual:
   `.env.local` (ver `.env.example`). Nunca la clave secreta ni la `service_role`.
 - `database.types.ts`: tipos de la base de datos generados con
   `npx supabase gen types --lang typescript --remote`. No se edita a mano; Prettier lo ignora.
+  **Excepción temporal (Fase 9.2d, ADR-0018)**: las tablas `paquetes_de_documentos`, `adjuntos_archivados` y
+  `retencion_pospuesta` y las funciones `documentos_archivables`, `archivar_documentos` y `uso_de_almacenamiento` se
+  escribieron a mano porque su migración aún no está aplicada; al aplicarla se regenera el archivo completo.
 - `errores.ts`: traduce los errores de Supabase (PostgREST y Storage) a `ErrorDeDatos` con el mensaje en
   español. Los services lo usan con `aErrorDeDatos` (Fase 3.1, ADR-0005).
 - `archivos.ts`: `nombreDeArchivoSeguro` para las rutas de Storage, sin tildes ni espacios (Fase 3.1).
+- `zip.ts`: `armarZip` arma un ZIP en el navegador con jszip (Fase 9.2d, copia de los documentos de un mes). Se
+  carga solo al descargar (`import('@/lib/zip')`).
 
 - `excel/`: libros de Excel sobre las plantillas de la compañía (Fase 7.1, ADR-0010). `libroExcel.ts` abre
   el `.xlsx` con jszip y escribe solo valores en las celdas; `controlVuelos.ts`, `horasPilotos.ts` y

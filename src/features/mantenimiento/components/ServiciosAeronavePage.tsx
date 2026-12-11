@@ -8,6 +8,7 @@ import {
   CampoSeleccion,
   Cargando,
   DialogoConfirmacion,
+  DocumentosArchivados,
   EncabezadoPagina,
   EstadoVacio,
   InsigniaAlerta,
@@ -222,6 +223,7 @@ export function ServiciosAeronavePage() {
                 <tbody>
                   {visibles.map((s) => {
                     const docs = historial.data?.adjuntos.get(s.id) ?? []
+                    const archivados = historial.data?.archivados.get(s.id) ?? []
                     return (
                       <tr key={s.id}>
                         <td className={estilos.numero}>{fechaParaMostrar(s.fecha)}</td>
@@ -243,37 +245,45 @@ export function ServiciosAeronavePage() {
                         <td>
                           {!puedeGestionar ? (
                             <span className={estilos.sinDato}>Solo director y administrador</span>
-                          ) : docs.length === 0 ? (
+                          ) : docs.length === 0 && archivados.length === 0 ? (
                             <span className={estilos.sinDato}>—</span>
                           ) : (
-                            <ul
-                              className={estilos.documentos}
-                              aria-label={`Documentos del ${fechaParaMostrar(s.fecha)}`}
-                            >
-                              {docs.map((a) => (
-                                <li key={a.id}>
-                                  <span>{a.nombreArchivo}</span>
-                                  <span>
-                                    <Boton
-                                      variante="texto"
-                                      tamano="pequeno"
-                                      aria-label={`Ver ${a.nombreArchivo}`}
-                                      onClick={() => void ver(a)}
-                                    >
-                                      Ver
-                                    </Boton>
-                                    <Boton
-                                      variante="texto"
-                                      tamano="pequeno"
-                                      aria-label={`Descargar ${a.nombreArchivo}`}
-                                      onClick={() => void descargar(a)}
-                                    >
-                                      Descargar
-                                    </Boton>
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
+                            <>
+                              {docs.length > 0 && (
+                                <ul
+                                  className={estilos.documentos}
+                                  aria-label={`Documentos del ${fechaParaMostrar(s.fecha)}`}
+                                >
+                                  {docs.map((a) => (
+                                    <li key={a.id}>
+                                      <span>{a.nombreArchivo}</span>
+                                      <span>
+                                        <Boton
+                                          variante="texto"
+                                          tamano="pequeno"
+                                          aria-label={`Ver ${a.nombreArchivo}`}
+                                          onClick={() => void ver(a)}
+                                        >
+                                          Ver
+                                        </Boton>
+                                        <Boton
+                                          variante="texto"
+                                          tamano="pequeno"
+                                          aria-label={`Descargar ${a.nombreArchivo}`}
+                                          onClick={() => void descargar(a)}
+                                        >
+                                          Descargar
+                                        </Boton>
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              <DocumentosArchivados
+                                archivados={archivados}
+                                etiqueta={`Documentos archivados del ${fechaParaMostrar(s.fecha)}`}
+                              />
+                            </>
                           )}
                         </td>
                         {puedeGestionar && (

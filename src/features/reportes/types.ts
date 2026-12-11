@@ -5,6 +5,7 @@ import type { DocumentoFiltrable } from '@/domain/documentos'
 import type { HorasImportadasDia } from '@/domain/horas'
 import type { ArchivoLeido, CatalogosDeImportacion } from '@/domain/importacion'
 import type { TipoDeArchivo } from '@/domain/importacionLectura'
+import type { DocumentoDelPaquete } from '@/domain/retencion'
 
 /** Filas por página al leer de la base (el máximo de la API de Supabase es 1000). */
 export const TAMANO_PAGINA_API = 1000
@@ -102,4 +103,43 @@ export interface DatosDeDocumentos {
   documentos: Documento[]
   aeronaves: { id: string; matricula: string }[]
   tripulantes: { id: string; nombre: string }[]
+}
+
+// --- Retención de documentos (Fase 9.2d, ADR-0018; solo admin) -------------------------------
+
+/** Un documento que cumplió el plazo (fila de documentos_archivables) con su carpeta del ZIP. */
+export interface DocumentoArchivable extends DocumentoDelPaquete {
+  adjuntoId: string
+  bucket: string
+  ruta: string
+  tamanoBytes: number
+}
+
+/** Paquete descargado del mes y sin aplicar: habilita «Eliminar de la app». */
+export interface PaqueteSinAplicar {
+  id: string
+  nombreArchivo: string
+  creadoEn: string
+  /** Documentos que se eliminarán al aplicarlo. */
+  documentos: number
+}
+
+/** Un mes con documentos que cumplieron el plazo y cuya alerta se muestra hoy. */
+export interface MesParaArchivar {
+  mes: string
+  documentos: DocumentoArchivable[]
+  bytes: number
+  paquete: PaqueteSinAplicar | null
+}
+
+/** El ZIP armado y ya registrado en paquetes_de_documentos. */
+export interface CopiaDelMes {
+  nombreArchivo: string
+  datos: Uint8Array
+}
+
+export interface ResultadoDeArchivo {
+  eliminados: number
+  /** Archivos que no se pudieron borrar de Storage (los recoge Limpieza). */
+  archivosSinBorrar: number
 }

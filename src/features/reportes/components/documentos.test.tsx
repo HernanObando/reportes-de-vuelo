@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
 import { DocumentosPage } from './DocumentosPage'
@@ -14,9 +15,11 @@ function renderizar() {
   })
   render(
     <QueryClientProvider client={cliente}>
-      <ProveedorAvisos>
-        <DocumentosPage />
-      </ProveedorAvisos>
+      <ProveedorSesion>
+        <ProveedorAvisos>
+          <DocumentosPage />
+        </ProveedorAvisos>
+      </ProveedorSesion>
     </QueryClientProvider>,
   )
 }
