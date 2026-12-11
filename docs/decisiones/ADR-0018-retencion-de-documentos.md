@@ -90,15 +90,22 @@ Correcciones hechas a la propuesta:
    nadie borra.
 7. El SQL recuerda que las dos tablas nuevas deben sumarse a `TABLAS_DEL_RESPALDO`.
 
-Consecuencia por confirmar: como solo el admin crea paquetes y solo el admin consulta
-`documentos_archivables`, **descargar el ZIP también queda solo para el admin** (antes se había propuesto
-director y admin).
+Como solo el admin crea paquetes y consulta `documentos_archivables`, **descargar el ZIP también queda solo
+para el admin**. Confirmado por Darío (2026-12-10), que aprobó el SQL corregido como propuesta.
 
 ## Antes de aplicar: probar en un entorno de prueba
 
 El SQL **no se ha ejecutado en ninguna base**. Antes de aplicarlo hay que probarlo en un entorno de prueba, y
 **Duvan decide cuál**: Docker Desktop con `supabase start`, o un segundo proyecto Supabase Free solo para
 pruebas. Después, `supabase db push --dry-run --remote` y la aprobación de Darío.
+
+Al probar, verificar especialmente:
+
+1. Que `privado.uso_de_almacenamiento()` pueda leer `storage.objects` con el rol dueño de la función (es
+   `security definer`: los permisos que cuentan son los de ese rol, no los de quien la llama).
+2. Que `public.archivar_documentos` funcione bien siendo una función SQL que llama a otra que modifica datos
+   (inserta constancias, borra adjuntos y marca el paquete): que los cambios queden hechos, que devuelva las
+   rutas y que un error deshaga todo.
 
 ## Cambios en la base
 
