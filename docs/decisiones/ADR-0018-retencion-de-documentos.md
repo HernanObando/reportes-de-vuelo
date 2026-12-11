@@ -1,6 +1,7 @@
 # ADR-0018: Retención de documentos y archivo fuera de la app
 
-- **Estado:** Propuesta (2026-12-08). Sin implementar: esperan aprobación la propuesta y la migración.
+- **Estado:** Propuesta (2026-12-08). **No se implementa hasta que Darío confirme el plazo de conservación.**
+  La migración está escrita pero **no se ha aplicado**.
 - **Fecha:** 2026-12-08
 - **Fase:** 9.2c
 - **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md),
@@ -8,6 +9,8 @@
   [ADR-0017](ADR-0017-paridad-fase-9-2b.md)
 
 ## Plazo de conservación: pendiente de confirmar por Darío
+
+**Pendiente.** No se implementa la retención hasta que Darío lo confirme.
 
 Los **12 meses** son una sugerencia de trabajo. **Darío debe confirmar el plazo según la normativa
 aplicable** (por ejemplo, la de la Aerocivil para registros de vuelo, mantenimiento y certificados de
@@ -53,9 +56,21 @@ consultadas el 2026-12-08:
 6. **Espacio usado:** total de todos los buckets de este proyecto frente a 1 GB, avisando que el límite es de
    la organización y se mide como promedio.
 
+## Decisiones aprobadas por Darío (2026-12-10) para cuando se implemente
+
+- Archivar solo certificados **reemplazados**; nunca el vigente.
+- Carpetas del ZIP: `vuelos/fecha/aeronave` y `certificados/fecha/tripulante` (y, para mantenimiento,
+  `mantenimiento/fecha/aeronave`).
+- El archivo mensual lo hace solo el admin.
+- La E2E usará datos de prueba en **marzo de 2020**, que se crean y se borran en cada corrida
+  ([plan de datos](../pruebas/PLAN-DE-DATOS-E2E.md), por actualizar entonces).
+
 ## Cambios en la base
 
-Migración `supabase/migrations/20261208160000_archivo_de_documentos.sql` (sin aplicar): tablas
+Migración propuesta, **fuera de `supabase/migrations/` a propósito** para que no se aplique por accidente:
+[`docs/propuestas/20261208160000_archivo_de_documentos.sql`](../propuestas/20261208160000_archivo_de_documentos.sql).
+Al aprobarse, se mueve a `supabase/migrations/` (con una marca de tiempo nueva, posterior a la última
+migración aplicada) y se corre `supabase db push --dry-run --remote` antes de aplicarla. Contenido: tablas
 `paquetes_de_documentos` y `adjuntos_archivados` y funciones `archivar_documentos` y `uso_de_almacenamiento`.
 Las dos tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
 
