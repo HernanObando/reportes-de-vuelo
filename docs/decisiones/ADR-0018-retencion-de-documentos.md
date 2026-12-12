@@ -191,8 +191,13 @@ retomarla:
    `check (num_nonnulls(...) = 1)`, la política de lectura de constancias propias (con
    `privado.sesion_simulador_es_propia`), `documentos_archivables` y `archivar_documentos`. También los tipos, el
    dominio, los servicios y las pruebas de retención, y la limpieza E2E.
-3. **Pendiente de Darío:** si los certificados del simulador **se archivan** con la retención como los demás
-   documentos, o quedan fuera. El punto 2 depende de esa decisión.
+3. **Decidido por Darío (12-dic-2026): los certificados de simulador se conservan.**
+   - **No entran** en la alerta automática de retención de 12 meses: `documentos_archivables` no los incluye.
+   - Solo el **director de operaciones** (y el **administrador**) puede eliminarlos, **uno a uno y con
+     confirmación**.
+   - Eliminar el certificado **no borra** la sesión de simulador ni sus horas en la bitácora; queda la
+     constancia **«Certificado eliminado por &lt;nombre&gt; el &lt;fecha&gt;»**.
+   - Se implementa **al retomar esta rama (Fase 9.2d)**, junto con el punto 2. Hoy no cambia código ni SQL.
 
 ## Pruebas
 
