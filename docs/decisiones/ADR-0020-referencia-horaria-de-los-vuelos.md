@@ -1,8 +1,8 @@
 # ADR-0020: Referencia horaria de cada vuelo (COL o UTC)
 
 - **Estado:** Aceptada (corrección de Darío, 2026-12-12, y su cambio del mismo día: sin sugerencia automática,
-  referencia obligatoria al registrar y reportes de la Aerocivil sin cambios). Migración pendiente de aplicar
-  con su aprobación.
+  referencia obligatoria al registrar y reportes de la Aerocivil sin cambios). Migración aplicada a la base
+  el 12-dic-2026 con su aprobación.
 - **Fecha:** 2026-12-12
 - **Fase:** 9.3a
 - **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md), [ADR-0006](ADR-0006-registro-de-vuelo.md),
@@ -28,7 +28,7 @@ Quién usa la hora del día hoy:
 
 1. Columna nueva **`vuelos.referencia_horaria`**: `'COL'` o `'UTC'`, obligatoria, por defecto `'COL'`.
    Los vuelos que ya existen quedan en COL. La migración solo agrega (va en
-   `20261212150000_bitacora_de_pilotos.sql`, todavía sin aplicar).
+   `20261212150000_bitacora_de_pilotos.sql`, aplicada el 12-dic-2026).
 2. **Las horas se guardan tal como se reportan**, junto con su referencia. La app no las reescribe.
 3. **La fecha del vuelo es la reportada.** No se cambia automáticamente al convertir.
 4. **Conversión centralizada** en `src/domain/referenciaHoraria.ts` (100 % de cobertura). Colombia =
