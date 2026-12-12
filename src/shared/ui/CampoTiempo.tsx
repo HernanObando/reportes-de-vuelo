@@ -38,6 +38,8 @@ export interface CampoTiempoProps {
   ref?: Ref<HTMLInputElement>
   error?: string
   ayuda?: ReactNode
+  /** Texto corto a la derecha de la casilla (por ejemplo «COL» o «UTC»). */
+  sufijo?: string
   readOnly?: boolean
   disabled?: boolean
 }
@@ -71,6 +73,7 @@ export function CampoTiempo({
   ref,
   error,
   ayuda,
+  sufijo,
   readOnly,
   disabled,
 }: CampoTiempoProps) {
@@ -90,6 +93,7 @@ export function CampoTiempo({
   const palabras = tiempoEnPalabras(partes)
   const descripcion = [
     palabras ? `${id}-valor` : null,
+    sufijo ? `${id}-sufijo` : null,
     ayuda ? `${id}-ayuda` : null,
     mensaje ? `${id}-error` : null,
   ]
@@ -230,43 +234,50 @@ export function CampoTiempo({
       <label id={`${id}-etiqueta`} htmlFor={`${id}-horas`} className={estilos.etiqueta}>
         {etiqueta}
       </label>
-      <div
-        role="group"
-        aria-labelledby={`${id}-etiqueta`}
-        className={estilos.tiempo}
-        data-invalido={mensaje ? true : undefined}
-      >
-        <input
-          {...comunes}
-          ref={horasRef}
-          id={`${id}-horas`}
-          data-parte="horas"
-          aria-label={`${etiqueta}, horas`}
-          value={partes.horas}
-          className={`${estilos.parte} ${estilos.parteHoras}`}
-          placeholder="HH"
-        />
-        <span
-          className={estilos.separador}
-          aria-hidden="true"
-          // Tocar los dos puntos no saca del campo: lleva a los minutos.
-          onMouseDown={(e) => {
-            e.preventDefault()
-            minutosRef.current?.focus()
-          }}
+      <div className={sufijo ? estilos.filaTiempo : undefined}>
+        <div
+          role="group"
+          aria-labelledby={`${id}-etiqueta`}
+          className={estilos.tiempo}
+          data-invalido={mensaje ? true : undefined}
         >
-          :
-        </span>
-        <input
-          {...comunes}
-          ref={minutosRef}
-          id={`${id}-minutos`}
-          data-parte="minutos"
-          aria-label={`${etiqueta}, minutos`}
-          value={partes.minutos}
-          className={`${estilos.parte} ${estilos.parteMinutos}`}
-          placeholder="MM"
-        />
+          <input
+            {...comunes}
+            ref={horasRef}
+            id={`${id}-horas`}
+            data-parte="horas"
+            aria-label={`${etiqueta}, horas`}
+            value={partes.horas}
+            className={`${estilos.parte} ${estilos.parteHoras}`}
+            placeholder="HH"
+          />
+          <span
+            className={estilos.separador}
+            aria-hidden="true"
+            // Tocar los dos puntos no saca del campo: lleva a los minutos.
+            onMouseDown={(e) => {
+              e.preventDefault()
+              minutosRef.current?.focus()
+            }}
+          >
+            :
+          </span>
+          <input
+            {...comunes}
+            ref={minutosRef}
+            id={`${id}-minutos`}
+            data-parte="minutos"
+            aria-label={`${etiqueta}, minutos`}
+            value={partes.minutos}
+            className={`${estilos.parte} ${estilos.parteMinutos}`}
+            placeholder="MM"
+          />
+        </div>
+        {sufijo && (
+          <span id={`${id}-sufijo`} className={estilos.sufijoTiempo}>
+            {sufijo}
+          </span>
+        )}
       </div>
       {palabras && (
         <span id={`${id}-valor`} className={estilos.soloLector}>

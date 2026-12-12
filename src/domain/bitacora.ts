@@ -1,7 +1,7 @@
 /**
  * Bitácora de horas de pilotos (Fase 9.3a, ADR-0019). Reglas decididas por Darío el 12-dic-2026.
  *
- * - Un renglón por FECHA (hora Colombia) y AERONAVE. Los vuelos del renglón van por hora y las
+ * - Un renglón por FECHA (la reportada en el vuelo) y AERONAVE. Los vuelos del renglón van por hora y las
  *   ETAPAS se encadenan («SKGY - SKPE - SKGY»); si un vuelo no sale de donde llegó el anterior,
  *   se separa con « / » («SKGY - SKPE / SKAR - SKGY»).
  * - Columna según el cargo en ese vuelo: copiloto → COPILOTO; piloto → AUTÓNOMO.
@@ -9,6 +9,8 @@
  *   18:00 y 06:00 hora Colombia, aunque el vuelo cruce la medianoche. La noche se descuenta
  *   primero del visual y, si no alcanza, de instrumentos. La noche va completa aunque visual +
  *   instrumentos no alcancen (decisión de Darío).
+ * - Las horas de un vuelo reportado en UTC se pasan a hora Colombia (UTC − 5 h, ADR-0020) para la
+ *   noche y el orden: el mismo vuelo reportado en COL o en UTC da la misma bitácora.
  * - TIEMPO TOTAL = tiempo total del reporte (encendido a apagado).
  * - SIMULADOR y ESCUELA quedan en 0: la app aún no registra simulador ni vuelos de escuela.
  * - Vuelos sin hora de despegue o aterrizaje (importados): cuentan sin noche y quedan «por
@@ -22,6 +24,11 @@
 import { esFechaValida, partesDeFecha } from './horas'
 import { PLANTILLA_BITACORA, type ColumnaDeHorasDeBitacora } from './plantillas'
 import { finDelMes, NOMBRES_DE_MES } from './reportesAerocivil'
+import {
+  horaEnColombia,
+  minutosEnColombiaDesdeLaFecha,
+  type ReferenciaHoraria,
+} from './referenciaHoraria'
 import { MINUTOS_POR_DIA, parsearHora } from './tiempos'
 
 /** Inicio y fin de la noche, hora Colombia (equivale a 23:00–11:00 UTC). Único lugar. */
@@ -78,7 +85,7 @@ export interface AeronaveDeBitacora {
   hp: number | null
 }
 
-/** Vuelo tal como lo necesita la bitácora. Horas "HH:MM" hora Colombia, o null. */
+/** Vuelo tal como lo necesita la bitácora. Horas "HH:MM" tal como se reportaron, o null. */
 export interface VueloDeBitacora {
   id: string
   fecha: string
@@ -90,6 +97,8 @@ export interface VueloDeBitacora {
   horaEncendido: string | null
   horaDespegue: string | null
   horaAterrizaje: string | null
+  /** En qué referencia están las tres horas (COL o UTC). */
+  referencia: ReferenciaHoraria
   tiempoTotalMin: number
   tiempoVisualMin: number | null
   tiempoInstrumentosMin: number | null
@@ -186,10 +195,18 @@ export function repartirCondiciones(
   }
 }
 
+/** Minutos nocturnos del vuelo con sus horas pasadas a hora Colombia (null si falta una hora). */
+function nocheDelVuelo(v: VueloDeBitacora): number | null {
+  return minutosNocturnos(
+    horaEnColombia(v.horaDespegue, v.referencia),
+    horaEnColombia(v.horaAterrizaje, v.referencia),
+  )
+}
+
 /** Horas de un vuelo en las columnas del cargo que tuvo el tripulante. */
 export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): HorasDeBitacora {
   const horas = horasEnCero()
-  const noche = minutosNocturnos(vuelo.horaDespegue, vuelo.horaAterrizaje) ?? 0
+  const noche = nocheDelVuelo(vuelo) ?? 0
   const r = repartirCondiciones(vuelo.tiempoVisualMin ?? 0, vuelo.tiempoInstrumentosMin ?? 0, noche)
   if (vuelo.pilotoId === tripulanteId) {
     horas.autonomoDia = r.dia
@@ -204,9 +221,22 @@ export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): Hor
   return horas
 }
 
-/** Orden de los vuelos de un mismo día: por hora (encendido o, si falta, despegue). */
-function claveDeHora(v: VueloDeBitacora): string {
-  return `${v.horaEncendido ?? v.horaDespegue ?? '99:99'}|${v.id}`
+/** Hora del vuelo para ordenar (encendido o, si falta, despegue), en hora Colombia. */
+function minutoDeOrden(v: VueloDeBitacora): number {
+  return (
+    minutosEnColombiaDesdeLaFecha(v.horaEncendido, v.referencia) ??
+    minutosEnColombiaDesdeLaFecha(v.horaDespegue, v.referencia) ??
+    Number.POSITIVE_INFINITY
+  )
+}
+
+/** Orden por fecha reportada y, dentro de ella, por hora Colombia; sin hora, al final. */
+function compararPorFechaYHora(a: VueloDeBitacora, b: VueloDeBitacora): number {
+  const porFecha = a.fecha.localeCompare(b.fecha)
+  if (porFecha !== 0) return porFecha
+  const ma = minutoDeOrden(a)
+  const mb = minutoDeOrden(b)
+  return ma === mb ? a.id.localeCompare(b.id) : ma < mb ? -1 : 1
 }
 
 /** Etapas encadenadas de vuelos ya ordenados por hora. */
@@ -227,9 +257,7 @@ export function renglonesDeBitacora(
   vuelos: readonly VueloDeBitacora[],
   tripulanteId: string,
 ): RenglonDeBitacora[] {
-  const ordenados = [...vuelos].sort(
-    (a, b) => a.fecha.localeCompare(b.fecha) || claveDeHora(a).localeCompare(claveDeHora(b)),
-  )
+  const ordenados = [...vuelos].sort(compararPorFechaYHora)
   const grupos = new Map<string, VueloDeBitacora[]>()
   for (const v of ordenados) {
     const clave = `${v.fecha}|${v.aeronave.id}`
@@ -294,8 +322,8 @@ export function bitacoraDelPiloto(e: EntradaDeBitacora): Bitacora {
   const total = renglones.reduce((s, r) => sumarHoras(s, r.horas), horasEnCero())
 
   const porVerificar = [...anteriores, ...delPeriodo]
-    .filter((v) => minutosNocturnos(v.horaDespegue, v.horaAterrizaje) === null)
-    .sort((a, b) => a.fecha.localeCompare(b.fecha) || claveDeHora(a).localeCompare(claveDeHora(b)))
+    .filter((v) => nocheDelVuelo(v) === null)
+    .sort(compararPorFechaYHora)
     .map((v) => ({
       id: v.id,
       fecha: v.fecha,

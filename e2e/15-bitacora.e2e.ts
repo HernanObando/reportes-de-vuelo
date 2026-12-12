@@ -4,11 +4,14 @@
  *   V1  02/03  Ana piloto  despegue 08:10–12:50  visual 04:00 + instrumentos 01:00  total 05:00
  *   V2  05/03  Ana piloto  despegue 23:40–00:50  sin visual ni instrumentos (noche 01:10)  total 01:30
  *   V6  12/03  PRUEBA Piloto  despegue 09:05–09:55  sin visual ni instrumentos  total 01:00
+ * y uno que registra esta prueba, reportado en UTC (ADR-0020):
+ *   V7  25/03  Ana piloto  despegue 23:30–01:00 UTC (= 18:30–20:00 COL)  visual 01:30  total 01:50
+ *       → toda la noche: Noche 01:30, como si se hubiera reportado en hora Colombia.
  * La prueba cambia solo datos E2E: la aeronave HKE2E1 (marca, clase y tipo) y las horas previas de
  * E2E-Ana Piloto, que la limpieza borra con la ficha (en cascada). Del piloto PRUEBA solo se lee.
  */
 import { expect, type Locator } from '@playwright/test'
-import { AERONAVES, MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
+import { AERONAVES, AEROPUERTOS, MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
 import { textosDelLibro } from './apoyo/documentos.ts'
 import { comoRol, descargar, dialogo, esperarAviso, llenarTiempo, test } from './apoyo/pruebas.ts'
 
@@ -56,12 +59,50 @@ test.describe('director', () => {
     await esperarAviso(page, 'Horas previas guardadas.')
   })
 
+  test('V7: un vuelo fuera de Colombia sugiere UTC y se guarda con su referencia', async ({
+    page,
+  }) => {
+    await page.goto('/vuelo')
+    await page.getByLabel('Fecha', { exact: true }).fill('2031-03-25')
+    await page.getByLabel('Aeronave', { exact: true }).selectOption({ label: MATRICULA })
+    await page.getByLabel('Tipo de vuelo').selectOption({ label: 'Ferry' })
+    await page.getByLabel('Hoja N°').fill('9107')
+    const referencia = page.getByLabel('Horas reportadas en')
+    await expect(referencia).toHaveValue('COL')
+    await page.getByLabel('Origen').fill(AEROPUERTOS.b.codigo)
+    await page.getByLabel('Destino').fill(AEROPUERTOS.a.codigo)
+    // QQE… no empieza por «SK»: se sugiere UTC y cada hora lo indica.
+    await expect(referencia).toHaveValue('UTC')
+    await page.getByLabel('Piloto', { exact: true }).selectOption({ label: ANA })
+    await llenarTiempo(page, 'Hora encendido', '23:20')
+    await llenarTiempo(page, 'Hora apagado', '01:10')
+    await llenarTiempo(page, 'Hora despegue', '23:30')
+    await llenarTiempo(page, 'Hora aterrizaje', '01:00')
+    await llenarTiempo(page, 'Tiempo visual (HH:MM)', '01:30')
+    await expect(page.getByLabel('Hora despegue, horas')).toHaveAccessibleDescription(/UTC/)
+    await page.getByRole('button', { name: 'Guardar reporte' }).click()
+    // Si la propuesta de programación dejó a Ana en LIBRE ese día, se confirma.
+    const confirmar = dialogo(page, 'Revisa antes de guardar').getByRole('button', {
+      name: 'Guardar de todos modos',
+    })
+    const aviso = page.getByText('Vuelo registrado correctamente.')
+    await expect(confirmar.or(aviso)).toBeVisible()
+    if (await confirmar.isVisible()) await confirmar.click()
+    await esperarAviso(page, 'Vuelo registrado correctamente.')
+
+    await page.goto('/historial')
+    await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
+    await page.getByRole('link', { name: /Ver vuelo del 25\/03\/2031/ }).click()
+    await expect(page.getByText('UTC (Z)')).toBeVisible()
+    await expect(page.getByText('23:30 UTC')).toBeVisible()
+  })
+
   test('bitácora de Ana en Horas: renglones, totales y Excel', async ({ page }) => {
     await page.goto('/horas')
     await page.getByLabel('Tripulante').selectOption({ label: ANA })
     await page.getByLabel('Mes de la bitácora').fill(MES_E2E)
     const tabla = page.getByRole('table', { name: `Bitácora de ${ANA}, marzo de 2031` })
-    await expect(tabla.getByRole('row')).toHaveCount(3)
+    await expect(tabla.getByRole('row')).toHaveCount(4)
     expect(await renglones(tabla)).toEqual([
       [
         '02/03/2031',
@@ -76,6 +117,7 @@ test.describe('director', () => {
         '05:00',
       ],
       ['05/03/2031', `${MATRICULA} · ${TIPO}`, 'QQEB - QQED', '', '', '', '', '01:10', '', '01:30'],
+      ['25/03/2031', `${MATRICULA} · ${TIPO}`, 'QQEB - QQEA', '', '', '', '', '01:30', '', '01:50'],
     ])
     await expect(page.getByText(/Vuelos por verificar/)).toHaveCount(0)
 
@@ -85,10 +127,10 @@ test.describe('director', () => {
       /04:00\s*100:00\s*104:00/,
     )
     await expect(totales.getByRole('row', { name: /^Autónomo · Noche/ })).toContainText(
-      /01:10\s*00:00\s*01:10/,
+      /02:40\s*00:00\s*02:40/,
     )
     await expect(totales.getByRole('row', { name: /^Tiempo total/ })).toContainText(
-      /06:30\s*120:00\s*126:30/,
+      /08:20\s*120:00\s*128:20/,
     )
 
     const { descarga, datos } = await descargar(page, () =>

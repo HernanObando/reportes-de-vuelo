@@ -11,13 +11,14 @@ import {
   type PeriodoDeBitacora,
   type VueloDeBitacora,
 } from '@/domain/bitacora'
+import { referenciaDe } from '@/domain/referenciaHoraria'
 import { horaDeLaBase } from '@/domain/tiempos'
 import { ErrorDeDatos } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { leerTodas } from './horasService'
 
 const COLUMNAS_VUELO =
-  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_visual_min, tiempo_instrumentos_min'
+  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_despegue, hora_aterrizaje, referencia_horaria, tiempo_total_min, tiempo_visual_min, tiempo_instrumentos_min'
 
 /** Vuelo de la bitácora antes de unirlo con su aeronave. */
 export type VueloSinAeronave = Omit<VueloDeBitacora, 'aeronave'> & { aeronaveId: string }
@@ -50,6 +51,7 @@ async function vuelosComo(
     horaEncendido: hora(v.hora_encendido),
     horaDespegue: hora(v.hora_despegue),
     horaAterrizaje: hora(v.hora_aterrizaje),
+    referencia: referenciaDe(v.referencia_horaria),
     tiempoTotalMin: v.tiempo_total_min,
     tiempoVisualMin: v.tiempo_visual_min,
     tiempoInstrumentosMin: v.tiempo_instrumentos_min,

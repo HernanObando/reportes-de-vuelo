@@ -16,6 +16,7 @@ const vuelo: VueloDelHistorial = {
   horaApagado: '09:30',
   horaDespegue: '',
   horaAterrizaje: '',
+  referenciaHoraria: 'COL',
   tiempoTotalMin: 1500,
   tiempoVueloMin: 80,
   tiempoVisualMin: null,
@@ -46,6 +47,7 @@ it('arma una fila por vuelo, con los tiempos como duración y lo vacío en null'
     Piloto: 'Ana',
     Copiloto: null,
     Despegue: null,
+    Referencia: 'COL',
     'Tiempo total': { duracionMin: 1500 },
     Visual: null,
     Instrumentos: { duracionMin: 20 },
@@ -55,6 +57,19 @@ it('arma una fila por vuelo, con los tiempos como duración y lo vacío en null'
     'Unidad tanqueado': 'gal',
     Remanente: null,
   })
+})
+
+it('la referencia (COL o UTC) va junto a las horas, que quedan tal como se reportaron', () => {
+  const tabla = tablaDelHistorial([{ ...vuelo, referenciaHoraria: 'UTC' }], textos)
+  const i = tabla.columnas.indexOf('Referencia')
+  expect(tabla.columnas.slice(i - 4, i + 1)).toEqual([
+    'Encendido',
+    'Apagado',
+    'Despegue',
+    'Aterrizaje',
+    'Referencia',
+  ])
+  expect(tabla.filas[0].slice(i - 4, i + 1)).toEqual(['08:00', '09:30', null, null, 'UTC'])
 })
 
 it('nombra el archivo con el mes elegido o con la fecha si son todos', () => {

@@ -16,6 +16,7 @@ import {
   formatearTiempoEscrito,
   type ResultadoTiemposVuelo,
 } from '@/domain/tiempos'
+import { referenciaDe } from '@/domain/referenciaHoraria'
 import { MAX_OBSERVACIONES, TIPOS_VUELO, type DatosVuelo, type TipoVuelo } from '../types'
 
 export interface ValoresVuelo {
@@ -34,6 +35,8 @@ export interface ValoresVuelo {
   horaApagado: string
   horaDespegue: string
   horaAterrizaje: string
+  /** 'COL' o 'UTC' (selector «Horas reportadas en»). */
+  referenciaHoraria: string
   tiempoVisual: string
   tiempoInstrumentos: string
   combustibleTipo: string
@@ -64,6 +67,7 @@ export const VALORES_VUELO_VACIOS: ValoresVuelo = {
   horaApagado: '',
   horaDespegue: '',
   horaAterrizaje: '',
+  referenciaHoraria: 'COL',
   tiempoVisual: '',
   tiempoInstrumentos: '',
   combustibleTipo: '',
@@ -209,6 +213,7 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
     horaApagado: hora('horaApagado'),
     horaDespegue: hora('horaDespegue'),
     horaAterrizaje: hora('horaAterrizaje'),
+    referenciaHoraria: referenciaDe(v.referenciaHoraria),
     tiempoTotalMin: tiempos.tiempoTotalMin,
     tiempoVueloMin: tiempos.tiempoVueloMin,
     tiempoVisualMin: v.tiempoVisual.trim() === '' ? null : tiempos.tiempoVisualMin,
@@ -244,6 +249,7 @@ export function valoresDeVuelo(d: DatosVuelo): ValoresVuelo {
     horaApagado: d.horaApagado,
     horaDespegue: d.horaDespegue,
     horaAterrizaje: d.horaAterrizaje,
+    referenciaHoraria: d.referenciaHoraria,
     tiempoVisual: d.tiempoVisualMin === null ? '' : formatearDuracion(d.tiempoVisualMin),
     tiempoInstrumentos:
       d.tiempoInstrumentosMin === null ? '' : formatearDuracion(d.tiempoInstrumentosMin),

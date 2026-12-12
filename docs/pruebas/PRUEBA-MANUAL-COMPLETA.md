@@ -578,6 +578,46 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Esperado: Ve y descarga solo su bitácora, sin selector de tripulante. En Mis Datos ve sus horas previas sin poder cambiarlas.
   - Notas:
 
+### 20. Referencia horaria de los vuelos: COL o UTC (Fase 9.3a)
+
+Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en ADR-0020.
+
+- [ ] Abre Vuelo (registrar) con origen SKAR y destino SKBO.
+  - Esperado: «Horas reportadas en» dice «Hora local Colombia (COL)» y junto a cada hora se ve «COL».
+  - Notas:
+
+- [ ] Cambia el destino a un aeropuerto fuera de Colombia (por ejemplo KMIA).
+  - Esperado: Se cambia solo a «UTC (Z)» y cada hora muestra «UTC». Si vuelves a un destino «SK…», regresa a COL.
+  - Notas:
+
+- [ ] Con destino KMIA, elige a mano «Hora local Colombia (COL)».
+  - Esperado: Se queda en COL aunque cambies el origen, y debajo explica que esos vuelos se reportan normalmente en UTC.
+  - Notas:
+
+- [ ] Registra un vuelo de prueba en UTC (HK900, despegue 23:30 y aterrizaje 01:00, visual 01:30).
+  - Esperado: Se guarda con la fecha que escribiste (no la cambia) y las horas tal como las escribiste.
+  - Notas:
+
+- [ ] Abre ese vuelo en el Historial.
+  - Esperado: El detalle dice «Horas reportadas en: UTC (Z)» y cada hora lleva «UTC» (por ejemplo «23:30 UTC»).
+  - Notas:
+
+- [ ] Edita ese vuelo y cambia solo el número de hoja.
+  - Esperado: La referencia sigue en UTC al abrir y al guardar.
+  - Notas:
+
+- [ ] Exporta el Historial a Excel.
+  - Esperado: Después de «Aterrizaje» hay una columna «Referencia» con COL o UTC en cada vuelo.
+  - Notas:
+
+- [ ] Abre Horas → bitácora del piloto de ese vuelo.
+  - Esperado: 23:30–01:00 UTC es 18:30–20:00 en Colombia: Noche 01:30 y Día vacío, igual que si se hubiera reportado en COL.
+  - Notas:
+
+- [ ] Abre un vuelo viejo (registrado antes de este cambio) o uno importado.
+  - Esperado: Sale como «Hora local Colombia (COL)».
+  - Notas:
+
 ## Al terminar
 
 Pasa a Duvan o a Claude los pasos con ❌ y sus notas (con captura de pantalla si se puede). Los

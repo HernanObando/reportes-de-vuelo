@@ -4,7 +4,8 @@
 - **Fecha:** 2026-12-12
 - **Fase:** 9.3a
 - **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md), [ADR-0003](ADR-0003-reglas-horas.md),
-  [ADR-0007](ADR-0007-panel-y-control-de-horas.md), [ADR-0017](ADR-0017-paridad-fase-9-2b.md)
+  [ADR-0007](ADR-0007-panel-y-control-de-horas.md), [ADR-0017](ADR-0017-paridad-fase-9-2b.md),
+  [ADR-0020](ADR-0020-referencia-horaria-de-los-vuelos.md)
 
 ## Contexto
 
@@ -26,9 +27,10 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
 
 ### Renglones y columnas
 
-4. **Un renglón por fecha (hora de Colombia) y aeronave.** Los vuelos del renglón se ordenan por hora
-   (encendido, o despegue si falta) y las ETAPAS se encadenan: `SKGY - SKPE - SKGY`. Si un vuelo no sale de
-   donde llegó el anterior se separa con `/` (`SKGY - SKPE / SKBO - SKGY`). Otra aeronave el mismo día es
+4. **Un renglón por fecha (la reportada en el vuelo) y aeronave.** Los vuelos del renglón se ordenan por
+   hora Colombia (encendido, o despegue si falta; un vuelo en UTC se pasa a hora Colombia, ADR-0020) y las
+   ETAPAS se encadenan: `SKGY - SKPE - SKGY`. Si un vuelo no sale de donde llegó el anterior se separa con
+   « / » (`SKGY - SKPE / SKBO - SKGY`). Otra aeronave el mismo día es
    otro renglón.
 5. **MARCA, CLASE, TIPO, MARCA MOTOR y H.P.** salen de la aeronave. Se agregan a `aeronaves` las columnas
    `marca`, `clase` (`Bimo` o `Mono`), `tipo`, `marca_motor` y `hp` (todas opcionales) y se editan en
@@ -40,6 +42,8 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
    - **NOCHE** = minutos de vuelo (despegue a aterrizaje) entre las **18:00 y las 06:00** hora de Colombia,
      también al cruzar la medianoche. Los dos límites son constantes en un solo lugar
      (`INICIO_DE_LA_NOCHE` y `FIN_DE_LA_NOCHE` en `src/domain/bitacora.ts`).
+   - Un vuelo reportado en **UTC** se pasa antes a hora Colombia (UTC − 5 h): la noche es 23:00–11:00
+     UTC y el mismo vuelo reportado en COL o en UTC da la misma bitácora (ADR-0020).
    - Los minutos nocturnos se descuentan primero del visual y luego de instrumentos.
    - **Noche completa** (decisión de Darío): NOCHE lleva todos los minutos nocturnos aunque visual +
      instrumentos no los cubran (por ejemplo, un vuelo sin visual ni instrumentos registrados).

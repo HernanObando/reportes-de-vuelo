@@ -92,6 +92,25 @@
   user-select: none;
 }
 
+/* Referencia de la hora (COL o UTC), a la derecha de la casilla. */
+.filaTiempo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filaTiempo > .tiempo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sufijoTiempo {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-neutro-texto);
+  user-select: none;
+}
+
 .soloLector {
   position: absolute;
   width: 1px;

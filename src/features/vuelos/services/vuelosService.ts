@@ -8,6 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
 import type { TipoCombustible, UnidadCombustible } from '@/domain/combustible'
+import { referenciaDe } from '@/domain/referenciaHoraria'
 import { horaDeLaBase } from '@/domain/tiempos'
 import { aErrorDeDatos, exigirFila, type MotivoError } from '@/lib/errores'
 import type { DiaProgramado, HorasPrevias } from '@/domain/avisosVuelo'
@@ -78,6 +79,7 @@ function aFilaVuelo(d: DatosVuelo) {
     hora_apagado: d.horaApagado,
     hora_despegue: d.horaDespegue,
     hora_aterrizaje: d.horaAterrizaje,
+    referencia_horaria: d.referenciaHoraria,
     tiempo_total_min: d.tiempoTotalMin,
     tiempo_vuelo_min: d.tiempoVueloMin,
     tiempo_visual_min: d.tiempoVisualMin,
@@ -206,7 +208,7 @@ type FilaVuelo = Tables<'vuelos'>
 
 const TIPOS: readonly TipoVuelo[] = ['ferry', 'survey', 'test_flight', 'entrenamiento', 'otro']
 const COLUMNAS_VUELO =
-  'id, fecha, aeronave_id, piloto_id, copiloto_id, operador, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, numero_hoja, combustible_tipo, combustible_tanqueado, combustible_tanqueado_unidad, combustible_total, combustible_total_unidad, combustible_remanente, combustible_remanente_unidad, observaciones, fuente_importacion'
+  'id, fecha, aeronave_id, piloto_id, copiloto_id, operador, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, referencia_horaria, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, numero_hoja, combustible_tipo, combustible_tanqueado, combustible_tanqueado_unidad, combustible_total, combustible_total_unidad, combustible_remanente, combustible_remanente_unidad, observaciones, fuente_importacion'
 
 function cantidad(valor: number | null, unidad: string | null) {
   return valor === null
@@ -235,6 +237,7 @@ function deFilaVuelo(f: FilaVuelo): VueloGuardado {
     horaApagado: horaDeLaBase(f.hora_apagado),
     horaDespegue: horaDeLaBase(f.hora_despegue),
     horaAterrizaje: horaDeLaBase(f.hora_aterrizaje),
+    referenciaHoraria: referenciaDe(f.referencia_horaria),
     tiempoTotalMin: f.tiempo_total_min,
     tiempoVueloMin: f.tiempo_vuelo_min,
     tiempoVisualMin: f.tiempo_visual_min,

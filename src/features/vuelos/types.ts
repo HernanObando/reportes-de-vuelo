@@ -2,6 +2,7 @@
 // readCond, cbRead y TIPOS del prototipo (docs/legacy/reportes_vuelo.html). ADR-0006.
 import type { VueloOriginal } from '@/domain/avisosVuelo'
 import type { DatosCombustible } from '@/domain/combustible'
+import type { ReferenciaHoraria } from '@/domain/referenciaHoraria'
 
 /** Valores de vuelos.tipo_vuelo (CHECK de la tabla). */
 export type TipoVuelo = 'ferry' | 'survey' | 'test_flight' | 'entrenamiento' | 'otro'
@@ -43,11 +44,13 @@ export interface DatosVuelo {
   operador: string | null
   origen: string
   destino: string
-  /** "HH:MM" de 24 h. */
+  /** "HH:MM" de 24 h, tal como se reportaron, en `referenciaHoraria`. */
   horaEncendido: string
   horaApagado: string
   horaDespegue: string
   horaAterrizaje: string
+  /** COL (hora local Colombia) o UTC (ADR-0020). */
+  referenciaHoraria: ReferenciaHoraria
   tiempoTotalMin: number
   tiempoVueloMin: number
   tiempoVisualMin: number | null

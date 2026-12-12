@@ -954,6 +954,7 @@ export type Database = {
           operador: string | null
           origen: string
           piloto_id: string
+          referencia_horaria: string
           tiempo_instrumentos_min: number | null
           tiempo_total_min: number
           tiempo_visual_min: number | null
@@ -991,6 +992,7 @@ export type Database = {
           operador?: string | null
           origen: string
           piloto_id: string
+          referencia_horaria?: string
           tiempo_instrumentos_min?: number | null
           tiempo_total_min?: number
           tiempo_visual_min?: number | null
@@ -1027,6 +1029,7 @@ export type Database = {
           operador?: string | null
           origen?: string
           piloto_id?: string
+          referencia_horaria?: string
           tiempo_instrumentos_min?: number | null
           tiempo_total_min?: number
           tiempo_visual_min?: number | null

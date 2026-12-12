@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { NOMBRE_DE_REFERENCIA } from '@/domain/referenciaHoraria'
 import { formatearDuracion } from '@/domain/tiempos'
 import { useAeronaves } from '@/features/mantenimiento'
 import { useAvisos } from '@/shared/hooks/useAvisos'
@@ -19,7 +20,7 @@ import { useDirectorioTripulacion } from '../hooks/useDirectorioTripulacion'
 import { useEliminarVuelo, useUrlDeAdjunto } from '../hooks/useMutacionesVuelo'
 import { useAdjuntosDeVuelo, useVuelo } from '../hooks/useVuelos'
 import type { AdjuntoDeVuelo } from '../types'
-import { etiquetaTipoVuelo, textoCombustible, textoCondiciones } from './formato'
+import { etiquetaTipoVuelo, horaConReferencia, textoCombustible, textoCondiciones } from './formato'
 import estilos from './vuelos.module.css'
 
 interface DetalleVueloPageProps {
@@ -162,10 +163,15 @@ export function DetalleVueloPage({ rutaLista, puedeGestionar }: DetalleVueloPage
 
       <Tarjeta titulo="Tiempos">
         <dl className={estilos.datos}>
-          <Dato etiqueta="Encendido">{v.horaEncendido || '—'}</Dato>
-          <Dato etiqueta="Apagado">{v.horaApagado || '—'}</Dato>
-          <Dato etiqueta="Despegue">{v.horaDespegue || '—'}</Dato>
-          <Dato etiqueta="Aterrizaje">{v.horaAterrizaje || '—'}</Dato>
+          <Dato etiqueta="Horas reportadas en">{NOMBRE_DE_REFERENCIA[v.referenciaHoraria]}</Dato>
+          <Dato etiqueta="Encendido">
+            {horaConReferencia(v.horaEncendido, v.referenciaHoraria)}
+          </Dato>
+          <Dato etiqueta="Apagado">{horaConReferencia(v.horaApagado, v.referenciaHoraria)}</Dato>
+          <Dato etiqueta="Despegue">{horaConReferencia(v.horaDespegue, v.referenciaHoraria)}</Dato>
+          <Dato etiqueta="Aterrizaje">
+            {horaConReferencia(v.horaAterrizaje, v.referenciaHoraria)}
+          </Dato>
           <Dato etiqueta="Tiempo total">{formatearDuracion(v.tiempoTotalMin)}</Dato>
           <Dato etiqueta="Tiempo de vuelo">{formatearDuracion(v.tiempoVueloMin)}</Dato>
           <Dato etiqueta="Visual e instrumentos">{textoCondiciones(v)}</Dato>

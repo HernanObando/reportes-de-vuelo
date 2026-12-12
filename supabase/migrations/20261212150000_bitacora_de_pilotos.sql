@@ -1,6 +1,6 @@
 -- Fase 9.3a — Bitácora de horas de pilotos (ADR-0019). Solo agrega: columnas nuevas en aeronaves
--- (todas opcionales) y una tabla nueva con las horas previas de cada piloto o copiloto. No borra
--- ni cambia columnas existentes.
+-- (todas opcionales), la referencia horaria de cada vuelo (COL o UTC) y una tabla nueva con las
+-- horas previas de cada piloto o copiloto. No borra ni cambia columnas existentes.
 --
 -- Pendiente de aprobación de Darío: primero `supabase db push --dry-run`, después aplicar.
 
@@ -14,7 +14,15 @@ alter table public.aeronaves
   add column marca_motor text check (char_length(marca_motor) <= 60),
   add column hp integer check (hp > 0);
 
--- 2. Horas previas del piloto: lo que trae su bitácora en papel hasta la fecha de corte, por
+-- 2. Referencia horaria del vuelo (ADR-0020): los vuelos nacionales se reportan en hora local de
+--    Colombia (COL) y los internacionales o fuera del país en UTC. Las horas se guardan tal como se
+--    reportan; la app las pasa a hora Colombia (UTC − 5 h) donde necesita la hora del día. Los
+--    vuelos que ya existen quedan en COL (valor por defecto); la importación también carga COL.
+alter table public.vuelos
+  add column referencia_horaria text not null default 'COL'
+    check (referencia_horaria in ('COL', 'UTC'));
+
+-- 3. Horas previas del piloto: lo que trae su bitácora en papel hasta la fecha de corte, por
 --    columna de la bitácora. Todas opcionales (0 por defecto). Los vuelos de la app en la fecha
 --    de corte o antes no se suman en la bitácora: ya están en estas horas.
 create table public.horas_previas_tripulante (

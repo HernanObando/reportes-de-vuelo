@@ -511,3 +511,84 @@ describe('Registrar vuelo: carga', () => {
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
 })
+
+describe('Registrar vuelo: referencia horaria (COL o UTC)', () => {
+  const referencia = () => screen.getByLabelText('Horas reportadas en')
+  // La marca va a la derecha de la casilla y forma parte de la descripción de la hora.
+  const marcaDe = (etiqueta: string) =>
+    screen.getByRole('group', { name: etiqueta }).parentElement as HTMLElement
+  const HORAS = ['Hora encendido', 'Hora apagado', 'Hora despegue', 'Hora aterrizaje']
+
+  it('por defecto COL, con «COL» junto a cada hora; un aeropuerto fuera de Colombia sugiere UTC', async () => {
+    renderizar()
+    await llenarVuelo()
+    expect(referencia()).toHaveValue('COL')
+    expect(
+      within(referencia())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Hora local Colombia (COL)', 'UTC (Z)'])
+    for (const h of HORAS) expect(marcaDe(h)).toHaveTextContent('COL')
+    expect(screen.getByLabelText('Hora encendido, horas')).toHaveAccessibleDescription(/COL/)
+
+    elegirAeropuerto('Destino', 'KMIA')
+    expect(referencia()).toHaveValue('UTC')
+    for (const h of HORAS) expect(marcaDe(h)).toHaveTextContent('UTC')
+    elegirAeropuerto('Origen', 'SKBO')
+    expect(referencia()).toHaveValue('UTC')
+    // Si se corrige a un destino nacional, vuelve a COL (no se había elegido a mano).
+    elegirAeropuerto('Destino', 'SKAR')
+    expect(referencia()).toHaveValue('COL')
+    elegirAeropuerto('Origen', 'MPTO')
+
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    const [fila] = controlSimulado.filas('vuelos')
+    // Las horas se guardan tal como se escribieron, con su referencia.
+    expect(fila).toMatchObject({
+      origen: 'MPTO',
+      hora_encendido: '23:30',
+      hora_aterrizaje: '00:55',
+      referencia_horaria: 'UTC',
+      tiempo_total_min: 90,
+    })
+    // El formulario limpio vuelve a COL.
+    await waitFor(() => expect(referencia()).toHaveValue('COL'))
+  })
+
+  it('lo elegido a mano se respeta; si no coincide con la ruta, se explica', async () => {
+    renderizar()
+    await llenarVuelo()
+    elegirAeropuerto('Destino', 'KMIA')
+    expect(referencia()).toHaveValue('UTC')
+    fireEvent.change(referencia(), { target: { value: 'COL' } })
+    elegirAeropuerto('Origen', 'MPTO')
+    expect(referencia()).toHaveValue('COL')
+    expect(
+      screen.getByText(
+        'El origen o el destino está fuera de Colombia: esos vuelos se reportan normalmente en UTC.',
+      ),
+    ).toBeInTheDocument()
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({ referencia_horaria: 'COL' })
+  })
+
+  it('un vuelo nacional puede reportarse en UTC si se elige', async () => {
+    renderizar()
+    await llenarVuelo()
+    expect(
+      screen.getByText(
+        'Vuelos nacionales en hora local Colombia; internacionales o fuera del país en UTC.',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.change(referencia(), { target: { value: 'UTC' } })
+    expect(marcaDe('Hora despegue')).toHaveTextContent('UTC')
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      origen: 'SKAR',
+      referencia_horaria: 'UTC',
+    })
+  })
+})

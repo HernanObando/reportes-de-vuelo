@@ -25,6 +25,7 @@ import {
   type HorasDeBitacora,
   type VueloDeBitacora,
 } from './bitacora'
+import { formatearHora, MINUTOS_POR_DIA, parsearHora } from './tiempos'
 
 const YO = 'trip-1'
 const OTRO = 'trip-2'
@@ -62,6 +63,7 @@ function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
     horaEncendido: '08:00',
     horaDespegue: '08:10',
     horaAterrizaje: '09:10',
+    referencia: 'COL',
     tiempoTotalMin: 80,
     tiempoVisualMin: 60,
     tiempoInstrumentosMin: 0,
@@ -388,5 +390,112 @@ describe('aeronavesIncompletas', () => {
       YO,
     )
     expect(aeronavesIncompletas(renglones)).toEqual(['HK7000', 'HK8000', 'HK9000'])
+  })
+})
+
+describe('referencia horaria (COL o UTC, ADR-0020)', () => {
+  /** El mismo vuelo reportado en UTC: cada hora 5 h más (dando la vuelta al día). */
+  function enUtc(v: VueloDeBitacora): VueloDeBitacora {
+    const mas5 = (h: string | null) =>
+      h === null ? null : formatearHora(((parsearHora(h) as number) + 300) % MINUTOS_POR_DIA)
+    return {
+      ...v,
+      horaEncendido: mas5(v.horaEncendido),
+      horaDespegue: mas5(v.horaDespegue),
+      horaAterrizaje: mas5(v.horaAterrizaje),
+      referencia: 'UTC',
+    }
+  }
+
+  it.each([
+    ['17:30–18:40 (Darío)', '17:20', '17:30', '18:40', 70, 0],
+    ['05:20–06:30 (Darío)', '05:10', '05:20', '06:30', 70, 0],
+    ['cruza la medianoche en COL, no en UTC', '23:30', '23:40', '00:50', 0, 0],
+    ['cruza la medianoche en UTC, no en COL', '18:20', '18:30', '20:00', 50, 20],
+    ['de día', '08:00', '08:10', '09:10', 60, 0],
+  ])(
+    '%s: la misma noche y las mismas horas con las dos referencias',
+    (_, enc, desp, ate, vis, ins) => {
+      const col = vuelo({
+        horaEncendido: enc,
+        horaDespegue: desp,
+        horaAterrizaje: ate,
+        tiempoVisualMin: vis,
+        tiempoInstrumentosMin: ins,
+      })
+      expect(horasDelVuelo(enUtc(col), YO)).toEqual(horasDelVuelo(col, YO))
+    },
+  )
+
+  it('23:00–11:00 UTC es toda la noche (18:00–06:00 COL)', () => {
+    const v = vuelo({ horaDespegue: '23:00', horaAterrizaje: '11:00', referencia: 'UTC' })
+    expect(horasDelVuelo(v, YO).autonomoNoche).toBe(720)
+    const deDia = vuelo({ horaDespegue: '11:00', horaAterrizaje: '23:00', referencia: 'UTC' })
+    expect(horasDelVuelo(deDia, YO).autonomoNoche).toBe(0)
+  })
+
+  it('el mismo vuelo reportado en COL y en UTC da la misma bitácora', () => {
+    const vuelos = [
+      vuelo({ fecha: '2026-11-30', horaDespegue: '17:00', horaAterrizaje: '19:00' }),
+      vuelo({ fecha: '2026-12-10', origen: 'SKGY', destino: 'SKPE' }),
+      vuelo({
+        fecha: '2026-12-10',
+        origen: 'SKPE',
+        destino: 'SKGY',
+        horaEncendido: '17:20',
+        horaDespegue: '17:30',
+        horaAterrizaje: '18:40',
+        tiempoVisualMin: 70,
+      }),
+      vuelo({
+        fecha: '2026-12-11',
+        horaEncendido: '23:30',
+        horaDespegue: '23:40',
+        horaAterrizaje: '00:50',
+        tiempoVisualMin: 0,
+      }),
+      vuelo({ fecha: '2026-12-12', horaDespegue: null, horaAterrizaje: null }),
+    ]
+    const entrada = { tripulanteId: YO, previas: null, desde: '2026-12-01', hasta: '2026-12-31' }
+    const enCol = bitacoraDelPiloto({ ...entrada, vuelos })
+    const enUtcTodos = bitacoraDelPiloto({ ...entrada, vuelos: vuelos.map(enUtc) })
+    const mezclados = bitacoraDelPiloto({
+      ...entrada,
+      vuelos: vuelos.map((v, i) => (i % 2 === 0 ? enUtc(v) : v)),
+    })
+    expect(enUtcTodos).toEqual(enCol)
+    expect(mezclados).toEqual(enCol)
+    expect(enCol.renglones[0].etapas).toBe('SKGY - SKPE - SKGY')
+    expect(enCol.renglones[0].horas.autonomoNoche).toBe(40)
+  })
+
+  it('ordena por hora Colombia: 02:00 UTC (21:00 COL del día anterior) va antes que 08:00 COL', () => {
+    const madrugadaUtc = vuelo({
+      id: 'b-utc',
+      origen: 'KMIA',
+      destino: 'SKBO',
+      horaEncendido: '02:00',
+      horaDespegue: '02:10',
+      horaAterrizaje: '06:30',
+      referencia: 'UTC',
+    })
+    const mananaCol = vuelo({ id: 'a-col', origen: 'SKBO', destino: 'SKRG' })
+    const [renglon] = renglonesDeBitacora([mananaCol, madrugadaUtc], YO)
+    expect(renglon.vueloIds).toEqual(['b-utc', 'a-col'])
+    expect(renglon.etapas).toBe('KMIA - SKBO - SKRG')
+    // La fecha es la reportada: no se cambia al convertir.
+    expect(renglon.fecha).toBe('2026-12-10')
+  })
+
+  it('un vuelo UTC sin despegue también queda por verificar', () => {
+    const v = vuelo({ horaDespegue: null, referencia: 'UTC' })
+    const b = bitacoraDelPiloto({
+      tripulanteId: YO,
+      vuelos: [v],
+      previas: null,
+      desde: '2026-12-01',
+      hasta: '2026-12-31',
+    })
+    expect(b.porVerificar.map((p) => p.id)).toEqual([v.id])
   })
 })

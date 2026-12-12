@@ -1,9 +1,11 @@
 /**
  * Exportación del historial de vuelos a Excel (Fase 9.2b, paridad F3): las mismas columnas
- * de vuelos de «Bases de datos», con los tiempos como duración ([h]:mm). Reglas puras.
+ * de vuelos de «Bases de datos», con los tiempos como duración ([h]:mm) y la referencia de las
+ * horas (COL o UTC, ADR-0020) junto a ellas. Reglas puras.
  */
 import type { DatosCombustible, TipoCombustible } from './combustible'
 import { duracion, type TablaDeDatos } from './exportacion'
+import type { ReferenciaHoraria } from './referenciaHoraria'
 
 export interface VueloDelHistorial {
   fecha: string
@@ -17,6 +19,8 @@ export interface VueloDelHistorial {
   horaApagado: string
   horaDespegue: string
   horaAterrizaje: string
+  /** Referencia de las cuatro horas: COL o UTC (ADR-0020). */
+  referenciaHoraria: ReferenciaHoraria
   tiempoTotalMin: number
   tiempoVueloMin: number
   tiempoVisualMin: number | null
@@ -47,6 +51,7 @@ const COLUMNAS = [
   'Apagado',
   'Despegue',
   'Aterrizaje',
+  'Referencia',
   'Tiempo total',
   'Tiempo de vuelo',
   'Visual',
@@ -83,6 +88,7 @@ export function tablaDelHistorial<T extends VueloDelHistorial>(
       v.horaApagado || null,
       v.horaDespegue || null,
       v.horaAterrizaje || null,
+      v.referenciaHoraria,
       duracion(v.tiempoTotalMin),
       duracion(v.tiempoVueloMin),
       duracion(v.tiempoVisualMin),

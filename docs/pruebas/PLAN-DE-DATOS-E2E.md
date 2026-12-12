@@ -39,7 +39,8 @@ Nunca se edita ni se borra una fila que exista antes de la corrida. Pero cuatro 
 
 La bitácora de pilotos (15-bitacora, Fase 9.3a) **solo lee** la de PRUEBA Piloto y la descarga; no crea ni cambia
 horas previas de tus tripulantes. Solo escribe en datos marcados: marca, clase y tipo de `HKE2E1` y las horas previas de
-`E2E-Ana Piloto`.
+`E2E-Ana Piloto`, y registra un vuelo de Ana reportado en UTC (V7, 25 de marzo de 2031, en `HKE2E1`), que la
+limpieza borra con los demás vuelos de la prueba.
 
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras

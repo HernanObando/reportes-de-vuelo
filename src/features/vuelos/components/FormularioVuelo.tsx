@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { limitesCercanosConVuelo, horasPreviasSinVuelo } from '@/domain/avisosVuelo'
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form'
 import { calcularCombustible } from '@/domain/combustible'
+import {
+  NOMBRE_DE_REFERENCIA,
+  REFERENCIAS_HORARIAS,
+  referenciaSugerida,
+} from '@/domain/referenciaHoraria'
 import { diferenciaMinutos, formatearDuracion, formatearTiempoEscrito } from '@/domain/tiempos'
 import type { Aeropuerto } from '@/features/direccion'
 import type { Aeronave } from '@/features/mantenimiento'
@@ -61,6 +66,11 @@ const UNIDADES = [
 ]
 
 const SIN_ELEGIR = { valor: '', etiqueta: '(Elige)' }
+
+const OPCIONES_REFERENCIA = REFERENCIAS_HORARIAS.map((r) => ({
+  valor: r,
+  etiqueta: NOMBRE_DE_REFERENCIA[r],
+}))
 
 /** Formulario "Registrar vuelo": todos los campos del prototipo, con avisos antes de guardar. */
 export function FormularioVuelo({
@@ -131,12 +141,28 @@ export function FormularioVuelo({
   )
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null)
   const [aQuitar, setAQuitar] = useState<readonly string[]>([])
+  // Mientras no se elija a mano, la referencia sigue al origen y al destino (UTC si alguno no es
+  // «SK…»). Al editar se respeta la guardada.
+  const [referenciaElegida, setReferenciaElegida] = useState(editando)
 
   const original = vuelo && {
     fecha: vuelo.fecha,
     tiempoTotalMin: vuelo.tiempoTotalMin,
     tripulantes: vuelo.copilotoId ? [vuelo.pilotoId, vuelo.copilotoId] : [vuelo.pilotoId],
   }
+
+  const cambiarAeropuerto = (campo: 'origen' | 'destino', codigo: string) => {
+    setValue(campo, codigo, { shouldValidate: formState.isSubmitted })
+    if (referenciaElegida) return
+    const origen = campo === 'origen' ? codigo : v.origen
+    const destino = campo === 'destino' ? codigo : v.destino
+    setValue('referenciaHoraria', referenciaSugerida(origen, destino))
+  }
+  const sufijoHora = v.referenciaHoraria === 'UTC' ? 'UTC' : 'COL'
+  const ayudaReferencia =
+    referenciaSugerida(v.origen, v.destino) === 'UTC' && v.referenciaHoraria !== 'UTC'
+      ? 'El origen o el destino está fuera de Colombia: esos vuelos se reportan normalmente en UTC.'
+      : 'Vuelos nacionales en hora local Colombia; internacionales o fuera del país en UTC.'
 
   const nombreDe = (id: string) => tripulacion.find((t) => t.id === id)?.nombre ?? 'Tripulante'
 
@@ -218,6 +244,7 @@ export function FormularioVuelo({
       })
       setArchivos([])
       setRechazados([])
+      setReferenciaElegida(false)
     } catch (e) {
       setPendiente(null)
       setErrorGuardar(mensajeDeError(e))
@@ -316,14 +343,14 @@ export function FormularioVuelo({
           <CampoAeropuerto
             etiqueta="Origen"
             valor={v.origen}
-            alCambiar={(c) => setValue('origen', c, { shouldValidate: formState.isSubmitted })}
+            alCambiar={(c) => cambiarAeropuerto('origen', c)}
             aeropuertos={aeropuertosActivos}
             error={errores.origen}
           />
           <CampoAeropuerto
             etiqueta="Destino"
             valor={v.destino}
-            alCambiar={(c) => setValue('destino', c, { shouldValidate: formState.isSubmitted })}
+            alCambiar={(c) => cambiarAeropuerto('destino', c)}
             aeropuertos={aeropuertosActivos}
             error={errores.destino}
           />
@@ -376,6 +403,14 @@ export function FormularioVuelo({
 
       <Tarjeta titulo="Horas del vuelo (24 h)">
         <div className={estilos.rejilla}>
+          <CampoSeleccion
+            etiqueta="Horas reportadas en"
+            opciones={OPCIONES_REFERENCIA}
+            ayuda={ayudaReferencia}
+            {...register('referenciaHoraria', { onChange: () => setReferenciaElegida(true) })}
+          />
+        </div>
+        <div className={estilos.rejilla}>
           <Controller
             control={control}
             name="horaEncendido"
@@ -384,6 +419,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora encendido"
+                sufijo={sufijoHora}
                 error={errores.horaEncendido}
               />
             )}
@@ -396,6 +432,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora apagado"
+                sufijo={sufijoHora}
                 error={errores.horaApagado}
               />
             )}
@@ -408,6 +445,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora despegue"
+                sufijo={sufijoHora}
                 error={errores.horaDespegue}
               />
             )}
@@ -420,6 +458,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora aterrizaje"
+                sufijo={sufijoHora}
                 error={errores.horaAterrizaje}
               />
             )}

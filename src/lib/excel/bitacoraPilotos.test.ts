@@ -56,6 +56,7 @@ function vuelo(i: number, datos: Partial<VueloDeBitacora>): VueloDeBitacora {
     horaEncendido: '08:00',
     horaDespegue: '08:10',
     horaAterrizaje: '09:10',
+    referencia: 'COL',
     tiempoTotalMin: 80,
     tiempoVisualMin: 60,
     tiempoInstrumentosMin: 0,
