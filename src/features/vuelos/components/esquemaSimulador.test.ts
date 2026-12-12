@@ -44,12 +44,12 @@ describe('validarSesionSimulador', () => {
   })
 
   it('tiempo con formato inválido y equipo demasiado largo', () => {
-    const r = validarSesionSimulador({ ...valido, tiempo: '1:75', equipo: 'X'.repeat(31) }, nuevo)
+    const r = validarSesionSimulador({ ...valido, tiempo: '1:75', equipo: 'X'.repeat(101) }, nuevo)
     expect(r.ok).toBe(false)
     if (!r.ok) {
       expect(r.errores.tiempo).toBeTruthy()
       expect(r.errores.tiempo).not.toBe('Escribe el tiempo de la sesión (HH:MM).')
-      expect(r.errores.equipo).toBe('El tipo de simulador no puede pasar de 30 caracteres.')
+      expect(r.errores.equipo).toBe('El tipo de simulador no puede pasar de 100 caracteres.')
     }
   })
 })

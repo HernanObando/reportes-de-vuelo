@@ -115,8 +115,8 @@ export const MAXIMO_FILAS_API = 1000
 /** Bucket privado de Storage con los certificados de las sesiones de simulador. */
 export const BUCKET_SIMULADOR = 'simulador-certificados'
 
-/** CHECK de sesiones_simulador.equipo (pendiente: migración que lo amplía a 100, sin aplicar). */
-export const MAX_EQUIPO_SIMULADO = 30
+/** CHECK de sesiones_simulador.equipo (migración 20261212180000, aplicada el 12-dic-2026). */
+export const MAX_EQUIPO_SIMULADO = 100
 
 /** Sesión lista para guardar. */
 export interface DatosSesionSimulador {

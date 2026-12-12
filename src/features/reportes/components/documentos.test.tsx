@@ -85,7 +85,7 @@ it('reúne los documentos de vuelos, mantenimiento, certificados y simulador', a
   expect(filas()).toHaveLength(4)
   expect(filas()[0]).toHaveTextContent('02/05/2026VueloSKAR → SKBOHK900Ana Rojas')
   expect(filas()[1]).toHaveTextContent('Servicio realizadoHK901')
-  expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorSimulador C208—Ana Rojas')
+  expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorC208—Ana Rojas')
   expect(filas()[3]).toHaveTextContent('—Certificado de tripulanteCertificado médico')
 })
 

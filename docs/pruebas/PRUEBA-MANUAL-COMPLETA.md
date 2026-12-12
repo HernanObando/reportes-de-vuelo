@@ -597,7 +597,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
 #### Simulador
 
 - [ ] Como director, abre Vuelo y baja hasta «Simulador». Toca «Reportar simulador».
-  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Tipo de simulador (ayuda «Ej.: Simulador estático IFR», hasta 30 caracteres por ahora) y Certificado del simulador (obligatorio).
+  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Tipo de simulador (ayuda «Ej.: Simulador estático IFR», hasta 100 caracteres) y Certificado del simulador (obligatorio).
   - Notas:
 
 - [ ] Toca «Guardar sesión» sin llenar nada.
@@ -621,7 +621,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Abre Dirección → Documentos y filtra por tipo «Simulador».
-  - Esperado: Sale el certificado de la sesión.
+  - Esperado: Sale el certificado de la sesión; su columna de detalle muestra solo el tipo de simulador (ej. «Simulador estático IFR»), sin anteponer «Simulador» otra vez.
   - Notas:
 
 - [ ] Entra como piloto, abre Vuelo → «Reportar simulador».

@@ -141,12 +141,13 @@ El último es el primero reportado en UTC: da lo mismo.
     piloto no (RLS), y entonces el mensaje dice que la sesión quedó sin certificado y que el director lo
     adjunte (la lista la muestra «Sin certificado»).
     - En el formulario el campo se llama **«Tipo de simulador»** (ayuda «Ej.: Simulador estático IFR»). La
-      columna permite 30 caracteres; la migración propuesta
-      `20261212180000_tipo_de_simulador_hasta_100.sql` (solo cambia ese check, a 100) **no está aplicada**:
-      mientras tanto el formulario valida 30.
+      columna permite **100 caracteres** (migración `20261212180000_tipo_de_simulador_hasta_100.sql`,
+      aplicada el 12-dic-2026; amplió el check de 30 a 100, sin cambiar la columna ni sus datos).
 19. El simulador **solo va en la bitácora**: no cuenta en Horas, Control de horas, alertas, fatiga,
     indicadores ni certificados de horas. Sus certificados aparecen en **Documentos** con el tipo
-    **«Simulador»**. La tabla está en `TABLAS_DEL_RESPALDO` y el bucket en la búsqueda de archivos huérfanos.
+    **«Simulador»** y su detalle muestra solo el tipo de simulador (ej. «Simulador estático IFR»), sin
+    anteponer «Simulador» otra vez (decisión de Darío, 12-dic-2026). La tabla está en
+    `TABLAS_DEL_RESPALDO` y el bucket en la búsqueda de archivos huérfanos.
 
 #### Conservación de los certificados de simulador (decisión de Darío, 12-dic-2026)
 
