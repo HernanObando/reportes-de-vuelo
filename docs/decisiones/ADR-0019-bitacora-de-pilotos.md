@@ -122,6 +122,16 @@ El último es el primero reportado en UTC: da lo mismo.
     indicadores ni certificados de horas. Sus certificados aparecen en **Documentos** con el tipo
     **«Simulador»**. La tabla está en `TABLAS_DEL_RESPALDO` y el bucket en la búsqueda de archivos huérfanos.
 
+#### Conservación de los certificados de simulador (decisión de Darío, 12-dic-2026)
+
+- Los certificados de simulador **se conservan**: **no entran** en la alerta automática de retención de 12 meses
+  (ADR-0018); `documentos_archivables` no los incluye.
+- Solo el **director de operaciones** (y el **administrador**) puede eliminarlos, **uno a uno y con
+  confirmación**.
+- Eliminar el certificado **no borra** la sesión de simulador ni sus horas en la bitácora; queda la constancia
+  **«Certificado eliminado por &lt;nombre&gt; el &lt;fecha&gt;»**.
+- Se implementa **al retomar la retención (Fase 9.2d)**. Hoy no cambia código ni SQL.
+
 ### Vuelos por verificar
 
 20. **No se calculan** y salen en «Vuelos por verificar» (con fecha, aeronave, ruta, motivo y enlace al
@@ -148,6 +158,8 @@ El último es el primero reportado en UTC: da lo mismo.
   que renombrarla con una fecha nueva o aplicarla con `--include-all`. Se decide al unir las ramas.
 - **Retención (9.2d):** `adjuntos` tiene ahora un cuarto dueño. La tabla `adjuntos_archivados` de la migración
   de retención solo acepta vuelo, servicio y certificado (`num_nonnulls(...) = 1`): antes de aplicarla hay
-  que agregarle `sesion_simulador_id` y decidir si los certificados de simulador se archivan (ver ADR-0018).
+  que agregarle `sesion_simulador_id`. Decidido (12-dic-2026): los certificados de simulador **no se archivan**
+  con la alerta; solo se eliminan uno a uno, con constancia (ver «Conservación de los certificados de
+  simulador» y ADR-0018).
 - La pantalla lee todos los vuelos del piloto hasta el fin del periodo para calcular TOTAL ANTERIOR. Con
   muchos años de datos convendrá sumar en la base.
