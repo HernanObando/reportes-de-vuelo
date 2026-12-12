@@ -175,6 +175,25 @@ La rama `fase-9.2d-retencion` **no se une a `main`** hasta que:
 Mientras tanto, esta rama **no sirve contra la base actual**: la app y el respaldo consultan tablas y funciones que
 aún no existen.
 
+## Al retomar la rama: fecha nueva y cuarto dueño de adjuntos (nota del 12-dic-2026)
+
+El 12-dic-2026 se aplicó a la base la migración de la bitácora
+`20261212150000_bitacora_de_pilotos.sql` (Fase 9.3a, [ADR-0019](ADR-0019-bitacora-de-pilotos.md)). Esa migración
+agregó un **cuarto dueño** a `public.adjuntos`: la columna `sesion_simulador_id` (certificados de las sesiones de
+simulador, bucket `simulador-certificados`), y reemplazó las restricciones `adjuntos_bucket_check`,
+`adjuntos_un_dueno` y `adjuntos_bucket_y_ruta_coherentes`. El SQL de esta rama **todavía no se toca**; al
+retomarla:
+
+1. **Fecha nueva.** La migración `20261210120000_archivo_de_documentos.sql` tiene una fecha anterior a una que ya
+   está aplicada. Se le pone una fecha nueva, **posterior a `20261212150000`**, para que quede en orden.
+2. **Ajustarla para el cuarto dueño (`sesion_simulador_id`).** Revisar en el SQL todo lo que hoy cuenta tres
+   dueños (`vuelo_id`, `servicio_id`, `certificado_id`): la tabla `adjuntos_archivados` y su
+   `check (num_nonnulls(...) = 1)`, la política de lectura de constancias propias (con
+   `privado.sesion_simulador_es_propia`), `documentos_archivables` y `archivar_documentos`. También los tipos, el
+   dominio, los servicios y las pruebas de retención, y la limpieza E2E.
+3. **Pendiente de Darío:** si los certificados del simulador **se archivan** con la retención como los demás
+   documentos, o quedan fuera. El punto 2 depende de esa decisión.
+
 ## Pruebas
 
 - Unitarias del dominio (`src/domain/retencion.test.ts`, 100 % de cobertura), del servicio con el doble de
