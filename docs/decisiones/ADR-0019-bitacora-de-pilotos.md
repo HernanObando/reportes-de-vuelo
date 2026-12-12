@@ -20,7 +20,7 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
 ### Dónde está
 
 1. La bitácora está en **Horas**: una tabla en pantalla con los renglones y los totales, y el botón
-   **«Bitácora (Excel)»**. El piloto ve y descarga solo la suya; el director y el administrador eligen al
+   **«Descargar bitácora (Excel)»**. El piloto ve y descarga solo la suya; el director y el administrador eligen al
    piloto con el selector «Tripulante» de la misma página.
 2. **«Exportar a Excel» sale de «Mis vuelos»** (reemplaza la decisión 4 de ADR-0017 para el piloto). El
    Historial de Dirección conserva su exportación. «Mis vuelos» indica que la bitácora está en «Horas».
@@ -80,7 +80,14 @@ El último es el primero reportado en UTC: da lo mismo.
 11. TOTAL ANTERIOR de la primera hoja = **horas de la última bitácora** + vuelos y sesiones de simulador de
     la app **después de la fecha de esa bitácora y antes del periodo**. Los de esa fecha o antes no se suman:
     ya están en la bitácora de papel. TOTAL = suma de la hoja; TOTAL ANTERIOR y GRAN TOTAL, por columna.
-12. Formatos: tiempos `HH:MM`, totales de más de 24 h como `[h]:mm` (duración que Excel suma), fechas
+    Si el periodo empieza el día siguiente a la fecha de la última bitácora, TOTAL ANTERIOR de la primera
+    hoja es **exactamente** esas horas. Se escribe en el Excel en todas las columnas (simulador, escuela,
+    copiloto, autónomo y tiempo total). **Sin horas de la última bitácora** se parte de 0 y la pantalla lo
+    avisa: al piloto, «No hay horas de la última bitácora registradas; pídele al director de operaciones que
+    las ingrese.»; al director y al administrador, que se ingresan en la ficha del tripulante (pedido de
+    Darío, 12-dic-2026).
+12. Formatos: tiempos `HH:MM`; en el Excel, horas acumuladas sin tope de 24 h con el formato `[hh]:mm`
+    (muestra `00:30` y también `1275:00`; Excel las suma como duración), fechas
     `DD/MM/AAAA`. En los renglones un tiempo en cero queda en blanco; los totales siempre se escriben.
 13. **Nombre del piloto y periodo** (la plantilla no tiene celda): van en el nombre del archivo
     (`BITACORA_HORAS_<Nombre>_<2026-12>.xlsx` o `..._<desde>_a_<hasta>.xlsx`), en el nombre de la hoja

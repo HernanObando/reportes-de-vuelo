@@ -570,7 +570,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Esperado: Total = suma del mes; Total anterior = horas de la última bitácora + vuelos y simulador después de su fecha y antes del mes; Gran total = la suma de los dos, columna por columna.
   - Notas:
 
-- [ ] Toca «Bitácora (Excel)» y abre el archivo.
+- [ ] Toca «Descargar bitácora (Excel)» y abre el archivo.
   - Esperado: Se llama BITACORA_HORAS_PRUEBA_Piloto_<mes>.xlsx, la hoja lleva el nombre y el mes, tiene el formato de la compañía, las fechas en DD/MM/AAAA y los tiempos en HH:MM. El motor sale en MARCA MOTOR. La vista previa de impresión muestra arriba «Bitácora de horas — PRUEBA Piloto — <mes>».
   - Notas:
 
@@ -583,7 +583,15 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Entra como piloto y abre Horas.
-  - Esperado: Ve y descarga solo su bitácora, sin selector de tripulante. En Mis Datos ve sus horas de la última bitácora sin poder cambiarlas.
+  - Esperado: Ve y descarga solo su bitácora con «Descargar bitácora (Excel)» (mes o rango de fechas), sin selector de tripulante. En Mis Datos ve sus horas de la última bitácora sin poder cambiarlas.
+  - Notas:
+
+- [ ] Como piloto, en Horas elige «Rango de fechas» desde el día siguiente a la fecha de su última bitácora y descarga el Excel.
+  - Esperado: En la primera hoja, la fila TOTAL ANTERIOR trae exactamente las horas de su última bitácora en cada columna (simulador, escuela, copiloto, autónomo y tiempo total), en formato de horas (por ejemplo 1275:00).
+  - Notas:
+
+- [ ] Entra con un piloto que no tenga horas de la última bitácora y abre Horas.
+  - Esperado: Sale «No hay horas de la última bitácora registradas; pídele al director de operaciones que las ingrese.» y el TOTAL ANTERIOR parte de 00:00.
   - Notas:
 
 #### Simulador

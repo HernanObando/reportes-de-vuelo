@@ -123,6 +123,7 @@ export function HorasPage() {
           tripulante={{ id: tripulanteId, nombre }}
           aeronaves={aeronaves.data}
           rutaDeVuelos={esPiloto ? '/mis-vuelos' : '/historial'}
+          esPiloto={esPiloto}
         />
       </>
     )

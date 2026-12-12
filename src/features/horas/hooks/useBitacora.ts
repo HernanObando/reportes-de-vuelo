@@ -21,6 +21,8 @@ import { CLAVES } from './claves'
 /**
  * Bitácora del tripulante para el periodo: sus vuelos y sesiones de simulador hasta el último día
  * del periodo, las horas de su última bitácora y la flota. Con un periodo inválido no consulta nada (`bitacora` queda en null).
+ * `sinHorasPrevias`: el tripulante no tiene horas de la última bitácora registradas (TOTAL ANTERIOR
+ * parte de 0).
  */
 export function useBitacora(
   tripulanteId: string,
@@ -56,6 +58,7 @@ export function useBitacora(
 
   return {
     bitacora,
+    sinHorasPrevias: previas.data === null,
     cargando: hasta !== null && (vuelos.isPending || previas.isPending),
     error: vuelos.error ?? previas.error,
     reintentar: () => {

@@ -395,6 +395,38 @@ describe('bitacoraDelPiloto', () => {
     expect(b.porVerificar).toEqual([])
   })
 
+  it('si el periodo empieza el día siguiente a la última bitácora, TOTAL ANTERIOR de la primera hoja = esas horas', () => {
+    // Doce días con vuelo en el periodo (dos hojas) y uno y una sesión en la fecha de la bitácora.
+    const delPeriodo = Array.from({ length: 12 }, (_, i) =>
+      vuelo({ id: `p-${i}`, fecha: `2026-12-${String(i + 1).padStart(2, '0')}` }),
+    )
+    const b = bitacoraDelPiloto({
+      tripulanteId: YO,
+      vuelos: [vuelo({ id: 'en-el-corte', fecha: '2026-11-30' }), ...delPeriodo],
+      sesiones: [sesion({ fecha: '2026-11-30', tiempoMin: 500 })],
+      previas,
+      desde: '2026-12-01',
+      hasta: '2026-12-31',
+    })
+    expect(b.totalAnterior).toEqual(previas.horas)
+    expect(b.hojas).toHaveLength(2)
+    expect(b.hojas[0].totalAnterior).toEqual(previas.horas)
+    // La segunda hoja arrastra el GRAN TOTAL de la primera.
+    expect(b.hojas[1].totalAnterior).toEqual(b.hojas[0].granTotal)
+  })
+
+  it('sin última bitácora ni registros anteriores, TOTAL ANTERIOR queda en 0', () => {
+    const b = bitacoraDelPiloto({
+      tripulanteId: YO,
+      vuelos: [vuelo({ fecha: '2026-12-10' })],
+      previas: null,
+      desde: '2026-12-01',
+      hasta: '2026-12-31',
+    })
+    expect(b.totalAnterior).toEqual(horas({}))
+    expect(b.hojas[0].totalAnterior).toEqual(horas({}))
+  })
+
   it('sin última bitácora cuenta todos los vuelos y sesiones anteriores', () => {
     const viejo = vuelo({ fecha: '2020-01-01', pilotoId: OTRO, copilotoId: YO })
     const b = bitacoraDelPiloto({

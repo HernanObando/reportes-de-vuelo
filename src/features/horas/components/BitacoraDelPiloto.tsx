@@ -49,13 +49,26 @@ interface BitacoraDelPilotoProps {
   aeronaves: readonly AeronaveDeBitacora[]
   /** Ruta del detalle de un vuelo: «/historial» (Dirección) o «/mis-vuelos» (piloto). */
   rutaDeVuelos: string
+  /** La ve el propio piloto (cambia el aviso cuando faltan las horas de la última bitácora). */
+  esPiloto?: boolean
 }
+
+export const AVISO_SIN_HORAS_PREVIAS_PILOTO =
+  'No hay horas de la última bitácora registradas; pídele al director de operaciones que las ingrese.'
+export const AVISO_SIN_HORAS_PREVIAS_DIRECCION =
+  'No hay horas de la última bitácora registradas para este tripulante; se ingresan en su ficha («Horas de la última bitácora»).'
 
 /**
  * Bitácora de horas del piloto (Fase 9.3a, ADR-0019): renglones del periodo, TOTAL, TOTAL
- * ANTERIOR y GRAN TOTAL, avisos y el botón «Bitácora (Excel)» con el formato de Darío.
+ * ANTERIOR y GRAN TOTAL, avisos y el botón «Descargar bitácora (Excel)» con el formato de Darío.
+ * Sin horas de la última bitácora, TOTAL ANTERIOR parte de 0 y se avisa en pantalla.
  */
-export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: BitacoraDelPilotoProps) {
+export function BitacoraDelPiloto({
+  tripulante,
+  aeronaves,
+  rutaDeVuelos,
+  esPiloto = false,
+}: BitacoraDelPilotoProps) {
   const hoy = useHoy()
   const [tipo, setTipo] = useState<PeriodoDeBitacora['tipo']>('mes')
   const [mes, setMes] = useState(hoy.slice(0, 7))
@@ -64,7 +77,11 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
   const periodo: PeriodoDeBitacora =
     tipo === 'mes' ? { tipo, anioMes: mes } : { tipo, desde, hasta }
   const errorPeriodo = errorDelPeriodo(periodo)
-  const { bitacora, cargando, error, reintentar } = useBitacora(tripulante.id, periodo, aeronaves)
+  const { bitacora, sinHorasPrevias, cargando, error, reintentar } = useBitacora(
+    tripulante.id,
+    periodo,
+    aeronaves,
+  )
   const descargar = useDescargarBitacora()
 
   async function descargarExcel() {
@@ -86,6 +103,11 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
     const incompletas = aeronavesIncompletas(bitacora.renglones)
     contenido = (
       <>
+        {sinHorasPrevias && (
+          <p role="status" className={estilos.nota}>
+            {esPiloto ? AVISO_SIN_HORAS_PREVIAS_PILOTO : AVISO_SIN_HORAS_PREVIAS_DIRECCION}
+          </p>
+        )}
         {bitacora.porVerificar.length > 0 && (
           <div role="alert" className={estilos.nota}>
             <p>
@@ -198,7 +220,7 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
           textoCargando="Generando…"
           onClick={() => void descargarExcel()}
         >
-          Bitácora (Excel)
+          Descargar bitácora (Excel)
         </Boton>
       }
     >

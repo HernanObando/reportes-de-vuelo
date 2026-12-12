@@ -99,10 +99,26 @@ const vuelos: VueloDeBitacora[] = [
 const sesiones: SesionDeSimulador[] = [
   { id: 's-1', tripulanteId: YO, fecha: '2026-12-03', equipo: 'C208', tiempoMin: 120 },
 ]
-// Horas de la última bitácora en papel (30-nov-2026), con el tiempo total tal como aparece en ella.
+// Horas de la última bitácora en papel (30-nov-2026), una por columna, con el tiempo total tal como
+// aparece en ella (la suma de las casillas de vuelo: 1275:00). El periodo empieza el día siguiente,
+// así que el TOTAL ANTERIOR de la primera hoja son exactamente estas horas.
 const previas = {
   fechaCorte: '2026-11-30',
-  horas: { ...horasEnCero(), simulador: 600, autonomoDia: 74_970, tiempoTotal: 75_000 },
+  horas: {
+    ...horasEnCero(),
+    simulador: 600,
+    escuelaDobleComando: 3000,
+    escuelaSolo: 1200,
+    escuelaNoche: 300,
+    escuelaInstrumentosSim: 600,
+    copilotoDia: 24_000,
+    copilotoNoche: 3000,
+    copilotoInstrumentos: 1800,
+    autonomoDia: 36_000,
+    autonomoNoche: 4200,
+    autonomoInstrumentos: 2400,
+    tiempoTotal: 76_500,
+  },
 }
 const periodo: PeriodoDeBitacora = { tipo: 'mes', anioMes: '2026-12' }
 const bitacora = bitacoraDelPiloto({
@@ -190,8 +206,8 @@ describe('bitácora de horas de pilotos', () => {
     const segunda = excel.getWorksheet('PRUEBA Piloto 2026-12 (2)')!
     const [h1, h2] = bitacora.hojas
     expect(minutosDe(primera.getCell('X14').value)).toBe(h1.total.tiempoTotal)
-    expect(minutosDe(primera.getCell('X15').value)).toBe(75_000)
-    expect(minutosDe(primera.getCell('X16').value)).toBe(75_000 + h1.total.tiempoTotal)
+    expect(minutosDe(primera.getCell('X15').value)).toBe(76_500)
+    expect(minutosDe(primera.getCell('X16').value)).toBe(76_500 + h1.total.tiempoTotal)
     // El simulador suma en su columna y no en el tiempo total.
     expect(minutosDe(primera.getCell('M14').value)).toBe(120)
     expect(minutosDe(primera.getCell('M15').value)).toBe(600)
@@ -204,6 +220,31 @@ describe('bitácora de horas de pilotos', () => {
     // La segunda hoja trae 4 renglones; el resto queda vacío.
     expect(segunda.getCell('A7').value).toBeNull()
     expect(segunda.getCell('X7').value).toBeNull()
+  })
+
+  it('TOTAL ANTERIOR de la primera hoja = horas de la última bitácora, escritas en cada columna', async () => {
+    const { excel } = await generar()
+    const primera = excel.getWorksheet('PRUEBA Piloto 2026-12')!
+    const columnas = {
+      M: previas.horas.simulador,
+      N: previas.horas.escuelaDobleComando,
+      O: previas.horas.escuelaSolo,
+      P: previas.horas.escuelaNoche,
+      Q: previas.horas.escuelaInstrumentosSim,
+      R: previas.horas.copilotoDia,
+      S: previas.horas.copilotoNoche,
+      T: previas.horas.copilotoInstrumentos,
+      U: previas.horas.autonomoDia,
+      V: previas.horas.autonomoNoche,
+      W: previas.horas.autonomoInstrumentos,
+      X: previas.horas.tiempoTotal,
+    }
+    for (const [columna, minutos] of Object.entries(columnas)) {
+      const celda = primera.getCell(`${columna}15`)
+      expect(minutosDe(celda.value)).toBe(minutos)
+      expect(celda.numFmt).toBe(FORMATO_HORAS_BITACORA)
+    }
+    expect(bitacora.hojas[0].totalAnterior).toEqual(previas.horas)
   })
 
   it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla', async () => {

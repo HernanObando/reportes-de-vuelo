@@ -15,11 +15,13 @@
  * La prueba cambia solo datos E2E: la aeronave HKE2E1 (marca, clase, tipo y motor), las horas de
  * la última bitácora de E2E-Ana Piloto (se borran con la ficha, en cascada) y su sesión de
  * simulador (la limpieza la borra con su certificado antes que la ficha). Del piloto PRUEBA solo
- * se lee: ve el formulario del simulador, pero no guarda nada.
+ * se lee: ve el formulario del simulador, pero no guarda nada; sus horas de la última bitácora son
+ * de Darío: la prueba las lee en Mis Datos y comprueba que el TOTAL ANTERIOR de la primera hoja del
+ * Excel sea exactamente esas horas en un periodo que empieza el día siguiente a su fecha.
  */
 import { expect, type Locator } from '@playwright/test'
 import { AERONAVES, AEROPUERTOS, MES_E2E, TRIPULANTES } from './apoyo/constantes.ts'
-import { textosDelLibro } from './apoyo/documentos.ts'
+import { horasDeLaFila, textosDelLibro } from './apoyo/documentos.ts'
 import {
   comoRol,
   descargar,
@@ -35,6 +37,16 @@ const ANA = TRIPULANTES.ana.nombre
 const TIPO = 'E2E-BE20'
 const MOTOR = 'E2E-PT6A'
 const CERTIFICADO = 'e2e-simulador.pdf'
+
+/** Columnas de horas de la plantilla (SIMULADOR … TIEMPO TOTAL) y fila del TOTAL ANTERIOR. */
+const COLUMNAS_DE_HORAS = ['M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X'] as const
+const FILA_TOTAL_ANTERIOR = 15
+
+/** «DD/MM/AAAA» → el día siguiente en «AAAA-MM-DD». */
+function diaSiguiente(fecha: string): string {
+  const [dia, mes, anio] = fecha.split('/').map(Number)
+  return new Date(Date.UTC(anio, mes - 1, dia + 1)).toISOString().slice(0, 10)
+}
 
 /** Textos de las celdas de cada renglón de datos (sin el encabezado). */
 async function renglones(tabla: Locator): Promise<string[][]> {
@@ -184,7 +196,7 @@ test.describe('director', () => {
     )
 
     const { descarga, datos } = await descargar(page, () =>
-      page.getByRole('button', { name: 'Bitácora (Excel)' }).click(),
+      page.getByRole('button', { name: 'Descargar bitácora (Excel)' }).click(),
     )
     expect(descarga.suggestedFilename()).toBe(`BITACORA_HORAS_E2E_Ana_Piloto_${MES_E2E}.xlsx`)
     const hojas = await textosDelLibro(datos)
@@ -193,6 +205,22 @@ test.describe('director', () => {
     expect(textos).toEqual(expect.arrayContaining(['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR]))
     expect(textos).toEqual(expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', 'C208']))
     expect(textos).toEqual(expect.arrayContaining(['GRAN TOTAL']))
+    // TOTAL ANTERIOR de la primera hoja = horas de su última bitácora (28/02/2031): el periodo
+    // empieza el día siguiente. Autónomo · Día 100:00 y tiempo total 120:00; lo demás 00:00.
+    expect(await horasDeLaFila(datos, FILA_TOTAL_ANTERIOR, COLUMNAS_DE_HORAS)).toEqual([
+      '00:00',
+      '00:00',
+      '00:00',
+      '00:00',
+      '00:00',
+      '00:00',
+      '00:00',
+      '00:00',
+      '100:00',
+      '00:00',
+      '00:00',
+      '120:00',
+    ])
   })
 })
 
@@ -228,15 +256,72 @@ test.describe('piloto', () => {
         name: /^Tiempo total/,
       }),
     ).toContainText(/^Tiempo total\s*01:00/)
-    const { descarga } = await descargar(page, () =>
-      page.getByRole('button', { name: 'Bitácora (Excel)' }).click(),
+    const { descarga, datos } = await descargar(page, () =>
+      page.getByRole('button', { name: 'Descargar bitácora (Excel)' }).click(),
     )
     expect(descarga.suggestedFilename()).toBe(`BITACORA_HORAS_PRUEBA_Piloto_${MES_E2E}.xlsx`)
+    // Solo la suya: su vuelo del 12 y nada de Ana (QQEB - QQED ni su simulador C208).
+    const hojas = await textosDelLibro(datos)
+    expect([...hojas.keys()]).toEqual([`PRUEBA Piloto ${MES_E2E}`])
+    const textos = hojas.get(`PRUEBA Piloto ${MES_E2E}`) ?? []
+    expect(textos).toContain('QQEA - QQEB')
+    expect(textos).not.toContain('QQEB - QQED')
+    expect(textos).not.toContain('C208')
 
     await page.goto('/mis-datos')
     const seccion = page.getByRole('region', { name: 'Horas de la última bitácora' })
     await expect(seccion).toBeVisible()
     await expect(seccion.getByRole('button')).toHaveCount(0)
+  })
+
+  test('TOTAL ANTERIOR de la primera hoja = sus horas de la última bitácora', async ({ page }) => {
+    // Lo que ve en Mis Datos (solo lectura): fecha y las 12 columnas en el orden del formato.
+    await page.goto('/mis-datos')
+    const seccion = page.getByRole('region', { name: 'Horas de la última bitácora' })
+    const vacia = seccion.getByText(/Sin horas de la última bitácora registradas/)
+    const datosPrevios = seccion.locator('dd')
+    await expect(vacia.or(datosPrevios.first())).toBeVisible()
+    const sinHoras = (await vacia.count()) > 0
+    const [fecha, ...previas] = sinHoras
+      ? ['', ...COLUMNAS_DE_HORAS.map(() => '00:00')]
+      : (await datosPrevios.allTextContents()).map((t) => t.trim())
+    expect(previas).toHaveLength(COLUMNAS_DE_HORAS.length)
+
+    await page.goto('/horas')
+    if (sinHoras) {
+      await expect(
+        page.getByText(
+          'No hay horas de la última bitácora registradas; pídele al director de operaciones que las ingrese.',
+        ),
+      ).toBeVisible()
+    }
+    // Con fecha: un periodo que empieza el día siguiente (TOTAL ANTERIOR = exactamente esas horas).
+    // Sin horas o sin fecha se usa el mes E2E y se compara con la columna «Total anterior».
+    const conFecha = /^\d\d\/\d\d\/\d{4}$/.test(fecha)
+    if (conFecha) {
+      const desde = diaSiguiente(fecha)
+      await page.getByLabel('Periodo de la bitácora').selectOption('rango')
+      await page.getByLabel('Hasta').fill(desde)
+      await page.getByLabel('Desde').fill(desde)
+    } else {
+      await page.getByLabel('Mes de la bitácora').fill(MES_E2E)
+    }
+    const totales = page.getByRole('table', { name: 'Totales de la bitácora' })
+    await expect(totales.getByRole('row')).toHaveCount(1 + COLUMNAS_DE_HORAS.length)
+    const enPantalla: string[] = []
+    for (let i = 1; i <= COLUMNAS_DE_HORAS.length; i++) {
+      enPantalla.push(
+        (await totales.getByRole('row').nth(i).getByRole('cell').nth(1).innerText()).trim(),
+      )
+    }
+    if (conFecha || sinHoras) expect(enPantalla).toEqual(previas)
+
+    const { datos } = await descargar(page, () =>
+      page.getByRole('button', { name: 'Descargar bitácora (Excel)' }).click(),
+    )
+    const enElExcel = await horasDeLaFila(datos, FILA_TOTAL_ANTERIOR, COLUMNAS_DE_HORAS)
+    expect(enElExcel).toEqual(enPantalla)
+    if (conFecha || sinHoras) expect(enElExcel).toEqual(previas)
   })
 
   test('en Vuelo puede reportar simulador solo para sí mismo (no se guarda nada)', async ({

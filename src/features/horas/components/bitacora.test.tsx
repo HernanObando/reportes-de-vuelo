@@ -10,6 +10,10 @@ import {
   type FilaSimulada,
   type RolPrueba,
 } from '@/test/supabaseSimulado'
+import {
+  AVISO_SIN_HORAS_PREVIAS_DIRECCION,
+  AVISO_SIN_HORAS_PREVIAS_PILOTO,
+} from './BitacoraDelPiloto'
 import { HorasPage } from './HorasPage'
 
 vi.mock('@/lib/supabase', async () => ({
@@ -79,7 +83,33 @@ const SESIONES: FilaSimulada[] = [
   // Antes del periodo, después de la última bitácora: TOTAL ANTERIOR del simulador.
   { id: 's-0', tripulante_id: 't-ana', fecha: '2026-11-27', equipo: 'PA31', tiempo_min: 30 },
 ]
-function sembrar() {
+/** Fila de horas_previas_tripulante: todas las columnas en 0 salvo las indicadas. */
+function filaPrevias(id: string, tripulanteId: string, fechaCorte: string, extra: FilaSimulada) {
+  return {
+    id,
+    tripulante_id: tripulanteId,
+    fecha_corte: fechaCorte,
+    ...Object.fromEntries(
+      [
+        'copiloto_dia_min',
+        'copiloto_noche_min',
+        'copiloto_instrumentos_min',
+        'autonomo_dia_min',
+        'autonomo_noche_min',
+        'autonomo_instrumentos_min',
+        'simulador_min',
+        'escuela_doble_comando_min',
+        'escuela_solo_min',
+        'escuela_noche_min',
+        'escuela_instrumentos_sim_min',
+        'tiempo_total_min',
+      ].map((c) => [c, 0]),
+    ),
+    ...extra,
+  }
+}
+
+function sembrar(otrasPrevias: FilaSimulada[] = []) {
   controlSimulado.sembrar('tripulantes_directorio', [
     { id: 't-piloto', nombre: 'Prueba Piloto', cargo: 'piloto', activo: true },
     { id: 't-ana', nombre: 'Ana Rojas', cargo: 'piloto', activo: true },
@@ -102,32 +132,16 @@ function sembrar() {
   controlSimulado.sembrar('vuelos', VUELOS)
   controlSimulado.sembrar('sesiones_simulador', SESIONES)
   controlSimulado.sembrar('horas_previas_tripulante', [
-    {
-      id: 'hp-1',
-      tripulante_id: 't-ana',
-      fecha_corte: '2026-11-25',
-      ...Object.fromEntries(
-        [
-          'copiloto_dia_min',
-          'copiloto_noche_min',
-          'copiloto_instrumentos_min',
-          'autonomo_noche_min',
-          'autonomo_instrumentos_min',
-          'simulador_min',
-          'escuela_doble_comando_min',
-          'escuela_solo_min',
-          'escuela_noche_min',
-          'escuela_instrumentos_sim_min',
-        ].map((c) => [c, 0]),
-      ),
+    filaPrevias('hp-1', 't-ana', '2026-11-25', {
       autonomo_dia_min: 6000,
       tiempo_total_min: 75_000,
-    },
+    }),
+    ...otrasPrevias,
   ])
 }
 
-function renderizar(ruta: string, rol: RolPrueba = 'director') {
-  sembrar()
+function renderizar(ruta: string, rol: RolPrueba = 'director', otrasPrevias: FilaSimulada[] = []) {
+  sembrar(otrasPrevias)
   controlSimulado.conSesion(rol)
   const router = createMemoryRouter(
     [{ path: '/', element: <Outlet />, children: [{ path: 'horas', element: <HorasPage /> }] }],
@@ -152,6 +166,15 @@ async function elegirDiciembre() {
     target: { value: '2026-12' },
   })
   return screen.findByRole('region', { name: /^Bitácora de .*, diciembre de 2026$/ })
+}
+
+/** Lo que recibió el generador del Excel en la última descarga. */
+function libroGenerado() {
+  const [, datos] = simulado.generarLibroBitacora.mock.calls.at(-1) as unknown as [
+    ArrayBuffer,
+    { piloto: string; periodo: PeriodoDeBitacora; bitacora: Bitacora },
+  ]
+  return datos
 }
 
 const filas = (region: HTMLElement) => within(region).getAllByRole('row').slice(1)
@@ -223,10 +246,10 @@ describe('Horas: bitácora del piloto', () => {
     expect(screen.getByText(/Aeronaves sin marca, clase o tipo: HK901/)).toBeInTheDocument()
   })
 
-  it('«Bitácora (Excel)» genera el libro con la plantilla y lo descarga', async () => {
+  it('«Descargar bitácora (Excel)» genera el libro con la plantilla y lo descarga', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     await elegirDiciembre()
-    fireEvent.click(screen.getByRole('button', { name: 'Bitácora (Excel)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
     await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
     const [, datos] = simulado.generarLibroBitacora.mock.calls[0] as unknown as [
       ArrayBuffer,
@@ -246,7 +269,7 @@ describe('Horas: bitácora del piloto', () => {
     simulado.generarLibroBitacora.mockRejectedValueOnce(new Error('plantilla dañada'))
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     await elegirDiciembre()
-    fireEvent.click(screen.getByRole('button', { name: 'Bitácora (Excel)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
     expect(await screen.findByText(/No se pudo generar la bitácora/)).toBeInTheDocument()
     expect(simulado.descargarArchivo).not.toHaveBeenCalled()
   })
@@ -262,7 +285,7 @@ describe('Horas: bitácora del piloto', () => {
     expect(
       await screen.findByText('La fecha «Desde» no puede ser posterior a «Hasta».'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Bitácora (Excel)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-10' } })
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-11' } })
     const tabla = await screen.findByRole('region', {
@@ -289,5 +312,70 @@ describe('Horas: bitácora del piloto', () => {
     ])
     fireEvent.change(screen.getByLabelText('Mes de la bitácora'), { target: { value: '2026-10' } })
     expect(await screen.findByText('Sin vuelos ni simulador en el periodo.')).toBeInTheDocument()
+  })
+
+  it('el piloto descarga solo su bitácora; sin horas de la última bitácora, TOTAL ANTERIOR en 0 y lo avisa', async () => {
+    renderizar('/horas?fecha=2026-12-20', 'piloto')
+    await elegirDiciembre()
+    expect(screen.getByRole('status')).toHaveTextContent(AVISO_SIN_HORAS_PREVIAS_PILOTO)
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
+    await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
+    const { piloto, bitacora } = libroGenerado()
+    expect(piloto).toBe('Prueba Piloto')
+    // Solo su vuelo del 15 de diciembre; nada de Ana ni de Beto.
+    expect(
+      bitacora.renglones.flatMap((r) => (r.tipo === 'vuelo' ? r.vueloIds : [r.sesionId])),
+    ).toEqual(['v-5'])
+    expect(Object.values(bitacora.hojas[0].totalAnterior).every((m) => m === 0)).toBe(true)
+    expect(simulado.descargarArchivo).toHaveBeenCalledWith(
+      'BITACORA_HORAS_Prueba_Piloto_2026-12.xlsx',
+      expect.any(Uint8Array),
+      expect.stringContaining('spreadsheetml'),
+    )
+  })
+
+  it('el piloto con horas de la última bitácora al 30/11: TOTAL ANTERIOR de la primera hoja = esas horas', async () => {
+    renderizar('/horas?fecha=2026-12-20', 'piloto', [
+      filaPrevias('hp-2', 't-piloto', '2026-11-30', {
+        simulador_min: 600,
+        escuela_doble_comando_min: 3000,
+        escuela_solo_min: 1200,
+        escuela_noche_min: 300,
+        escuela_instrumentos_sim_min: 600,
+        copiloto_dia_min: 24_000,
+        copiloto_noche_min: 3000,
+        copiloto_instrumentos_min: 1800,
+        autonomo_dia_min: 36_000,
+        autonomo_noche_min: 4200,
+        autonomo_instrumentos_min: 2400,
+        tiempo_total_min: 76_500,
+      }),
+    ])
+    await elegirDiciembre()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    const totales = screen.getByRole('region', { name: 'Totales de la bitácora' })
+    const tiempoTotal = within(totales).getByRole('row', { name: /^Tiempo total/ })
+    expect(textos(tiempoTotal)).toEqual(['01:20', '1275:00', '1276:20'])
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
+    await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
+    expect(libroGenerado().bitacora.hojas[0].totalAnterior).toEqual({
+      simulador: 600,
+      escuelaDobleComando: 3000,
+      escuelaSolo: 1200,
+      escuelaNoche: 300,
+      escuelaInstrumentosSim: 600,
+      copilotoDia: 24_000,
+      copilotoNoche: 3000,
+      copilotoInstrumentos: 1800,
+      autonomoDia: 36_000,
+      autonomoNoche: 4200,
+      autonomoInstrumentos: 2400,
+      tiempoTotal: 76_500,
+    })
+  })
+
+  it('el director ve el aviso cuando el tripulante no tiene horas de la última bitácora', async () => {
+    renderizar('/horas?tripulante=t-beto&fecha=2026-12-20')
+    expect(await screen.findByText(AVISO_SIN_HORAS_PREVIAS_DIRECCION)).toBeInTheDocument()
   })
 })
