@@ -257,7 +257,7 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
   - Notas:
 
 - [ ] Como piloto, abre Mis vuelos.
-  - Esperado: Solo ve sus vuelos y no puede editar ni eliminar.
+  - Esperado: Solo ve sus vuelos y no puede editar ni eliminar. No hay «Exportar a Excel»: el texto de arriba dice que su bitácora está en «Horas».
   - Notas:
 
 ### 8. Horas y Control de horas
@@ -527,11 +527,55 @@ Con los datos de prueba (tripulantes PRUEBA y HK900/HK901), en un mes de prueba.
   - Notas:
 
 - [ ] Entra como piloto.
-  - Esperado: No tiene Dirección ni Documentos. En «Mis vuelos», «Exportar a Excel» descarga solo sus vuelos, con los filtros elegidos.
+  - Esperado: No tiene Dirección ni Documentos. En «Mis vuelos» ya no hay «Exportar a Excel» (desde la Fase 9.3a la bitácora está en «Horas», paso 19).
   - Notas:
 
 - [ ] iPad o iPhone: revisa el Tablero y Documentos.
   - Esperado: Se pueden usar (las tablas se desplazan de lado dentro de su recuadro).
+  - Notas:
+
+### 19. Bitácora de horas de pilotos (Fase 9.3a)
+
+Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en ADR-0019.
+
+- [ ] Como director, abre Mantenimiento y edita una aeronave de prueba (HK900).
+  - Esperado: Hay campos Marca, Clase (Bimo/Mono), Tipo, Marca del motor y H.P. Los H.P. solo aceptan un número entero. Al guardar y volver a abrir, se ven los datos.
+  - Notas:
+
+- [ ] Abre la ficha de PRUEBA Piloto (Dirección → Tablero de operaciones → su nombre).
+  - Esperado: Sale la tarjeta «Horas previas (bitácora)» con la fecha de corte y 12 campos HH:MM. En un operador no sale.
+  - Notas:
+
+- [ ] Escribe una fecha de corte y algunas horas previas (por ejemplo Autónomo · Día 100:00 y Tiempo total 120:00) y guarda.
+  - Esperado: «Horas previas guardadas.» y al recargar siguen ahí. Una hora mal escrita (10:75) no deja guardar.
+  - Notas:
+
+- [ ] Abre Horas, elige a PRUEBA Piloto y un mes con vuelos suyos después de la fecha de corte.
+  - Esperado: Debajo del panel de horas sale «Bitácora de horas»: un renglón por fecha y aeronave, con las etapas encadenadas (SKAR - SKBO - SKAR) y las horas en su columna (Copiloto o Autónomo, según su papel en cada vuelo).
+  - Notas:
+
+- [ ] Revisa un vuelo que pase de las 18:00 (por ejemplo, despegue 17:30 y aterrizaje 18:40, todo visual).
+  - Esperado: Día 00:30 y Noche 00:40.
+  - Notas:
+
+- [ ] Mira la tabla «Totales de la bitácora».
+  - Esperado: Total = suma del mes; Total anterior = horas previas + vuelos después de la fecha de corte y antes del mes; Gran total = la suma de los dos.
+  - Notas:
+
+- [ ] Toca «Bitácora (Excel)» y abre el archivo.
+  - Esperado: Se llama BITACORA_HORAS_PRUEBA_Piloto_<mes>.xlsx, la hoja lleva el nombre y el mes, tiene el formato de la compañía, las fechas en DD/MM/AAAA y los tiempos en HH:MM. La vista previa de impresión muestra arriba «Bitácora de horas — PRUEBA Piloto — <mes>».
+  - Notas:
+
+- [ ] Elige «Rango de fechas» con más de 11 renglones (si hay datos).
+  - Esperado: El Excel trae varias hojas; en la segunda, TOTAL ANTERIOR es el GRAN TOTAL de la primera.
+  - Notas:
+
+- [ ] Si hay un vuelo importado sin hora de despegue o aterrizaje en el periodo.
+  - Esperado: Sale «Vuelos por verificar» con su fecha, aeronave y ruta; el enlace abre el vuelo para corregirlo.
+  - Notas:
+
+- [ ] Entra como piloto y abre Horas.
+  - Esperado: Ve y descarga solo su bitácora, sin selector de tripulante. En Mis Datos ve sus horas previas sin poder cambiarlas.
   - Notas:
 
 ## Al terminar

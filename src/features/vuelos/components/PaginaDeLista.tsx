@@ -12,7 +12,8 @@ interface PaginaDeListaProps {
   subtitulo?: ReactNode
   rutaBase: string
   conFiltroTripulante: boolean
-  archivoDeExportacion: ArchivoDeExportacion
+  /** Sin él no hay «Exportar a Excel» (Mis vuelos: el piloto usa la bitácora en Horas). */
+  archivoDeExportacion?: ArchivoDeExportacion
 }
 
 /** Carga flota y tripulación y muestra la lista de vuelos con su encabezado. */

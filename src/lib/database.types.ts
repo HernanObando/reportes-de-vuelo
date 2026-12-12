@@ -113,47 +113,62 @@ export type Database = {
       aeronaves: {
         Row: {
           activa: boolean
+          clase: string | null
           created_at: string
           created_by: string | null
           horas_iniciales_min: number
+          hp: number | null
           id: string
           id_legado: string | null
           intervalo_servicio_min: number
+          marca: string | null
+          marca_motor: string | null
           matricula: string
           modelo: string | null
           servicio_base_inicial_min: number
           servicio_base_min: number
+          tipo: string | null
           updated_at: string
           updated_by: string | null
         }
         ComputedFields: never
         Insert: {
           activa?: boolean
+          clase?: string | null
           created_at?: string
           created_by?: string | null
           horas_iniciales_min?: number
+          hp?: number | null
           id?: string
           id_legado?: string | null
           intervalo_servicio_min: number
+          marca?: string | null
+          marca_motor?: string | null
           matricula: string
           modelo?: string | null
           servicio_base_inicial_min?: number
           servicio_base_min?: number
+          tipo?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           activa?: boolean
+          clase?: string | null
           created_at?: string
           created_by?: string | null
           horas_iniciales_min?: number
+          hp?: number | null
           id?: string
           id_legado?: string | null
           intervalo_servicio_min?: number
+          marca?: string | null
+          marca_motor?: string | null
           matricula?: string
           modelo?: string | null
           servicio_base_inicial_min?: number
           servicio_base_min?: number
+          tipo?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -383,6 +398,81 @@ export type Database = {
             foreignKeyName: "horas_importadas_tripulante_id_fkey"
             columns: ["tripulante_id"]
             isOneToOne: false
+            referencedRelation: "tripulantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      horas_previas_tripulante: {
+        Row: {
+          autonomo_dia_min: number
+          autonomo_instrumentos_min: number
+          autonomo_noche_min: number
+          copiloto_dia_min: number
+          copiloto_instrumentos_min: number
+          copiloto_noche_min: number
+          created_at: string
+          created_by: string | null
+          escuela_doble_comando_min: number
+          escuela_instrumentos_sim_min: number
+          escuela_noche_min: number
+          escuela_solo_min: number
+          fecha_corte: string | null
+          id: string
+          simulador_min: number
+          tiempo_total_min: number
+          tripulante_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          autonomo_dia_min?: number
+          autonomo_instrumentos_min?: number
+          autonomo_noche_min?: number
+          copiloto_dia_min?: number
+          copiloto_instrumentos_min?: number
+          copiloto_noche_min?: number
+          created_at?: string
+          created_by?: string | null
+          escuela_doble_comando_min?: number
+          escuela_instrumentos_sim_min?: number
+          escuela_noche_min?: number
+          escuela_solo_min?: number
+          fecha_corte?: string | null
+          id?: string
+          simulador_min?: number
+          tiempo_total_min?: number
+          tripulante_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          autonomo_dia_min?: number
+          autonomo_instrumentos_min?: number
+          autonomo_noche_min?: number
+          copiloto_dia_min?: number
+          copiloto_instrumentos_min?: number
+          copiloto_noche_min?: number
+          created_at?: string
+          created_by?: string | null
+          escuela_doble_comando_min?: number
+          escuela_instrumentos_sim_min?: number
+          escuela_noche_min?: number
+          escuela_solo_min?: number
+          fecha_corte?: string | null
+          id?: string
+          simulador_min?: number
+          tiempo_total_min?: number
+          tripulante_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "horas_previas_tripulante_tripulante_id_fkey"
+            columns: ["tripulante_id"]
+            isOneToOne: true
             referencedRelation: "tripulantes"
             referencedColumns: ["id"]
           },

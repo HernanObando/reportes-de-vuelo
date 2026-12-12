@@ -17,12 +17,14 @@ import {
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { useDatosDeHoras } from '../hooks/useDatosDeHoras'
 import { useTripulantesDeHoras } from '../hooks/useTripulantesDeHoras'
+import { BitacoraDelPiloto } from './BitacoraDelPiloto'
 import { PanelDeHoras } from './PanelDeHoras'
 import estilos from './horas.module.css'
 
 /**
  * Horas (/horas). El piloto ve solo las suyas; el director y el admin eligen un piloto o
- * copiloto. Desde el control de horas se llega con ?tripulante=<id>&fecha=<AAAA-MM-DD>.
+ * copiloto. Desde el control de horas se llega con ?tripulante=<id>&fecha=<AAAA-MM-DD>. Debajo del
+ * panel va la bitácora de horas del tripulante elegido (Fase 9.3a, ADR-0019).
  */
 export function HorasPage() {
   const { perfil } = useSesion()
@@ -108,12 +110,21 @@ export function HorasPage() {
     contenido = <EstadoVacio titulo="No hay pilotos ni copilotos activos" />
   } else {
     contenido = (
-      <PanelDeHoras
-        tripulante={{ id: tripulanteId, nombre }}
-        referencia={referencia}
-        datos={datos.data}
-        matriculas={matriculas}
-      />
+      <>
+        <PanelDeHoras
+          tripulante={{ id: tripulanteId, nombre }}
+          referencia={referencia}
+          datos={datos.data}
+          matriculas={matriculas}
+        />
+        <BitacoraDelPiloto
+          // Otro tripulante: la bitácora empieza de nuevo con el mes actual.
+          key={tripulanteId}
+          tripulante={{ id: tripulanteId, nombre }}
+          aeronaves={aeronaves.data}
+          rutaDeVuelos={esPiloto ? '/mis-vuelos' : '/historial'}
+        />
+      </>
     )
   }
 

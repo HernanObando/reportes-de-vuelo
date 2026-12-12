@@ -182,3 +182,85 @@ export const PLANTILLA_PROGRAMACION: MapaProgramacion = {
   },
   tablaDeFestivosDelMes: { primeraFila: 18, ultimaFila: 21, columnaDia: 'B', columnaNombre: 'C' },
 }
+
+// --- Bitácora de horas de pilotos (Fase 9.3a, ADR-0019) ----------------------------------------
+
+/**
+ * Columnas de horas de la bitácora, de izquierda a derecha (M … X). SIMULADOR y ESCUELA DE
+ * ENTRENAMIENTO quedan mapeadas aunque la app aún no registre simulador ni vuelos de escuela.
+ */
+export type ColumnaDeHorasDeBitacora =
+  | 'simulador'
+  | 'escuelaDobleComando'
+  | 'escuelaSolo'
+  | 'escuelaNoche'
+  | 'escuelaInstrumentosSim'
+  | 'copilotoDia'
+  | 'copilotoNoche'
+  | 'copilotoInstrumentos'
+  | 'autonomoDia'
+  | 'autonomoNoche'
+  | 'autonomoInstrumentos'
+  | 'tiempoTotal'
+
+export interface MapaBitacora {
+  /** Archivo en `src/assets/plantillas/` (copia de «Formato Bitacora horas pilotos.xlsx»). */
+  archivo: string
+  /** Única hoja de la plantilla; con más renglones se agregan hojas idénticas. */
+  hoja: string
+  /** Primera fila de datos y cuántos renglones caben en una hoja (filas 3 a 13). */
+  primeraFila: number
+  renglonesPorHoja: number
+  /** Filas de TOTAL, TOTAL ANTERIOR y GRAN TOTAL (las sumas van en las columnas de horas). */
+  filaTotal: number
+  filaTotalAnterior: number
+  filaGranTotal: number
+  /** Celdas de cada renglón. ETAPAS (H:J) y OBSERVACIONES (K:L) están combinadas. */
+  columnas: {
+    fecha: string
+    marca: string
+    clase: string
+    tipo: string
+    matricula: string
+    marcaMotor: string
+    hp: string
+    etapas: string
+    observaciones: string
+  }
+  columnasDeHoras: Record<ColumnaDeHorasDeBitacora, string>
+}
+
+export const PLANTILLA_BITACORA: MapaBitacora = {
+  archivo: 'bitacora-pilotos.xlsx',
+  hoja: 'Hoja1',
+  primeraFila: 3,
+  renglonesPorHoja: 11,
+  filaTotal: 14,
+  filaTotalAnterior: 15,
+  filaGranTotal: 16,
+  columnas: {
+    fecha: 'A',
+    marca: 'B',
+    clase: 'C',
+    tipo: 'D',
+    matricula: 'E',
+    marcaMotor: 'F',
+    hp: 'G',
+    etapas: 'H',
+    observaciones: 'K',
+  },
+  columnasDeHoras: {
+    simulador: 'M',
+    escuelaDobleComando: 'N',
+    escuelaSolo: 'O',
+    escuelaNoche: 'P',
+    escuelaInstrumentosSim: 'Q',
+    copilotoDia: 'R',
+    copilotoNoche: 'S',
+    copilotoInstrumentos: 'T',
+    autonomoDia: 'U',
+    autonomoNoche: 'V',
+    autonomoInstrumentos: 'W',
+    tiempoTotal: 'X',
+  },
+}

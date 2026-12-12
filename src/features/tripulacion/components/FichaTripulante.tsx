@@ -11,6 +11,7 @@ import { ETIQUETA_CARGO, type Tripulante } from '../types'
 import { avisoArchivosSinBorrar } from './formato'
 import { FormularioTripulante } from './FormularioTripulante'
 import { SeccionCertificados } from './SeccionCertificados'
+import { SeccionHorasPrevias } from './SeccionHorasPrevias'
 import { SeccionLicencias } from './SeccionLicencias'
 import { TablaAlertas } from './TablaAlertas'
 import estilos from './tripulacion.module.css'
@@ -149,7 +150,10 @@ interface FichaTripulanteProps {
   alEliminado?: () => void
 }
 
-/** Ficha completa del tripulante: alertas, datos, licencias, certificados y adjuntos. */
+/**
+ * Ficha completa del tripulante: alertas, datos, licencias, certificados y adjuntos; y, para pilotos
+ * y copilotos, las horas previas de la bitácora.
+ */
 export function FichaTripulante({ tripulante, editable, alEliminado }: FichaTripulanteProps) {
   const idNombre = useId()
   const hoy = useHoy()
@@ -173,6 +177,9 @@ export function FichaTripulante({ tripulante, editable, alEliminado }: FichaTrip
       <DatosGenerales tripulante={tripulante} editable={editable} />
       <SeccionLicencias tripulante={tripulante} editable={editable} />
       <SeccionCertificados tripulante={tripulante} hoy={hoy} editable={editable} />
+      {(tripulante.cargo === 'piloto' || tripulante.cargo === 'copiloto') && (
+        <SeccionHorasPrevias tripulanteId={tripulante.id} editable={editable} />
+      )}
       {editable && alEliminado && (
         <EliminarTripulante tripulante={tripulante} alEliminado={alEliminado} />
       )}

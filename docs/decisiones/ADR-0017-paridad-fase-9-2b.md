@@ -31,6 +31,8 @@ F5, F6 y F7; descartó F2 y, por ahora, F4; F8 queda pendiente de Duvan. No hay 
 
 - **Formato de bitácora del piloto:** el archivo de «Mis vuelos» usa por ahora las mismas columnas del
   historial. Darío definirá más adelante un formato propio de bitácora (decisión del 2026-12-08).
+  **Resuelto en [ADR-0019](ADR-0019-bitacora-de-pilotos.md) (Fase 9.3a):** la bitácora está en «Horas» y
+  «Mis vuelos» ya no exporta.
 
 ## Consecuencias
 

@@ -15,6 +15,7 @@ export const TABLAS_DEL_RESPALDO = [
   'perfiles',
   'tripulante_licencias',
   'tripulante_certificados',
+  'horas_previas_tripulante',
   'aeronaves',
   'servicios_mantenimiento',
   'vuelos',

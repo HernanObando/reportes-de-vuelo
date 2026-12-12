@@ -17,7 +17,7 @@ interface RespuestaPagina<T> {
 }
 
 /** Pide páginas de TAMANO_PAGINA_API filas hasta que una venga incompleta. */
-async function leerTodas<T>(
+export async function leerTodas<T>(
   pedir: (desde: number, hasta: number) => PromiseLike<RespuestaPagina<T>>,
 ): Promise<T[]> {
   const filas: T[] = []

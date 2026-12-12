@@ -553,7 +553,45 @@ export class HojaExcel {
   quitarSeleccion(): void {
     for (const v of elementos(this.doc, 'sheetView')) v.removeAttribute('tabSelected')
   }
+
+  /**
+   * Encabezado de impresión centrado (bitácora, Fase 9.3a): no cambia ninguna celda. Reemplaza el
+   * que hubiera. En el código de Excel «&» es especial: se escribe «&&».
+   */
+  encabezadoDeImpresion(texto: string): void {
+    for (const viejo of elementos(this.doc, 'headerFooter')) viejo.remove()
+    const raiz = this.doc.documentElement
+    const headerFooter = this.doc.createElementNS(NS.principal, 'headerFooter')
+    const oddHeader = this.doc.createElementNS(NS.principal, 'oddHeader')
+    oddHeader.textContent = `&C${texto.replace(/&/g, '&&')}`
+    headerFooter.appendChild(oddHeader)
+    // Va después de pageMargins/pageSetup y antes de lo que sigue en el esquema de la hoja.
+    const siguiente = Array.from(raiz.children).find((el) =>
+      DESPUES_DEL_ENCABEZADO.includes(el.localName),
+    )
+    raiz.insertBefore(headerFooter, siguiente ?? null)
+  }
 }
+
+/** Elementos de la hoja que el esquema de Excel pone después de <headerFooter>. */
+const DESPUES_DEL_ENCABEZADO = [
+  'rowBreaks',
+  'colBreaks',
+  'customProperties',
+  'cellWatches',
+  'ignoredErrors',
+  'smartTags',
+  'drawing',
+  'legacyDrawing',
+  'legacyDrawingHF',
+  'drawingHF',
+  'picture',
+  'oleObjects',
+  'controls',
+  'webPublishItems',
+  'tableParts',
+  'extLst',
+]
 
 // --- Libro --------------------------------------------------------------------------------
 
@@ -647,6 +685,15 @@ export class LibroExcel {
     const destino = rel?.getAttribute('Target')
     if (!destino) throw new ErrorDePlantilla(`No se encontró el archivo de la hoja «${nombre}».`)
     return resolverDestino('xl/', destino)
+  }
+
+  /**
+   * Cambia el nombre de una hoja (bitácora: «Hoja1» → «<piloto> <periodo>»). Solo para hojas que
+   * ninguna fórmula ni nombre definido mencione: esas referencias no se reescriben.
+   */
+  renombrarHoja(nombre: string, nuevoNombre: string): void {
+    this.editar('xl/workbook.xml')
+    this.elementoDeHoja(nombre).setAttribute('name', nuevoNombre)
   }
 
   async hoja(nombre: string): Promise<HojaExcel> {

@@ -6,4 +6,6 @@ import { CLAVE_VUELOS } from '@/features/vuelos'
  */
 export const CLAVES = {
   datos: (desde: string, hasta: string) => [...CLAVE_VUELOS, 'horas', desde, hasta] as const,
+  bitacora: (tripulanteId: string, hasta: string) =>
+    [...CLAVE_VUELOS, 'bitacora', tripulanteId, hasta] as const,
 }

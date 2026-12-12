@@ -26,6 +26,7 @@ describe('respaldo', () => {
   it('incluye todas las tablas de datos y no la lista de respaldos', () => {
     expect(TABLAS_DEL_RESPALDO).toContain('vuelos')
     expect(TABLAS_DEL_RESPALDO).toContain('auditoria')
+    expect(TABLAS_DEL_RESPALDO).toContain('horas_previas_tripulante')
     expect(TABLAS_DEL_RESPALDO).not.toContain('respaldos')
   })
 

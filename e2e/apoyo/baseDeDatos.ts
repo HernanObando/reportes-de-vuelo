@@ -371,7 +371,7 @@ export async function limpiarDatosE2E(
   }
 
   // 5. Aeronaves (servicios en cascada) y tripulantes (licencias, certificados, programación y
-  //    horas en cascada).
+  //    horas en cascada, también las horas previas de la bitácora).
   await borrarPorIds(c, 'aeronaves', idsAeronaves, resumen)
   await borrarPorIds(c, 'tripulantes', idsTripulantes, resumen)
 

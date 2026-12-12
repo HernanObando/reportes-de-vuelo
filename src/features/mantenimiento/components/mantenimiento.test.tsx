@@ -215,6 +215,52 @@ describe('Crear, editar y eliminar', () => {
     ])
   })
 
+  it('datos de la bitácora: marca, clase, tipo, motor y H.P. (los H.P. son un entero)', async () => {
+    sembrarFlota()
+    renderizar('director')
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar HK5094' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
+    fireEvent.change(within(dialogo).getByLabelText('Marca'), { target: { value: ' Beechcraft ' } })
+    fireEvent.change(within(dialogo).getByLabelText('Clase'), { target: { value: 'Bimo' } })
+    fireEvent.change(within(dialogo).getByLabelText('Tipo'), { target: { value: 'BE20' } })
+    fireEvent.change(within(dialogo).getByLabelText('Marca del motor'), {
+      target: { value: 'Pratt & Whitney' },
+    })
+    fireEvent.change(within(dialogo).getByLabelText('H.P.'), { target: { value: '850.5' } })
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+    expect(
+      await within(dialogo).findByText('Escribe los H.P. como un número entero, por ejemplo 350.'),
+    ).toBeInTheDocument()
+
+    fireEvent.change(within(dialogo).getByLabelText('H.P.'), { target: { value: '850' } })
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
+      marca: 'Beechcraft',
+      clase: 'Bimo',
+      tipo: 'BE20',
+      marca_motor: 'Pratt & Whitney',
+      hp: 850,
+    })
+
+    // Al volver a abrir, el formulario trae lo guardado; vaciar los deja en null.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar HK5094' }))
+    const otraVez = screen.getByRole('dialog', { name: 'Editar aeronave HK5094' })
+    expect(within(otraVez).getByLabelText('Clase')).toHaveValue('Bimo')
+    expect(within(otraVez).getByLabelText('H.P.')).toHaveValue('850')
+    fireEvent.change(within(otraVez).getByLabelText('Clase'), { target: { value: '' } })
+    fireEvent.change(within(otraVez).getByLabelText('H.P.'), { target: { value: '' } })
+    fireEvent.change(within(otraVez).getByLabelText('Marca'), { target: { value: '' } })
+    fireEvent.click(within(otraVez).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(controlSimulado.filas('aeronaves').find((a) => a.id === 'av-5094')).toMatchObject({
+      marca: null,
+      clase: null,
+      hp: null,
+      tipo: 'BE20',
+    })
+  })
+
   it('director edita las horas: el formulario trae los valores en HH:MM y la tabla se actualiza', async () => {
     sembrarFlota()
     renderizar('director')

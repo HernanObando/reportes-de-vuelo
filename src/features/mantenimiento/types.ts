@@ -1,10 +1,19 @@
 // Tipos del módulo mantenimiento (Fase 3.2): flota de aeronaves.
+import type { ClaseDeAeronave } from '@/domain/bitacora'
 
 /** Aeronave de la flota (tabla aeronaves). Horas en minutos enteros (ADR-0002, decisión 4). */
 export interface Aeronave {
   id: string
   matricula: string
   modelo: string | null
+  /** Características del avión para la bitácora de pilotos (Fase 9.3a, ADR-0019). */
+  marca: string | null
+  clase: ClaseDeAeronave | null
+  /** Tipo de aeronave, p. ej. PA31 o C208. */
+  tipo: string | null
+  marcaMotor: string | null
+  /** Caballos de fuerza (H.P.). */
+  hp: number | null
   /** 3000 (50 h) o 6000 (100 h): CHECK de aeronaves.intervalo_servicio_min. */
   intervaloServicioMin: number
   horasInicialesMin: number
@@ -27,6 +36,14 @@ export interface Aeronave {
 export interface DatosAeronave {
   matricula: string
   modelo: string | null
+  /** Características del avión para la bitácora de pilotos (Fase 9.3a, ADR-0019). */
+  marca: string | null
+  clase: ClaseDeAeronave | null
+  /** Tipo de aeronave, p. ej. PA31 o C208. */
+  tipo: string | null
+  marcaMotor: string | null
+  /** Caballos de fuerza (H.P.). */
+  hp: number | null
   intervaloServicioMin: number
   horasInicialesMin: number
   servicioBaseMin: number

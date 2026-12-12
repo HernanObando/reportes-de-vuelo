@@ -5,10 +5,9 @@ export function MisVuelosPage() {
   return (
     <PaginaDeLista
       titulo="Mis vuelos"
-      subtitulo="Los vuelos en los que participaste, como piloto o copiloto."
+      subtitulo="Los vuelos en los que participaste, como piloto o copiloto. Tu bitácora de horas en Excel está en «Horas»."
       rutaBase="/mis-vuelos"
       conFiltroTripulante={false}
-      archivoDeExportacion="mis-vuelos"
     />
   )
 }
