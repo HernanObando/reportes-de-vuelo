@@ -49,6 +49,7 @@ export type Database = {
           nombre_archivo: string
           ruta: string
           servicio_id: string | null
+          sesion_simulador_id: string | null
           tamano_bytes: number | null
           tipo_mime: string | null
           updated_at: string
@@ -65,6 +66,7 @@ export type Database = {
           nombre_archivo: string
           ruta: string
           servicio_id?: string | null
+          sesion_simulador_id?: string | null
           tamano_bytes?: number | null
           tipo_mime?: string | null
           updated_at?: string
@@ -80,6 +82,7 @@ export type Database = {
           nombre_archivo?: string
           ruta?: string
           servicio_id?: string | null
+          sesion_simulador_id?: string | null
           tamano_bytes?: number | null
           tipo_mime?: string | null
           updated_at?: string
@@ -99,6 +102,13 @@ export type Database = {
             columns: ["servicio_id"]
             isOneToOne: false
             referencedRelation: "servicios_mantenimiento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adjuntos_sesion_simulador_id_fkey"
+            columns: ["sesion_simulador_id"]
+            isOneToOne: false
+            referencedRelation: "sesiones_simulador"
             referencedColumns: ["id"]
           },
           {
@@ -783,6 +793,51 @@ export type Database = {
             columns: ["aeronave_id"]
             isOneToOne: false
             referencedRelation: "aeronaves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sesiones_simulador: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          equipo: string
+          fecha: string
+          id: string
+          tiempo_min: number
+          tripulante_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          equipo: string
+          fecha: string
+          id?: string
+          tiempo_min: number
+          tripulante_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          equipo?: string
+          fecha?: string
+          id?: string
+          tiempo_min?: number
+          tripulante_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sesiones_simulador_tripulante_id_fkey"
+            columns: ["tripulante_id"]
+            isOneToOne: false
+            referencedRelation: "tripulantes"
             referencedColumns: ["id"]
           },
         ]

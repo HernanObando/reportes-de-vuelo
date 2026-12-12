@@ -91,11 +91,12 @@ export interface Documento extends DocumentoFiltrable {
   bucket: string
   ruta: string
   tamanoBytes: number | null
-  /** Qué es: la ruta del vuelo, el tipo de servicio o el tipo de certificado. */
+  /** Qué es: la ruta del vuelo, el tipo de servicio, el de certificado o el equipo simulado. */
   detalle:
     | { clase: 'vuelo'; origen: string; destino: string }
     | { clase: 'mantenimiento'; tipo: string }
     | { clase: 'certificado'; tipo: string; nombreCurso: string | null }
+    | { clase: 'simulador'; equipo: string }
 }
 
 export interface DatosDeDocumentos {

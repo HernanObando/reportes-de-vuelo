@@ -1,13 +1,14 @@
 import {
+  compararRecientesPrimero,
   DIFERENCIA_DE_COLOMBIA_CON_UTC_MIN,
   esReferenciaHoraria,
   horaEnColombia,
+  minutoDeOrdenEnColombia,
   minutosEnColombiaDesdeLaFecha,
   NOMBRE_DE_REFERENCIA,
   REFERENCIA_POR_DEFECTO,
   referenciaDe,
   REFERENCIAS_HORARIAS,
-  referenciaSugerida,
 } from './referenciaHoraria'
 
 describe('referencia horaria', () => {
@@ -63,21 +64,39 @@ describe('minutosEnColombiaDesdeLaFecha (para ordenar)', () => {
   })
 })
 
-describe('referenciaSugerida', () => {
-  it('nacional (SK…): COL', () => {
-    expect(referenciaSugerida('SKGY', 'SKPE')).toBe('COL')
-    expect(referenciaSugerida('skar', ' skbo ')).toBe('COL')
+describe('minutoDeOrdenEnColombia', () => {
+  it('ordena por hora Colombia y deja al final los vuelos sin hora', () => {
+    expect(minutoDeOrdenEnColombia('02:00', 'UTC')).toBe(-180)
+    expect(minutoDeOrdenEnColombia('08:00', 'COL')).toBe(480)
+    expect(minutoDeOrdenEnColombia(null, 'COL')).toBe(Number.POSITIVE_INFINITY)
   })
+})
 
-  it('origen o destino fuera de Colombia: UTC', () => {
-    expect(referenciaSugerida('SKBO', 'KMIA')).toBe('UTC')
-    expect(referenciaSugerida('MPTO', 'SKBO')).toBe('UTC')
-    expect(referenciaSugerida('kmia', '')).toBe('UTC')
-  })
-
-  it('solo cuenta un código OACI completo (4 letras)', () => {
-    expect(referenciaSugerida('', '')).toBe('COL')
-    expect(referenciaSugerida('KMI', 'SKB')).toBe('COL')
-    expect(referenciaSugerida('K1IA', 'SKBO')).toBe('COL')
+describe('compararRecientesPrimero (Historial)', () => {
+  it('fecha descendente y, en el día, hora Colombia descendente; sin hora primero', () => {
+    const v = (id: string, fecha: string, hora: string | null, ref: 'COL' | 'UTC' = 'COL') => ({
+      id,
+      fecha,
+      horaEncendido: hora,
+      referenciaHoraria: ref,
+    })
+    const vuelos = [
+      v('a', '2026-12-10', '08:00'),
+      v('b', '2026-12-10', '12:00', 'UTC'), // 07:00 COL
+      v('c', '2026-12-11', '01:00'),
+      v('d', '2026-12-10', '14:00', 'UTC'), // 09:00 COL
+      v('e', '2026-12-10', null),
+      v('g', '2026-12-10', '08:00'),
+      v('f', '2026-12-10', '08:00'),
+    ]
+    expect([...vuelos].sort(compararRecientesPrimero).map((x) => x.id)).toEqual([
+      'c',
+      'e',
+      'd',
+      'a',
+      'f',
+      'g',
+      'b',
+    ])
   })
 })

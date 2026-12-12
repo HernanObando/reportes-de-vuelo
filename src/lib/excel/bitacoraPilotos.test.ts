@@ -5,6 +5,7 @@ import {
   nombreDeArchivoDeBitacora,
   type AeronaveDeBitacora,
   type PeriodoDeBitacora,
+  type SesionDeSimulador,
   type VueloDeBitacora,
 } from '@/domain/bitacora'
 import { serialDeFecha } from '@/domain/reportesAerocivil'
@@ -40,7 +41,7 @@ const CARAVAN: AeronaveDeBitacora = {
   marca: 'Cessna',
   clase: 'Mono',
   tipo: 'C208',
-  marcaMotor: null,
+  marcaMotor: 'PT6A',
   hp: null,
 }
 
@@ -54,65 +55,60 @@ function vuelo(i: number, datos: Partial<VueloDeBitacora>): VueloDeBitacora {
     origen: 'SKGY',
     destino: 'SKPE',
     horaEncendido: '08:00',
-    horaDespegue: '08:10',
-    horaAterrizaje: '09:10',
+    horaApagado: '09:20',
     referencia: 'COL',
     tiempoTotalMin: 80,
-    tiempoVisualMin: 60,
     tiempoInstrumentosMin: 0,
     ...datos,
   }
 }
 
-// Diciembre de 2026: 13 días con vuelos (más de los 11 renglones de una hoja). El 1 hay ida y
-// vuelta en el Navajo (etapas encadenadas) y otro vuelo en el Caravan como copiloto; el 2 cruza la
-// medianoche (todo noche); el 3 despega 17:30 y aterriza 18:40.
+// Diciembre de 2026: 15 renglones (más de los 11 de una hoja). El 1 hay ida y vuelta en el Navajo
+// (etapas encadenadas) y otro vuelo en el Caravan como copiloto; el 2 cruza la medianoche (todo
+// noche); el 3 un vuelo reportado en UTC (22:20–23:50 Z = 17:20–18:50 COL, instrumentos 00:20) y
+// una sesión de simulador. Todo sale del tiempo total (encendido → apagado).
 const vuelos: VueloDeBitacora[] = [
   vuelo(1, {}),
-  vuelo(2, {
-    origen: 'SKPE',
-    destino: 'SKGY',
-    horaEncendido: '14:00',
-    horaDespegue: '14:10',
-    horaAterrizaje: '15:10',
-  }),
+  vuelo(2, { origen: 'SKPE', destino: 'SKGY', horaEncendido: '14:00', horaApagado: '15:20' }),
   vuelo(3, {
     aeronave: CARAVAN,
     pilotoId: 'p-2',
     copilotoId: YO,
     horaEncendido: '16:00',
-    horaDespegue: '16:10',
-    horaAterrizaje: '17:10',
-    tiempoVisualMin: 40,
+    horaApagado: '17:20',
     tiempoInstrumentosMin: 20,
   }),
   vuelo(4, {
     fecha: '2026-12-02',
     horaEncendido: '23:20',
-    horaDespegue: '23:30',
-    horaAterrizaje: '01:00',
+    horaApagado: '01:10',
     tiempoTotalMin: 110,
-    tiempoVisualMin: 90,
   }),
   vuelo(5, {
     fecha: '2026-12-03',
-    horaEncendido: '17:20',
-    horaDespegue: '17:30',
-    horaAterrizaje: '18:40',
-    tiempoVisualMin: 70,
+    horaEncendido: '22:20',
+    horaApagado: '23:50',
+    referencia: 'UTC',
+    tiempoTotalMin: 90,
+    tiempoInstrumentosMin: 20,
   }),
   ...Array.from({ length: 10 }, (_, i) =>
     vuelo(10 + i, { fecha: `2026-12-${String(10 + i).padStart(2, '0')}` }),
   ),
 ]
+const sesiones: SesionDeSimulador[] = [
+  { id: 's-1', tripulanteId: YO, fecha: '2026-12-03', equipo: 'C208', tiempoMin: 120 },
+]
+// Horas de la última bitácora en papel (30-nov-2026), con el tiempo total tal como aparece en ella.
 const previas = {
   fechaCorte: '2026-11-30',
-  horas: { ...horasEnCero(), autonomoDia: 74_970, tiempoTotal: 75_000 },
+  horas: { ...horasEnCero(), simulador: 600, autonomoDia: 74_970, tiempoTotal: 75_000 },
 }
 const periodo: PeriodoDeBitacora = { tipo: 'mes', anioMes: '2026-12' }
 const bitacora = bitacoraDelPiloto({
   tripulanteId: YO,
   vuelos,
+  sesiones,
   previas,
   desde: '2026-12-01',
   hasta: '2026-12-31',
@@ -135,10 +131,10 @@ const minutosDe = (valor: Parameters<typeof numeroDe>[0]) =>
   Math.round((numeroDe(valor) ?? NaN) * 1440)
 
 describe('bitácora de horas de pilotos', () => {
-  it('con 14 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
+  it('con 15 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
     const { excel, avisos } = await generar()
     expect(avisos).toEqual([])
-    expect(bitacora.renglones).toHaveLength(14)
+    expect(bitacora.renglones).toHaveLength(15)
     expect(excel.worksheets.map((h) => h.name)).toEqual([
       'PRUEBA Piloto 2026-12',
       'PRUEBA Piloto 2026-12 (2)',
@@ -158,20 +154,31 @@ describe('bitácora de horas de pilotos', () => {
       350,
       'SKGY - SKPE - SKGY',
     ])
-    expect(minutosDe(hoja.getCell('U3').value)).toBe(120)
+    expect(minutosDe(hoja.getCell('U3').value)).toBe(160)
     expect(minutosDe(hoja.getCell('X3').value)).toBe(160)
     expect(hoja.getCell('R3').value).toBeNull()
-    // Mismo día, otra aeronave y como copiloto: renglón aparte en COPILOTO.
+    // Mismo día, otra aeronave y como copiloto: renglón aparte en COPILOTO. Motor en MARCA MOTOR.
     expect(hoja.getCell('E4').value).toBe('HK901')
-    expect(hoja.getCell('F4').value).toBeNull()
+    expect(hoja.getCell('F4').value).toBe('PT6A')
     expect(hoja.getCell('G4').value).toBeNull()
-    expect(minutosDe(hoja.getCell('R4').value)).toBe(40)
+    expect(minutosDe(hoja.getCell('R4').value)).toBe(60)
     expect(minutosDe(hoja.getCell('T4').value)).toBe(20)
-    // Cruce de medianoche: 90 min de noche; 17:30 → 18:40: Día 00:30, Noche 00:40.
-    expect(minutosDe(hoja.getCell('V5').value)).toBe(90)
+    expect(minutosDe(hoja.getCell('X4').value)).toBe(80)
+    // Cruce de medianoche: todo noche (encendido 23:20 → apagado 01:10).
+    expect(minutosDe(hoja.getCell('V5').value)).toBe(110)
     expect(hoja.getCell('U5').value).toBeNull()
-    expect(minutosDe(hoja.getCell('U6').value)).toBe(30)
-    expect(minutosDe(hoja.getCell('V6').value)).toBe(40)
+    expect(minutosDe(hoja.getCell('X5').value)).toBe(110)
+    // En UTC (17:20–18:50 COL): Noche 00:50, Instrum 00:20, Día 00:20; X = suma de las casillas.
+    expect(minutosDe(hoja.getCell('U6').value)).toBe(20)
+    expect(minutosDe(hoja.getCell('V6').value)).toBe(50)
+    expect(minutosDe(hoja.getCell('W6').value)).toBe(20)
+    expect(minutosDe(hoja.getCell('X6').value)).toBe(90)
+    // Simulador: su propio renglón con fecha, equipo en TIPO y tiempo en ENTRENADOR; nada más.
+    expect(numeroDe(hoja.getCell('A7').value)).toBe(serialDeFecha('2026-12-03'))
+    expect(hoja.getCell('D7').value).toBe('C208')
+    expect(minutosDe(hoja.getCell('M7').value)).toBe(120)
+    for (const ref of ['B7', 'C7', 'E7', 'F7', 'G7', 'H7', 'U7', 'V7', 'W7', 'X7'])
+      expect(hoja.getCell(ref).value).toBeNull()
     // SIMULADOR, ESCUELA y OBSERVACIONES quedan en blanco.
     for (const ref of ['M3', 'N3', 'O3', 'P3', 'Q3', 'K3'])
       expect(hoja.getCell(ref).value).toBeNull()
@@ -185,13 +192,18 @@ describe('bitácora de horas de pilotos', () => {
     expect(minutosDe(primera.getCell('X14').value)).toBe(h1.total.tiempoTotal)
     expect(minutosDe(primera.getCell('X15').value)).toBe(75_000)
     expect(minutosDe(primera.getCell('X16').value)).toBe(75_000 + h1.total.tiempoTotal)
+    // El simulador suma en su columna y no en el tiempo total.
+    expect(minutosDe(primera.getCell('M14').value)).toBe(120)
+    expect(minutosDe(primera.getCell('M15').value)).toBe(600)
+    expect(minutosDe(primera.getCell('M16').value)).toBe(720)
+    expect(h1.total.tiempoTotal).toBe(80 + 80 + 80 + 110 + 90 + 6 * 80)
     expect(minutosDe(segunda.getCell('X15').value)).toBe(h1.granTotal.tiempoTotal)
     expect(minutosDe(segunda.getCell('X16').value)).toBe(h2.granTotal.tiempoTotal)
     // Las columnas sin horas se escriben 00:00 en los totales.
-    expect(minutosDe(primera.getCell('M14').value)).toBe(0)
-    // La segunda hoja trae 3 renglones; el resto queda vacío.
-    expect(segunda.getCell('A6').value).toBeNull()
-    expect(segunda.getCell('X6').value).toBeNull()
+    expect(minutosDe(primera.getCell('N14').value)).toBe(0)
+    // La segunda hoja trae 4 renglones; el resto queda vacío.
+    expect(segunda.getCell('A7').value).toBeNull()
+    expect(segunda.getCell('X7').value).toBeNull()
   })
 
   it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla', async () => {

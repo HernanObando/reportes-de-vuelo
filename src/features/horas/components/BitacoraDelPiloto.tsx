@@ -25,8 +25,9 @@ import {
 import { useBitacora, useDescargarBitacora } from '../hooks/useBitacora'
 import estilos from './horas.module.css'
 
-/** Columnas de vuelo que se ven en la tabla de renglones (copiloto, autónomo y tiempo total). */
-const COLUMNAS_DE_VUELO = [
+/** Columnas que se ven en la tabla de renglones (simulador, copiloto, autónomo y tiempo total). */
+const COLUMNAS_EN_PANTALLA = [
+  'simulador',
   'copilotoDia',
   'copilotoNoche',
   'copilotoInstrumentos',
@@ -88,9 +89,9 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
         {bitacora.porVerificar.length > 0 && (
           <div role="alert" className={estilos.nota}>
             <p>
-              <strong>{`Vuelos por verificar (${bitacora.porVerificar.length})`}</strong>: no tienen
-              hora de despegue o aterrizaje y cuentan sin noche. El director los completa editando
-              el vuelo con la información del piloto.
+              <strong>{`Vuelos por verificar (${bitacora.porVerificar.length})`}</strong>: no se
+              cuentan en la bitácora hasta corregirlos. El director los corrige editando el vuelo
+              con la información del piloto.
             </p>
             <ul className={estilos.alertas}>
               {bitacora.porVerificar.map((v) => (
@@ -98,6 +99,7 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
                   <Link to={`${rutaDeVuelos}/${v.id}`}>
                     {`${fechaParaMostrar(v.fecha)} · ${v.matricula} · ${v.etapa}`}
                   </Link>
+                  {` — ${v.motivo}`}
                 </li>
               ))}
             </ul>
@@ -115,7 +117,7 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
               <th scope="col">Fecha</th>
               <th scope="col">Aeronave</th>
               <th scope="col">Etapas</th>
-              {COLUMNAS_DE_VUELO.map((c) => (
+              {COLUMNAS_EN_PANTALLA.map((c) => (
                 <th key={c} scope="col" className={estilos.numero}>
                   {etiquetaDeColumna(c)}
                 </th>
@@ -125,15 +127,26 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
           <tbody>
             {bitacora.renglones.length === 0 ? (
               <tr>
-                <td colSpan={3 + COLUMNAS_DE_VUELO.length}>Sin vuelos en el periodo.</td>
+                <td colSpan={3 + COLUMNAS_EN_PANTALLA.length}>
+                  Sin vuelos ni simulador en el periodo.
+                </td>
               </tr>
             ) : (
               bitacora.renglones.map((r) => (
-                <tr key={`${r.fecha}-${r.aeronave.id}`}>
+                <tr key={r.tipo === 'vuelo' ? `${r.fecha}-${r.aeronave.id}` : r.sesionId}>
                   <td>{fechaParaMostrar(r.fecha)}</td>
-                  <td>{[r.aeronave.matricula, r.aeronave.tipo].filter(Boolean).join(' · ')}</td>
-                  <td>{r.etapas}</td>
-                  {COLUMNAS_DE_VUELO.map((c) => (
+                  {r.tipo === 'vuelo' ? (
+                    <>
+                      <td>{[r.aeronave.matricula, r.aeronave.tipo].filter(Boolean).join(' · ')}</td>
+                      <td>{r.etapas}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td>{`Simulador · ${r.equipo}`}</td>
+                      <td />
+                    </>
+                  )}
+                  {COLUMNAS_EN_PANTALLA.map((c) => (
                     <td key={c} className={estilos.numero}>
                       {vacio(r.horas[c])}
                     </td>
@@ -223,9 +236,11 @@ export function BitacoraDelPiloto({ tripulante, aeronaves, rutaDeVuelos }: Bitac
         )}
       </div>
       <p className={estilos.nota}>
-        Un renglón por fecha y aeronave. NOCHE: minutos de vuelo entre 18:00 y 06:00 (hora
-        Colombia). TOTAL ANTERIOR: horas previas de la ficha y vuelos anteriores al periodo
-        registrados después de su fecha de corte.
+        Un renglón por fecha y aeronave, y uno por sesión de simulador. Las horas salen del tiempo
+        total (encendido a apagado): NOCHE son los minutos entre 18:00 y 06:00 hora Colombia;
+        Instrum., los instrumentos reportados; Día, el resto. El simulador no suma en el tiempo
+        total. TOTAL ANTERIOR: horas de la última bitácora de la ficha más lo registrado después de
+        su fecha y antes del periodo.
       </p>
       {descargar.isError && (
         <p role="alert" className={estilos.nota}>

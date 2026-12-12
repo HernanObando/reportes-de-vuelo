@@ -36,6 +36,8 @@ function textoDeDetalle({ detalle }: Documento): string {
       return detalle.tipo === 'ajuste' ? 'Ajuste manual' : 'Servicio realizado'
     case 'certificado':
       return detalle.nombreCurso || etiquetaDeCertificado(detalle.tipo)
+    case 'simulador':
+      return `Simulador ${detalle.equipo}`
   }
 }
 

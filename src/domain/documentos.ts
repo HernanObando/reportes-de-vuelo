@@ -1,23 +1,25 @@
 /**
  * Pantalla única de Documentos de Dirección (Fase 9.2b, paridad F5): los archivos adjuntos de
- * los vuelos, de los servicios de mantenimiento y los soportes de certificados. Reglas puras.
+ * los vuelos, de los servicios de mantenimiento, los soportes de certificados y los certificados
+ * de las sesiones de simulador (Fase 9.3a). Reglas puras.
  */
 
-export type OrigenDeDocumento = 'vuelo' | 'mantenimiento' | 'certificado'
+export type OrigenDeDocumento = 'vuelo' | 'mantenimiento' | 'certificado' | 'simulador'
 
 export const ORIGENES_DE_DOCUMENTO: readonly { valor: OrigenDeDocumento; etiqueta: string }[] = [
   { valor: 'vuelo', etiqueta: 'Vuelo' },
   { valor: 'mantenimiento', etiqueta: 'Mantenimiento' },
   { valor: 'certificado', etiqueta: 'Certificado de tripulante' },
+  { valor: 'simulador', etiqueta: 'Simulador' },
 ]
 
 export interface DocumentoFiltrable {
   origen: OrigenDeDocumento
-  /** Fecha del vuelo, del servicio o del certificado; un certificado puede no tenerla. */
+  /** Fecha del vuelo, del servicio, de la sesión o del certificado (que puede no tenerla). */
   fecha: string | null
-  /** null en los certificados. */
+  /** null en los certificados y en el simulador. */
   aeronaveId: string | null
-  /** Piloto y copiloto del vuelo o titular del certificado; vacío en mantenimiento. */
+  /** Piloto y copiloto del vuelo o titular del certificado o la sesión; vacío en mantenimiento. */
   tripulanteIds: readonly string[]
   nombreArchivo: string
 }

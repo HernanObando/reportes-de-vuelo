@@ -121,8 +121,8 @@ function EliminarTripulante({
     <Tarjeta titulo="Eliminar tripulante" nivel={3} className={estilos.zonaPeligro}>
       <p className={estilos.nota}>
         Se eliminan también sus licencias, certificados, archivos adjuntos, programación y horas
-        importadas. No se puede eliminar si tiene vuelos registrados o un usuario vinculado: en ese
-        caso, desmarca «Activo» en los datos generales.
+        importadas. No se puede eliminar si tiene vuelos o sesiones de simulador registrados o un
+        usuario vinculado: en ese caso, desmarca «Activo» en los datos generales.
       </p>
       <Boton variante="peligro" onClick={() => setAbierto(true)}>
         Eliminar tripulante
@@ -152,7 +152,7 @@ interface FichaTripulanteProps {
 
 /**
  * Ficha completa del tripulante: alertas, datos, licencias, certificados y adjuntos; y, para pilotos
- * y copilotos, las horas previas de la bitácora.
+ * y copilotos, las horas de la última bitácora.
  */
 export function FichaTripulante({ tripulante, editable, alEliminado }: FichaTripulanteProps) {
   const idNombre = useId()

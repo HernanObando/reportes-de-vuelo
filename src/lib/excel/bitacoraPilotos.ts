@@ -2,7 +2,9 @@
  * Bitácora de horas de pilotos sobre el formato definitivo de Darío (Fase 9.3a, ADR-0019):
  * `src/assets/plantillas/bitacora-pilotos.xlsx`, copia de «Formato Bitacora horas pilotos.xlsx».
  *
- * Por hoja: 11 renglones (filas 3–13) con fecha, características del avión, etapas y horas; filas
+ * Por hoja: 11 renglones (filas 3–13) con fecha, características del avión, etapas y horas (un
+ * renglón de simulador lleva solo la fecha, el equipo simulado en TIPO y su tiempo en SIMULADOR ·
+ * ENTRENADOR; el resto en blanco, también el TIEMPO TOTAL); filas
  * 14 TOTAL, 15 TOTAL ANTERIOR y 16 GRAN TOTAL en las columnas de horas (M a X). Más renglones:
  * hojas adicionales idénticas («<piloto> <periodo> (2)»). La plantilla no tiene celda para el
  * piloto ni el periodo: van en el nombre de la hoja, en el del archivo y en el encabezado de
@@ -64,14 +66,15 @@ function llenarRenglon(
   const ref = (columna: string) => `${columna}${fila}`
   if (r) hoja.numero(ref(c.fecha), serialDeFecha(r.fecha), con(hoja, ref(c.fecha), f, f.fecha))
   else hoja.vaciar(ref(c.fecha))
-  textoOVacio(hoja, ref(c.marca), r?.aeronave.marca)
-  textoOVacio(hoja, ref(c.clase), r?.aeronave.clase)
-  textoOVacio(hoja, ref(c.tipo), r?.aeronave.tipo)
-  textoOVacio(hoja, ref(c.matricula), r?.aeronave.matricula)
-  textoOVacio(hoja, ref(c.marcaMotor), r?.aeronave.marcaMotor)
-  if (r?.aeronave.hp) hoja.numero(ref(c.hp), r.aeronave.hp)
+  const avion = r?.tipo === 'vuelo' ? r.aeronave : undefined
+  textoOVacio(hoja, ref(c.marca), avion?.marca)
+  textoOVacio(hoja, ref(c.clase), avion?.clase)
+  textoOVacio(hoja, ref(c.tipo), r?.tipo === 'simulador' ? r.equipo : avion?.tipo)
+  textoOVacio(hoja, ref(c.matricula), avion?.matricula)
+  textoOVacio(hoja, ref(c.marcaMotor), avion?.marcaMotor)
+  if (avion?.hp) hoja.numero(ref(c.hp), avion.hp)
   else hoja.vaciar(ref(c.hp))
-  textoOVacio(hoja, ref(c.etapas), r?.etapas)
+  textoOVacio(hoja, ref(c.etapas), r?.tipo === 'vuelo' ? r.etapas : undefined)
   hoja.vaciar(ref(c.observaciones))
   for (const columna of COLUMNAS_DE_HORAS) {
     const celda = ref(MAPA.columnasDeHoras[columna])

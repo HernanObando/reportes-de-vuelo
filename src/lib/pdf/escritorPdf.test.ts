@@ -99,6 +99,7 @@ describe('generarPdfDeLibro con las plantillas de la compañía', () => {
         { id: 'a1', matricula: 'HK5429', modelo: 'C208B', activa: true },
       ]
       const vuelos: VueloParaReporte[] = Array.from({ length: 90 }, (_, i) => ({
+        referenciaHoraria: 'COL',
         fecha: '2026-12-04',
         numeroHoja: String(100 + i),
         aeronaveId: 'a1',

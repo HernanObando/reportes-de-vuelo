@@ -17,15 +17,27 @@ interface SelectorArchivosProps {
   /** Avisos de archivos rechazados (tipo o tamaño), junto al selector. */
   rechazados: readonly string[]
   alRechazar: (mensajes: string[]) => void
+  /** Un solo archivo: elegir otro reemplaza al anterior (por ejemplo, un certificado). */
+  unSolo?: boolean
+  /** La ayuda dice «Obligatorio.» en lugar de «Opcional.». */
+  obligatorio?: boolean
+  /** Mensaje de error del campo (por ejemplo, falta el archivo obligatorio). */
+  error?: string
 }
 
-/** Documentos adjuntos: varios PDF, JPG o PNG de máximo 10 MB. Valida al elegirlos. */
+/**
+ * Documentos adjuntos: varios PDF, JPG o PNG de máximo 10 MB (o uno solo con `unSolo`). Valida
+ * al elegirlos.
+ */
 export function SelectorArchivos({
   etiqueta,
   archivos,
   alCambiar,
   rechazados,
   alRechazar,
+  unSolo = false,
+  obligatorio = false,
+  error,
 }: SelectorArchivosProps) {
   const id = useId()
   const entrada = useRef<HTMLInputElement>(null)
@@ -40,7 +52,7 @@ export function SelectorArchivos({
       else nuevos.push(archivo)
     }
     alRechazar(mensajes)
-    if (nuevos.length > 0) alCambiar([...archivos, ...nuevos])
+    if (nuevos.length > 0) alCambiar(unSolo ? nuevos.slice(0, 1) : [...archivos, ...nuevos])
     if (entrada.current) entrada.current.value = ''
   }
 
@@ -53,14 +65,20 @@ export function SelectorArchivos({
         id={id}
         ref={entrada}
         type="file"
-        multiple
+        multiple={!unSolo}
         accept={ACEPTA_ARCHIVOS}
         onChange={(e) => alElegir(e.target.files)}
-        aria-describedby={`${id}-ayuda`}
+        aria-describedby={error ? `${id}-ayuda ${id}-error` : `${id}-ayuda`}
+        aria-invalid={error ? true : undefined}
       />
       <p id={`${id}-ayuda`} className={estilos.ayuda}>
-        {AYUDA_ARCHIVOS} Opcional.
+        {AYUDA_ARCHIVOS} {obligatorio ? 'Obligatorio.' : 'Opcional.'}
       </p>
+      {error && (
+        <p id={`${id}-error`} className={estilos.errores} role="alert">
+          {error}
+        </p>
+      )}
       {rechazados.length > 0 && (
         <ul className={estilos.errores} role="alert">
           {rechazados.map((m) => (

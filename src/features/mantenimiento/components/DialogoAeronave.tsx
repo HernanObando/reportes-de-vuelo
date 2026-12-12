@@ -280,9 +280,10 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             {...register('tipo')}
           />
           <CampoTexto
-            etiqueta="Marca del motor"
+            etiqueta="Motor"
             autoComplete="off"
-            ayuda="Opcional"
+            autoCapitalize="characters"
+            ayuda="Ej. PT6A (opcional)"
             {...register('marcaMotor')}
           />
           <CampoTexto

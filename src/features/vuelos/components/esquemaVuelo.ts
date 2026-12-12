@@ -16,7 +16,7 @@ import {
   formatearTiempoEscrito,
   type ResultadoTiemposVuelo,
 } from '@/domain/tiempos'
-import { referenciaDe } from '@/domain/referenciaHoraria'
+import { esReferenciaHoraria } from '@/domain/referenciaHoraria'
 import { MAX_OBSERVACIONES, TIPOS_VUELO, type DatosVuelo, type TipoVuelo } from '../types'
 
 export interface ValoresVuelo {
@@ -35,7 +35,7 @@ export interface ValoresVuelo {
   horaApagado: string
   horaDespegue: string
   horaAterrizaje: string
-  /** 'COL' o 'UTC' (selector «Horas reportadas en»). */
+  /** 'COL' o 'UTC' (selector «Horas reportadas en»); '' = sin escoger (vuelo nuevo). */
   referenciaHoraria: string
   tiempoVisual: string
   tiempoInstrumentos: string
@@ -67,7 +67,7 @@ export const VALORES_VUELO_VACIOS: ValoresVuelo = {
   horaApagado: '',
   horaDespegue: '',
   horaAterrizaje: '',
-  referenciaHoraria: 'COL',
+  referenciaHoraria: '',
   tiempoVisual: '',
   tiempoInstrumentos: '',
   combustibleTipo: '',
@@ -92,6 +92,7 @@ export type ResultadoValidacion =
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 const OACI = new RegExp('^[A-Z]{4}$')
 const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
+export const MENSAJE_REFERENCIA = 'Escoge si las horas son locales (COL) o UTC'
 
 function esFechaReal(fecha: string): boolean {
   if (!FECHA.test(fecha)) return false
@@ -135,6 +136,9 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
   if (v.observaciones.length > MAX_OBSERVACIONES) {
     e.observaciones = `Las observaciones no pueden pasar de ${MAX_OBSERVACIONES} caracteres.`
   }
+
+  // Referencia horaria: obligatoria al registrar, sin opción preseleccionada (Darío, 12-dic-2026).
+  if (!esReferenciaHoraria(v.referenciaHoraria)) e.referenciaHoraria = MENSAJE_REFERENCIA
 
   // Horas: cada una en su campo; si todas son válidas se calculan los tiempos.
   const horas = ['horaEncendido', 'horaApagado', 'horaDespegue', 'horaAterrizaje'] as const
@@ -197,7 +201,14 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
     }
   }
 
-  if (Object.keys(e).length > 0 || !tiempos || !tiempos.ok || !combustible.ok || !tipo) {
+  if (
+    Object.keys(e).length > 0 ||
+    !tiempos ||
+    !tiempos.ok ||
+    !combustible.ok ||
+    !tipo ||
+    !esReferenciaHoraria(v.referenciaHoraria)
+  ) {
     return { ok: false, errores: e }
   }
 
@@ -213,7 +224,7 @@ export function validarVuelo(v: ValoresVuelo, contexto: ContextoValidacion): Res
     horaApagado: hora('horaApagado'),
     horaDespegue: hora('horaDespegue'),
     horaAterrizaje: hora('horaAterrizaje'),
-    referenciaHoraria: referenciaDe(v.referenciaHoraria),
+    referenciaHoraria: v.referenciaHoraria,
     tiempoTotalMin: tiempos.tiempoTotalMin,
     tiempoVueloMin: tiempos.tiempoVueloMin,
     tiempoVisualMin: v.tiempoVisual.trim() === '' ? null : tiempos.tiempoVisualMin,

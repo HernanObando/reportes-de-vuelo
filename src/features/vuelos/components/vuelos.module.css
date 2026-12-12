@@ -211,3 +211,18 @@
   margin: 0;
   white-space: pre-wrap;
 }
+
+/* Simulador (Fase 9.3a). */
+.nota {
+  margin: 0 0 var(--espacio-3);
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.accionesSimulador {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+  margin: var(--espacio-3) 0 var(--espacio-4);
+}

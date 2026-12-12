@@ -16,9 +16,10 @@ import estilos from './tripulacion.module.css'
 type Textos = Record<keyof HorasDeBitacora, string>
 
 const NOTA =
-  'Horas de la bitácora en papel hasta la fecha de corte. La bitácora de la app las suma en ' +
-  '«TOTAL ANTERIOR» con los vuelos registrados después de esa fecha (los de esa fecha o antes no ' +
-  'se suman: ya están aquí). Lo vacío cuenta como 00:00.'
+  'Lo que trae la última bitácora en papel hasta su fecha, en el orden del formato; el tiempo ' +
+  'total se escribe como aparece en ella. La bitácora de la app lo suma en «TOTAL ANTERIOR» con ' +
+  'los vuelos y sesiones de simulador registrados después de esa fecha (los de esa fecha o antes ' +
+  'no se suman: ya están aquí). Lo vacío cuenta como 00:00.'
 
 function textosDe(horas: HorasDeBitacora): Textos {
   return Object.fromEntries(
@@ -59,7 +60,7 @@ function Formulario({
         tripulanteId,
         previas: { fechaCorte: corte === '' ? null : corte, horas: nuevas },
       })
-      avisar('exito', 'Horas previas guardadas.')
+      avisar('exito', 'Horas de la última bitácora guardadas.')
     } catch {
       // El error se muestra debajo del formulario (guardar.error).
     }
@@ -69,7 +70,7 @@ function Formulario({
     <form onSubmit={(e) => void enviar(e)} noValidate>
       <div className={estilos.rejilla}>
         <CampoTexto
-          etiqueta="Fecha de corte"
+          etiqueta="Fecha de la última bitácora"
           type="date"
           value={corte}
           onChange={(e) => setCorte(e.target.value)}
@@ -87,7 +88,7 @@ function Formulario({
         ))}
       </div>
       <Boton type="submit" cargando={guardar.isPending} textoCargando="Guardando…">
-        Guardar horas previas
+        Guardar horas de la última bitácora
       </Boton>
       {guardar.isError && (
         <p className={estilos.errorFormulario} role="alert">
@@ -104,16 +105,16 @@ interface SeccionHorasPreviasProps {
   editable: boolean
 }
 
-/** Horas previas del piloto o copiloto para la bitácora (Fase 9.3a, ADR-0019). */
+/** Horas de la última bitácora en papel del piloto o copiloto (Fase 9.3a, ADR-0019). */
 export function SeccionHorasPrevias({ tripulanteId, editable }: SeccionHorasPreviasProps) {
   const consulta = useHorasPrevias(tripulanteId)
 
   let contenido
-  if (consulta.isPending) contenido = <Cargando texto="Cargando horas previas…" />
+  if (consulta.isPending) contenido = <Cargando texto="Cargando las horas de la última bitácora…" />
   else if (consulta.isError) {
     contenido = (
       <MensajeError
-        titulo="No se pudieron cargar las horas previas"
+        titulo="No se pudieron cargar las horas de la última bitácora"
         mensaje={consulta.error.message}
         alReintentar={() => void consulta.refetch()}
       />
@@ -129,14 +130,18 @@ export function SeccionHorasPrevias({ tripulanteId, editable }: SeccionHorasPrev
       />
     )
   } else if (!consulta.data) {
-    contenido = <p className={estilos.vacio}>Sin horas previas registradas (cuentan como 00:00).</p>
+    contenido = (
+      <p className={estilos.vacio}>
+        Sin horas de la última bitácora registradas (cuentan como 00:00).
+      </p>
+    )
   } else {
     const { fechaCorte, horas } = consulta.data
     contenido = (
       <dl className={estilos.datos}>
         <div>
-          <dt>Fecha de corte</dt>
-          <dd>{fechaCorte ? fechaParaMostrar(fechaCorte) : 'Sin fecha de corte'}</dd>
+          <dt>Fecha de la última bitácora</dt>
+          <dd>{fechaCorte ? fechaParaMostrar(fechaCorte) : 'Sin fecha'}</dd>
         </div>
         {COLUMNAS_DE_HORAS.map((c) => (
           <div key={c}>
@@ -149,7 +154,7 @@ export function SeccionHorasPrevias({ tripulanteId, editable }: SeccionHorasPrev
   }
 
   return (
-    <Tarjeta titulo="Horas previas (bitácora)" nivel={3}>
+    <Tarjeta titulo="Horas de la última bitácora" nivel={3}>
       <p className={estilos.nota}>{NOTA}</p>
       {contenido}
     </Tarjeta>

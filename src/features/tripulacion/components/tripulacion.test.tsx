@@ -546,7 +546,7 @@ describe('Mis Datos (piloto)', () => {
   })
 })
 
-describe('Horas previas (bitácora)', () => {
+describe('Horas de la última bitácora', () => {
   const filaPrevias = {
     id: 'hp-ana',
     tripulante_id: 't-ana',
@@ -564,21 +564,23 @@ describe('Horas previas (bitácora)', () => {
     escuela_instrumentos_sim_min: 0,
     tiempo_total_min: 75200,
   }
-  const tarjeta = () => screen.getByRole('region', { name: 'Horas previas (bitácora)' })
+  const tarjeta = () => screen.getByRole('region', { name: 'Horas de la última bitácora' })
 
-  it('el director las registra: fecha de corte y horas por columna', async () => {
+  it('el director las registra: fecha de la última bitácora y horas por columna', async () => {
     sembrarTripulacion()
     renderizar('/direccion/tripulantes/t-beto')
-    await screen.findByRole('button', { name: 'Guardar horas previas' })
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
     const seccion = tarjeta()
-    fireEvent.change(within(seccion).getByLabelText('Fecha de corte'), {
+    fireEvent.change(within(seccion).getByLabelText('Fecha de la última bitácora'), {
       target: { value: '2026-11-30' },
     })
     escribirTiempo('Copiloto · Noche (HH:MM)', '12:30', seccion)
     escribirTiempo('Tiempo total (HH:MM)', '1250:05', seccion)
-    fireEvent.click(within(seccion).getByRole('button', { name: 'Guardar horas previas' }))
+    fireEvent.click(
+      within(seccion).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
 
-    expect(await screen.findByText('Horas previas guardadas.')).toBeInTheDocument()
+    expect(await screen.findByText('Horas de la última bitácora guardadas.')).toBeInTheDocument()
     const [fila] = controlSimulado.filas('horas_previas_tripulante')
     expect(fila).toMatchObject({
       tripulante_id: 't-beto',
@@ -594,13 +596,17 @@ describe('Horas previas (bitácora)', () => {
     sembrarTripulacion()
     controlSimulado.sembrar('horas_previas_tripulante', [filaPrevias])
     renderizar('/direccion/tripulantes/t-ana')
-    await screen.findByRole('button', { name: 'Guardar horas previas' })
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
     expect(valorDelTiempo('Autónomo · Día (HH:MM)', tarjeta())).toBe('1250:30')
-    fireEvent.change(within(tarjeta()).getByLabelText('Fecha de corte'), { target: { value: '' } })
+    fireEvent.change(within(tarjeta()).getByLabelText('Fecha de la última bitácora'), {
+      target: { value: '' },
+    })
     escribirTiempo('Autónomo · Noche (HH:MM)', '', tarjeta())
-    fireEvent.click(within(tarjeta()).getByRole('button', { name: 'Guardar horas previas' }))
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
 
-    expect(await screen.findByText('Horas previas guardadas.')).toBeInTheDocument()
+    expect(await screen.findByText('Horas de la última bitácora guardadas.')).toBeInTheDocument()
     const filas = controlSimulado.filas('horas_previas_tripulante')
     expect(filas).toHaveLength(1)
     expect(filas[0]).toMatchObject({
@@ -614,9 +620,11 @@ describe('Horas previas (bitácora)', () => {
   it('valida las horas antes de guardar', async () => {
     sembrarTripulacion()
     renderizar('/direccion/tripulantes/t-ana')
-    await screen.findByRole('button', { name: 'Guardar horas previas' })
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
     escribirTiempo('Simulador · Entrenador (HH:MM)', '10:75', tarjeta())
-    fireEvent.click(within(tarjeta()).getByRole('button', { name: 'Guardar horas previas' }))
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
     expect(await within(tarjeta()).findByText('Los minutos van de 00 a 59')).toBeInTheDocument()
     expect(controlSimulado.filas('horas_previas_tripulante')).toHaveLength(0)
   })
@@ -625,10 +633,12 @@ describe('Horas previas (bitácora)', () => {
     sembrarTripulacion()
     controlSimulado.fallar('horas_previas_tripulante', 'upsert', errorPostgrest('42501'))
     renderizar('/direccion/tripulantes/t-ana')
-    await screen.findByRole('button', { name: 'Guardar horas previas' })
-    fireEvent.click(within(tarjeta()).getByRole('button', { name: 'Guardar horas previas' }))
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
     expect(await within(tarjeta()).findByRole('alert')).toHaveTextContent(
-      'Solo el director de operaciones o el administrador pueden cambiar las horas previas.',
+      'Solo el director de operaciones o el administrador pueden cambiar las horas de la última bitácora.',
     )
     expect(controlSimulado.filas('horas_previas_tripulante')).toHaveLength(0)
   })
@@ -637,9 +647,13 @@ describe('Horas previas (bitácora)', () => {
     sembrarTripulacion()
     controlSimulado.fallar('horas_previas_tripulante', 'select', errorPostgrest('08006'))
     renderizar('/direccion/tripulantes/t-ana')
-    expect(await screen.findByText('No se pudieron cargar las horas previas')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No se pudieron cargar las horas de la última bitácora'),
+    ).toBeInTheDocument()
     fireEvent.click(within(tarjeta()).getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByRole('button', { name: 'Guardar horas previas' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    ).toBeInTheDocument()
   })
 
   it('no aparecen en la ficha de un operador', async () => {
@@ -648,7 +662,7 @@ describe('Horas previas (bitácora)', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Carla Gómez' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Horas previas (bitácora)')).not.toBeInTheDocument()
+    expect(screen.queryByText('Horas de la última bitácora')).not.toBeInTheDocument()
   })
 
   it('el piloto las ve en «Mis Datos» sin poder cambiarlas', async () => {
@@ -663,11 +677,11 @@ describe('Horas previas (bitácora)', () => {
     expect(within(seccion).queryByRole('textbox')).not.toBeInTheDocument()
   })
 
-  it('el piloto sin horas previas ve que cuentan como 00:00', async () => {
+  it('el piloto sin horas de la última bitácora ve que cuentan como 00:00', async () => {
     sembrarTripulacion()
     renderizar('/mis-datos', 'piloto', { tripulante_id: 't-ana' })
     expect(
-      await screen.findByText('Sin horas previas registradas (cuentan como 00:00).'),
+      await screen.findByText('Sin horas de la última bitácora registradas (cuentan como 00:00).'),
     ).toBeInTheDocument()
   })
 })

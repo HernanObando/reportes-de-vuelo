@@ -49,7 +49,7 @@ export async function consultarHorasPrevias(tripulanteId: string): Promise<Horas
   return data ? armarHorasPrevias(data as unknown as FilaHorasPrevias) : null
 }
 
-/** Crea o reemplaza las horas previas (solo director y admin, por RLS). */
+/** Crea o reemplaza las horas de la última bitácora (solo director y admin, por RLS). */
 export async function guardarHorasPrevias(
   tripulanteId: string,
   previas: HorasPrevias,
@@ -66,8 +66,11 @@ export async function guardarHorasPrevias(
   if (error) {
     throw aErrorDeDatos(error, {
       sin_permiso:
-        'Solo el director de operaciones o el administrador pueden cambiar las horas previas.',
+        'Solo el director de operaciones o el administrador pueden cambiar las horas de la última bitácora.',
     })
   }
-  exigirFila(data, 'No se guardaron las horas previas: no tienes permiso para cambiarlas.')
+  exigirFila(
+    data,
+    'No se guardaron las horas de la última bitácora: no tienes permiso para cambiarlas.',
+  )
 }

@@ -8,7 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
 import type { TipoCombustible, UnidadCombustible } from '@/domain/combustible'
-import { referenciaDe } from '@/domain/referenciaHoraria'
+import { compararRecientesPrimero, referenciaDe } from '@/domain/referenciaHoraria'
 import { horaDeLaBase } from '@/domain/tiempos'
 import { aErrorDeDatos, exigirFila, type MotivoError } from '@/lib/errores'
 import type { DiaProgramado, HorasPrevias } from '@/domain/avisosVuelo'
@@ -268,8 +268,9 @@ function limitesDelMes(mes: string): { desde: string; hasta: string } {
 }
 
 /**
- * Vuelos por fecha descendente, de un mes ("AAAA-MM") o de todos (null). La base decide qué ve
- * cada rol (RLS): el director y el admin ven todos; el piloto solo los suyos.
+ * Vuelos por fecha descendente y, dentro del día, por hora Colombia (ADR-0020), de un mes
+ * ("AAAA-MM") o de todos (null). La base decide qué ve cada rol (RLS): el director y el admin ven
+ * todos; el piloto solo los suyos.
  */
 export async function listarVuelos(mes: string | null): Promise<VueloGuardado[]> {
   let consulta = supabase.from('vuelos').select(COLUMNAS_VUELO)
@@ -282,7 +283,7 @@ export async function listarVuelos(mes: string | null): Promise<VueloGuardado[]>
     .order('hora_encendido', { ascending: false })
     .limit(MAXIMO_FILAS_API)
   if (error) throw aErrorDeDatos(error)
-  return ((data ?? []) as unknown as FilaVuelo[]).map(deFilaVuelo)
+  return ((data ?? []) as unknown as FilaVuelo[]).map(deFilaVuelo).sort(compararRecientesPrimero)
 }
 
 /**
@@ -305,7 +306,9 @@ export async function listarTodosLosVuelos(mes: string | null): Promise<VueloGua
     if (error) throw aErrorDeDatos(error)
     const pagina = (data ?? []) as unknown as FilaVuelo[]
     filas.push(...pagina)
-    if (pagina.length < MAXIMO_FILAS_API) return filas.map(deFilaVuelo)
+    if (pagina.length < MAXIMO_FILAS_API) {
+      return filas.map(deFilaVuelo).sort(compararRecientesPrimero)
+    }
   }
 }
 

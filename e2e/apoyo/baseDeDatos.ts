@@ -197,7 +197,7 @@ async function borrarArchivos(
 
 async function adjuntosDe(
   c: Cliente,
-  columna: 'vuelo_id' | 'servicio_id' | 'certificado_id',
+  columna: 'vuelo_id' | 'servicio_id' | 'certificado_id' | 'sesion_simulador_id',
   ids: readonly string[],
 ): Promise<{ bucket: string; ruta: string }[]> {
   const todos: { bucket: string; ruta: string }[] = []
@@ -354,6 +354,26 @@ export async function limpiarDatosE2E(
     resumen,
   )
 
+  // 3b. Sesiones de simulador de los tripulantes marcados (Fase 9.3a): sus certificados de Storage
+  //     y luego las sesiones (on delete restrict: deben irse antes que el tripulante; sus filas de
+  //     adjuntos se borran en cascada).
+  const sesiones = [] as { id: string }[]
+  for (const trozo of enTrozos(idsTripulantes)) {
+    sesiones.push(
+      ...(comprobar(
+        await c.from('sesiones_simulador').select('id').in('tripulante_id', trozo),
+        'sesiones de simulador',
+      ) as { id: string }[]),
+    )
+  }
+  const idsSesiones = sesiones.map((s) => s.id)
+  await borrarAdjuntosConArchivos(
+    c,
+    await adjuntosDe(c, 'sesion_simulador_id', idsSesiones),
+    resumen,
+  )
+  await borrarPorIds(c, 'sesiones_simulador', idsSesiones, resumen)
+
   // 4. Programación y horas importadas del mes (con corrida registrada: también las de PRUEBA).
   if (conMes) {
     for (const tabla of ['programacion_dias', 'horas_importadas']) {
@@ -371,7 +391,7 @@ export async function limpiarDatosE2E(
   }
 
   // 5. Aeronaves (servicios en cascada) y tripulantes (licencias, certificados, programación y
-  //    horas en cascada, también las horas previas de la bitácora).
+  //    horas en cascada, también las horas de la última bitácora).
   await borrarPorIds(c, 'aeronaves', idsAeronaves, resumen)
   await borrarPorIds(c, 'tripulantes', idsTripulantes, resumen)
 

@@ -6,8 +6,12 @@ import { Cargando, EncabezadoPagina, MensajeError } from '@/shared/ui'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { useDirectorioTripulacion } from '../hooks/useDirectorioTripulacion'
 import { FormularioVuelo } from './FormularioVuelo'
+import { SeccionSimulador } from './SeccionSimulador'
 
-/** Registrar vuelo (/vuelo). Carga lo que el formulario elige y lo muestra cuando está listo. */
+/**
+ * Registrar vuelo (/vuelo). Carga lo que el formulario elige y lo muestra cuando está listo.
+ * Debajo, «Reportar simulador» y las sesiones de simulador (Fase 9.3a).
+ */
 export function VueloPage() {
   const hoy = useHoy()
   const { cargando: cargandoSesion } = useSesion()
@@ -31,12 +35,15 @@ export function VueloPage() {
       ) : !lista ? (
         <Cargando />
       ) : (
-        <FormularioVuelo
-          hoy={hoy}
-          aeronaves={aeronaves.data}
-          aeropuertos={aeropuertos.data}
-          tripulacion={tripulacion.data}
-        />
+        <>
+          <FormularioVuelo
+            hoy={hoy}
+            aeronaves={aeronaves.data}
+            aeropuertos={aeropuertos.data}
+            tripulacion={tripulacion.data}
+          />
+          <SeccionSimulador hoy={hoy} tripulacion={tripulacion.data} />
+        </>
       )}
     </>
   )

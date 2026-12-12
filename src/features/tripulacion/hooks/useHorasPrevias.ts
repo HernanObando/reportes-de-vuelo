@@ -3,7 +3,7 @@ import type { HorasPrevias } from '@/domain/bitacora'
 import { consultarHorasPrevias, guardarHorasPrevias } from '../services/horasPreviasService'
 import { CLAVES } from './claves'
 
-/** Horas previas del tripulante (bitácora en papel hasta la fecha de corte), o null. */
+/** Horas de la última bitácora en papel del tripulante (hasta su fecha), o null. */
 export function useHorasPrevias(tripulanteId: string | null | undefined) {
   return useQuery({
     queryKey: CLAVES.horasPrevias(tripulanteId ?? ''),
@@ -12,7 +12,7 @@ export function useHorasPrevias(tripulanteId: string | null | undefined) {
   })
 }
 
-/** Guarda las horas previas (director y admin) y recarga las de ese tripulante. */
+/** Guarda las horas de la última bitácora (director y admin) y recarga las de ese tripulante. */
 export function useGuardarHorasPrevias() {
   const queryClient = useQueryClient()
   return useMutation({

@@ -1,7 +1,8 @@
 /**
  * Datos y Excel de la bitácora de horas de pilotos (Fase 9.3a, ADR-0019). Los vuelos del piloto
- * (como piloto y como copiloto) hasta el último día del periodo; las cuentas las hace
- * src/domain/bitacora. La base decide qué ve cada rol (RLS): el piloto solo sus vuelos.
+ * (como piloto y como copiloto) y sus sesiones de simulador hasta el último día del periodo; las
+ * cuentas las hace src/domain/bitacora. La base decide qué ve cada rol (RLS): el piloto solo lo
+ * suyo.
  */
 import urlBitacora from '@/assets/plantillas/bitacora-pilotos.xlsx?url'
 import {
@@ -9,6 +10,7 @@ import {
   type AeronaveDeBitacora,
   type Bitacora,
   type PeriodoDeBitacora,
+  type SesionDeSimulador,
   type VueloDeBitacora,
 } from '@/domain/bitacora'
 import { referenciaDe } from '@/domain/referenciaHoraria'
@@ -18,7 +20,7 @@ import { supabase } from '@/lib/supabase'
 import { leerTodas } from './horasService'
 
 const COLUMNAS_VUELO =
-  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_despegue, hora_aterrizaje, referencia_horaria, tiempo_total_min, tiempo_visual_min, tiempo_instrumentos_min'
+  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_apagado, referencia_horaria, tiempo_total_min, tiempo_instrumentos_min'
 
 /** Vuelo de la bitácora antes de unirlo con su aeronave. */
 export type VueloSinAeronave = Omit<VueloDeBitacora, 'aeronave'> & { aeronaveId: string }
@@ -49,11 +51,9 @@ async function vuelosComo(
     origen: v.origen,
     destino: v.destino,
     horaEncendido: hora(v.hora_encendido),
-    horaDespegue: hora(v.hora_despegue),
-    horaAterrizaje: hora(v.hora_aterrizaje),
+    horaApagado: hora(v.hora_apagado),
     referencia: referenciaDe(v.referencia_horaria),
     tiempoTotalMin: v.tiempo_total_min,
-    tiempoVisualMin: v.tiempo_visual_min,
     tiempoInstrumentosMin: v.tiempo_instrumentos_min,
   }))
 }
@@ -71,6 +71,33 @@ export async function consultarVuelosDeBitacora(
     vuelosComo('copiloto_id', tripulanteId, hasta),
   ])
   return [...comoPiloto, ...comoCopiloto]
+}
+
+/**
+ * Sesiones de simulador del tripulante hasta `hasta` (incluido): cada una es un renglón de la
+ * bitácora (columna SIMULADOR). No cuentan en ninguna otra parte de la app.
+ */
+export async function consultarSesionesDeBitacora(
+  tripulanteId: string,
+  hasta: string,
+): Promise<SesionDeSimulador[]> {
+  const filas = await leerTodas((primera, ultima) =>
+    supabase
+      .from('sesiones_simulador')
+      .select('id, tripulante_id, fecha, equipo, tiempo_min')
+      .eq('tripulante_id', tripulanteId)
+      .lte('fecha', hasta)
+      .order('fecha')
+      .order('id')
+      .range(primera, ultima),
+  )
+  return filas.map((s) => ({
+    id: s.id,
+    tripulanteId: s.tripulante_id,
+    fecha: s.fecha,
+    equipo: s.equipo,
+    tiempoMin: s.tiempo_min,
+  }))
 }
 
 /** Une cada vuelo con las características de su aeronave (vacías si no está en la flota). */

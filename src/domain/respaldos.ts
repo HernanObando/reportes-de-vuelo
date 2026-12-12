@@ -19,6 +19,7 @@ export const TABLAS_DEL_RESPALDO = [
   'aeronaves',
   'servicios_mantenimiento',
   'vuelos',
+  'sesiones_simulador',
   'adjuntos',
   'programacion_dias',
   'horas_importadas',
@@ -102,6 +103,7 @@ export const BUCKETS_A_REVISAR = [
   'vuelos-adjuntos',
   'mantenimiento-adjuntos',
   'tripulacion-certificados',
+  'simulador-certificados',
   'reportes',
   'respaldos',
 ] as const

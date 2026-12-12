@@ -36,43 +36,49 @@ function vuelo(id: string, fecha: string, extra: FilaSimulada = {}): FilaSimulad
     origen: 'SKGY',
     destino: 'SKPE',
     hora_encendido: '08:00:00',
-    hora_despegue: '08:10:00',
-    hora_aterrizaje: '09:10:00',
+    hora_apagado: '09:20:00',
+    referencia_horaria: 'COL',
     tiempo_total_min: 80,
-    tiempo_vuelo_min: 60,
-    tiempo_visual_min: 60,
     tiempo_instrumentos_min: 0,
     ...extra,
   }
 }
 
 const VUELOS: FilaSimulada[] = [
-  // En la fecha de corte (25 de noviembre): no se suma, ya está en las horas previas.
+  // En la fecha de la última bitácora (25 de noviembre): no se suma, ya está en ella.
   vuelo('v-0', '2026-11-25'),
-  // Después del corte y antes del periodo: va al TOTAL ANTERIOR.
+  // Después de esa fecha y antes del periodo: va al TOTAL ANTERIOR.
   vuelo('v-1', '2026-11-28'),
-  // Diciembre 10: ida y vuelta (etapas encadenadas); la vuelta despega 17:30 y aterriza 18:40.
+  // Diciembre 10: ida y vuelta (etapas encadenadas); la vuelta de 17:20 a 18:50 con 00:20 de
+  // instrumentos, reportada en UTC (22:20–23:50 Z).
   vuelo('v-2', '2026-12-10'),
   vuelo('v-3', '2026-12-10', {
     origen: 'SKPE',
     destino: 'SKGY',
-    hora_encendido: '17:20:00',
-    hora_despegue: '17:30:00',
-    hora_aterrizaje: '18:40:00',
-    tiempo_visual_min: 70,
+    hora_encendido: '22:20:00',
+    hora_apagado: '23:50:00',
+    referencia_horaria: 'UTC',
+    tiempo_total_min: 90,
+    tiempo_instrumentos_min: 20,
   }),
-  // Importado sin despegue ni aterrizaje, en el Caravan (sin marca), como copiloto.
+  // En el Caravan (sin marca), como copiloto, con 00:20 de instrumentos.
   vuelo('v-4', '2026-12-12', {
     piloto_id: 't-beto',
     copiloto_id: 't-ana',
     aeronave_id: 'av-901',
-    hora_despegue: null,
-    hora_aterrizaje: null,
+    tiempo_instrumentos_min: 20,
   }),
+  // Por verificar: instrumentos mayores que el tiempo total.
+  vuelo('v-6', '2026-12-14', { tiempo_instrumentos_min: 90 }),
   // Prueba Piloto en diciembre.
   vuelo('v-5', '2026-12-15', { piloto_id: 't-piloto' }),
 ]
 
+const SESIONES: FilaSimulada[] = [
+  { id: 's-1', tripulante_id: 't-ana', fecha: '2026-12-11', equipo: 'C208', tiempo_min: 120 },
+  // Antes del periodo, después de la última bitácora: TOTAL ANTERIOR del simulador.
+  { id: 's-0', tripulante_id: 't-ana', fecha: '2026-11-27', equipo: 'PA31', tiempo_min: 30 },
+]
 function sembrar() {
   controlSimulado.sembrar('tripulantes_directorio', [
     { id: 't-piloto', nombre: 'Prueba Piloto', cargo: 'piloto', activo: true },
@@ -94,6 +100,7 @@ function sembrar() {
     aeronave('av-901', 'HK901', { marca: null, clase: 'Mono', tipo: 'C208' }),
   ])
   controlSimulado.sembrar('vuelos', VUELOS)
+  controlSimulado.sembrar('sesiones_simulador', SESIONES)
   controlSimulado.sembrar('horas_previas_tripulante', [
     {
       id: 'hp-1',
@@ -166,25 +173,42 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Horas: bitácora del piloto', () => {
-  it('el director ve un renglón por fecha y aeronave, con etapas, día, noche e instrumentos', async () => {
+  it('el director ve un renglón por fecha y aeronave y uno por sesión de simulador', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     const tabla = await elegirDiciembre()
-    const [dia10, dia12] = filas(tabla).map(textos)
+    const [dia10, dia11, dia12, ...resto] = filas(tabla).map(textos)
+    expect(resto).toEqual([])
     expect(dia10.slice(0, 3)).toEqual(['10/12/2026', 'HK900 · PA31', 'SKGY - SKPE - SKGY'])
-    // Copiloto vacío; autónomo: 60 + 30 de día, 40 de noche; tiempo total 160.
-    expect(dia10.slice(3)).toEqual(['', '', '', '01:30', '00:40', '', '02:40'])
-    // Como copiloto y sin horas de despegue: sin noche.
+    // Simulador vacío, copiloto vacío; autónomo: Día 80 + 20, Noche 50, Instrum 20; total 170.
+    expect(dia10.slice(3)).toEqual(['', '', '', '', '01:40', '00:50', '00:20', '02:50'])
+    // La sesión de simulador: solo su tiempo en Simulador; no suma en el tiempo total.
+    expect(dia11).toEqual([
+      '11/12/2026',
+      'Simulador · C208',
+      '',
+      '02:00',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ])
+    // Como copiloto: Día = total − instrumentos.
     expect(dia12.slice(0, 3)).toEqual(['12/12/2026', 'HK901 · C208', 'SKGY - SKPE'])
-    expect(dia12.slice(3)).toEqual(['01:00', '', '', '', '', '', '01:20'])
+    expect(dia12.slice(3)).toEqual(['', '01:00', '', '00:20', '', '', '', '01:20'])
   })
 
-  it('TOTAL ANTERIOR suma las horas previas y los vuelos después del corte', async () => {
+  it('TOTAL ANTERIOR suma la última bitácora y lo registrado después de su fecha', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     await elegirDiciembre()
     const totales = screen.getByRole('region', { name: 'Totales de la bitácora' })
     const tiempoTotal = within(totales).getByRole('row', { name: /^Tiempo total/ })
-    // Total 160 + 80; anterior 75 000 (previas) + 80 (28 de noviembre); gran total.
-    expect(textos(tiempoTotal)).toEqual(['04:00', '1251:20', '1255:20'])
+    // Total 170 + 80 (el por verificar no cuenta); anterior 75 000 + 80 (28 de noviembre).
+    expect(textos(tiempoTotal)).toEqual(['04:10', '1251:20', '1255:30'])
+    const simulador = within(totales).getByRole('row', { name: /^Simulador/ })
+    expect(textos(simulador)).toEqual(['02:00', '00:30', '02:30'])
   })
 
   it('avisa los vuelos por verificar (enlace al historial) y las aeronaves sin marca', async () => {
@@ -193,8 +217,9 @@ describe('Horas: bitácora del piloto', () => {
     const aviso = screen.getByRole('alert')
     expect(aviso).toHaveTextContent('Vuelos por verificar (1)')
     expect(
-      within(aviso).getByRole('link', { name: '12/12/2026 · HK901 · SKGY - SKPE' }),
-    ).toHaveAttribute('href', '/historial/v-4')
+      within(aviso).getByRole('link', { name: '14/12/2026 · HK900 · SKGY - SKPE' }),
+    ).toHaveAttribute('href', '/historial/v-6')
+    expect(aviso).toHaveTextContent('Instrumentos (01:30) mayor que el tiempo total (01:20).')
     expect(screen.getByText(/Aeronaves sin marca, clase o tipo: HK901/)).toBeInTheDocument()
   })
 
@@ -209,7 +234,7 @@ describe('Horas: bitácora del piloto', () => {
     ]
     expect(datos.piloto).toBe('Ana Rojas')
     expect(datos.periodo).toEqual({ tipo: 'mes', anioMes: '2026-12' })
-    expect(datos.bitacora.renglones).toHaveLength(2)
+    expect(datos.bitacora.renglones).toHaveLength(3)
     expect(simulado.descargarArchivo).toHaveBeenCalledWith(
       'BITACORA_HORAS_Ana_Rojas_2026-12.xlsx',
       expect.any(Uint8Array),
@@ -243,10 +268,10 @@ describe('Horas: bitácora del piloto', () => {
     const tabla = await screen.findByRole('region', {
       name: 'Bitácora de Ana Rojas, 10/12/2026 a 11/12/2026',
     })
-    expect(filas(tabla)).toHaveLength(1)
+    expect(filas(tabla)).toHaveLength(2)
   })
 
-  it('si fallan las horas previas muestra el error', async () => {
+  it('si fallan las horas de la última bitácora muestra el error', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     controlSimulado.fallar('horas_previas_tripulante', 'select', errorPostgrest('42501'))
     expect(await screen.findByText('No tienes permiso para hacer esta acción.')).toBeInTheDocument()
@@ -263,6 +288,6 @@ describe('Horas: bitácora del piloto', () => {
       'SKGY - SKPE',
     ])
     fireEvent.change(screen.getByLabelText('Mes de la bitácora'), { target: { value: '2026-10' } })
-    expect(await screen.findByText('Sin vuelos en el periodo.')).toBeInTheDocument()
+    expect(await screen.findByText('Sin vuelos ni simulador en el periodo.')).toBeInTheDocument()
   })
 })

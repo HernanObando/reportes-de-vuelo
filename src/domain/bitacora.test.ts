@@ -3,26 +3,33 @@ import {
   bitacoraDelPiloto,
   CLASES_DE_AERONAVE,
   COLUMNAS_DE_HORAS,
+  COLUMNAS_DE_VUELO,
   encabezadoDeBitacora,
   errorDelPeriodo,
   etiquetaDeColumna,
   FIN_DE_LA_NOCHE,
   hojasDeBitacora,
+  horasDeLaSesion,
   horasDelVuelo,
   horasEnCero,
   INICIO_DE_LA_NOCHE,
   limitesDelPeriodo,
   minutosNocturnos,
+  motivoPorVerificar,
   nombreDeArchivoDeBitacora,
   nombreDeHojaDeBitacora,
   renglonesDeBitacora,
   RENGLONES_POR_HOJA,
-  repartirCondiciones,
+  repartirTiempos,
   sumarHoras,
   textoDeEtapas,
   textoDelPeriodo,
+  tiempoTotalDeCasillas,
   type AeronaveDeBitacora,
   type HorasDeBitacora,
+  type RenglonDeBitacora,
+  type RenglonDeVuelo,
+  type SesionDeSimulador,
   type VueloDeBitacora,
 } from './bitacora'
 import { formatearHora, MINUTOS_POR_DIA, parsearHora } from './tiempos'
@@ -45,11 +52,12 @@ const CARAVAN: AeronaveDeBitacora = {
   marca: 'Cessna',
   clase: 'Mono',
   tipo: 'C208',
-  marcaMotor: null,
+  marcaMotor: 'PT6A',
   hp: null,
 }
 
 let n = 0
+/** Vuelo de día: encendido 08:00, apagado 09:20, tiempo total 01:20, sin instrumentos. */
 function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
   n += 1
   return {
@@ -61,12 +69,22 @@ function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
     origen: 'SKGY',
     destino: 'SKPE',
     horaEncendido: '08:00',
-    horaDespegue: '08:10',
-    horaAterrizaje: '09:10',
+    horaApagado: '09:20',
     referencia: 'COL',
     tiempoTotalMin: 80,
-    tiempoVisualMin: 60,
     tiempoInstrumentosMin: 0,
+    ...datos,
+  }
+}
+
+function sesion(datos: Partial<SesionDeSimulador> = {}): SesionDeSimulador {
+  n += 1
+  return {
+    id: `s-${n}`,
+    tripulanteId: YO,
+    fecha: '2026-12-10',
+    equipo: 'C208',
+    tiempoMin: 120,
     ...datos,
   }
 }
@@ -74,6 +92,8 @@ function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
 function horas(cambios: Partial<HorasDeBitacora>): HorasDeBitacora {
   return { ...horasEnCero(), ...cambios }
 }
+
+const deVuelo = (r: RenglonDeBitacora) => r as RenglonDeVuelo
 
 describe('constantes', () => {
   it('la noche va de 18:00 a 06:00 y las columnas siguen la plantilla (M … X)', () => {
@@ -84,6 +104,12 @@ describe('constantes', () => {
     expect(COLUMNAS_DE_HORAS[0]).toBe('simulador')
     expect(COLUMNAS_DE_HORAS[11]).toBe('tiempoTotal')
     expect(CLASES_DE_AERONAVE).toEqual(['Bimo', 'Mono'])
+  })
+
+  it('las casillas de vuelo son Escuela, Copiloto y Autónomo (sin simulador ni total)', () => {
+    expect(COLUMNAS_DE_VUELO).toHaveLength(10)
+    expect(COLUMNAS_DE_VUELO).not.toContain('simulador')
+    expect(COLUMNAS_DE_VUELO).not.toContain('tiempoTotal')
   })
 
   it('cada columna tiene su etiqueta para la pantalla', () => {
@@ -99,63 +125,104 @@ describe('minutosNocturnos', () => {
     expect(minutosNocturnos('08:00', '12:00')).toBe(0)
   })
   it('al atardecer cuenta desde las 18:00', () => {
-    expect(minutosNocturnos('17:30', '18:40')).toBe(40)
+    expect(minutosNocturnos('17:20', '18:50')).toBe(50)
   })
   it('de madrugada cuenta hasta las 06:00', () => {
-    expect(minutosNocturnos('05:20', '06:30')).toBe(40)
+    expect(minutosNocturnos('05:10', '06:40')).toBe(50)
   })
   it('cruzando la medianoche todo es noche', () => {
     expect(minutosNocturnos('23:30', '01:00')).toBe(90)
   })
-  it('un vuelo de 17:00 a 07:00 del día siguiente tiene 12 h de noche', () => {
+  it('de 17:00 a 07:00 del día siguiente hay 12 h de noche', () => {
     expect(minutosNocturnos('17:00', '07:00')).toBe(720)
   })
-  it('sin despegue o aterrizaje, o con una hora inválida, no se puede calcular', () => {
+  it('sin una de las horas, o con una hora inválida, no se puede calcular', () => {
     expect(minutosNocturnos(null, '09:00')).toBeNull()
     expect(minutosNocturnos('08:00', null)).toBeNull()
     expect(minutosNocturnos('25:00', '09:00')).toBeNull()
   })
 })
 
-describe('repartirCondiciones (ejemplos de Darío)', () => {
-  it('despega 17:30, aterriza 18:40, todo visual: Día 00:30 y Noche 00:40', () => {
-    expect(repartirCondiciones(70, 0, 40)).toEqual({ dia: 30, noche: 40, instrumentos: 0 })
+describe('repartirTiempos: Día + Noche + Instrum = tiempo total', () => {
+  it('17:20–18:50, instrumentos 00:20: Noche 00:50, Instrum 00:20, Día 00:20', () => {
+    expect(repartirTiempos(90, 20, 50)).toEqual({ dia: 20, noche: 50, instrumentos: 20 })
   })
-  it('despega 05:20, aterriza 06:30, todo visual: Noche 00:40 y Día 00:30', () => {
-    expect(repartirCondiciones(70, 0, 40)).toEqual({ dia: 30, noche: 40, instrumentos: 0 })
+  it('05:10–06:40 sin instrumentos: Noche 00:50, Día 00:40', () => {
+    expect(repartirTiempos(90, 0, 50)).toEqual({ dia: 40, noche: 50, instrumentos: 0 })
   })
-  it('50 visual + 20 instrumentos con 40 nocturnos: Día 00:10, Noche 00:40, Instrum 00:20', () => {
-    expect(repartirCondiciones(50, 20, 40)).toEqual({ dia: 10, noche: 40, instrumentos: 20 })
+  it('19:00–20:00, instrumentos 00:30: toda es noche (primero de Día, luego de Instrum)', () => {
+    expect(repartirTiempos(60, 30, 60)).toEqual({ dia: 0, noche: 60, instrumentos: 0 })
   })
-  it('si el visual no alcanza, el resto de la noche se descuenta de instrumentos', () => {
-    expect(repartirCondiciones(30, 40, 50)).toEqual({ dia: 0, noche: 50, instrumentos: 20 })
+  it('si Día no alcanza, el resto de la noche se descuenta de instrumentos', () => {
+    expect(repartirTiempos(90, 60, 50)).toEqual({ dia: 0, noche: 50, instrumentos: 40 })
   })
-  it('la noche va completa aunque visual + instrumentos no alcancen', () => {
-    expect(repartirCondiciones(0, 0, 45)).toEqual({ dia: 0, noche: 45, instrumentos: 0 })
+  it('la noche no pasa del tiempo total', () => {
+    expect(repartirTiempos(30, 0, 50)).toEqual({ dia: 0, noche: 30, instrumentos: 0 })
   })
 })
 
 describe('horasDelVuelo', () => {
-  it('como piloto suma en AUTÓNOMO y el tiempo total es el del reporte', () => {
-    const v = vuelo({ horaDespegue: '17:30', horaAterrizaje: '18:40', tiempoVisualMin: 70 })
-    expect(horasDelVuelo(v, YO)).toEqual(
-      horas({ autonomoDia: 30, autonomoNoche: 40, tiempoTotal: 80 }),
-    )
-  })
+  it.each([
+    ['17:20', '18:50', 90, 20, { autonomoNoche: 50, autonomoInstrumentos: 20, autonomoDia: 20 }],
+    ['05:10', '06:40', 90, 0, { autonomoNoche: 50, autonomoDia: 40 }],
+    ['19:00', '20:00', 60, 30, { autonomoNoche: 60 }],
+  ])(
+    'ejemplo de Darío %s–%s: las casillas suman el tiempo total',
+    (enc, apag, total, instr, esperado) => {
+      const v = vuelo({
+        horaEncendido: enc,
+        horaApagado: apag,
+        tiempoTotalMin: total,
+        tiempoInstrumentosMin: instr,
+      })
+      expect(horasDelVuelo(v, YO)).toEqual(horas({ ...esperado, tiempoTotal: total }))
+    },
+  )
+
   it('como copiloto suma en COPILOTO', () => {
-    const v = vuelo({ tiempoVisualMin: 50, tiempoInstrumentosMin: 10 })
+    const v = vuelo({ tiempoInstrumentosMin: 10 })
     expect(horasDelVuelo(v, OTRO)).toEqual(
-      horas({ copilotoDia: 50, copilotoInstrumentos: 10, tiempoTotal: 80 }),
+      horas({ copilotoDia: 70, copilotoInstrumentos: 10, tiempoTotal: 80 }),
     )
   })
-  it('sin visual ni instrumentos escritos, ni horas de despegue: solo el tiempo total', () => {
-    const v = vuelo({
-      tiempoVisualMin: null,
-      tiempoInstrumentosMin: null,
-      horaDespegue: null,
-      horaAterrizaje: null,
-    })
-    expect(horasDelVuelo(v, YO)).toEqual(horas({ tiempoTotal: 80 }))
+
+  it('sin instrumentos escritos todo el día va a Día', () => {
+    const v = vuelo({ tiempoInstrumentosMin: null })
+    expect(horasDelVuelo(v, YO)).toEqual(horas({ autonomoDia: 80, tiempoTotal: 80 }))
+  })
+
+  it('si se llama con un vuelo sin horas, no inventa noche', () => {
+    const v = vuelo({ horaEncendido: null })
+    expect(horasDelVuelo(v, YO)).toEqual(horas({ autonomoDia: 80, tiempoTotal: 80 }))
+  })
+
+  it('el tiempo total de un renglón es la suma de sus casillas', () => {
+    const h = horas({ escuelaSolo: 5, copilotoDia: 10, autonomoNoche: 20, simulador: 999 })
+    expect(tiempoTotalDeCasillas(h)).toBe(35)
+  })
+})
+
+describe('motivoPorVerificar', () => {
+  it('un vuelo completo se puede calcular', () => {
+    expect(motivoPorVerificar(vuelo())).toBeNull()
+    expect(motivoPorVerificar(vuelo({ tiempoInstrumentosMin: 80 }))).toBeNull()
+    expect(motivoPorVerificar(vuelo({ tiempoInstrumentosMin: null }))).toBeNull()
+  })
+  it('sin encendido o sin apagado', () => {
+    const texto = 'Falta la hora de encendido o de apagado.'
+    expect(motivoPorVerificar(vuelo({ horaEncendido: null }))).toBe(texto)
+    expect(motivoPorVerificar(vuelo({ horaApagado: null }))).toBe(texto)
+  })
+  it('con instrumentos mayores que el tiempo total', () => {
+    expect(motivoPorVerificar(vuelo({ tiempoInstrumentosMin: 90 }))).toBe(
+      'Instrumentos (01:30) mayor que el tiempo total (01:20).',
+    )
+  })
+})
+
+describe('simulador', () => {
+  it('la sesión solo va en ENTRENADOR y no suma en el tiempo total', () => {
+    expect(horasDeLaSesion(sesion({ tiempoMin: 45 }))).toEqual(horas({ simulador: 45 }))
   })
 })
 
@@ -183,19 +250,25 @@ describe('textoDeEtapas', () => {
 
 describe('renglonesDeBitacora', () => {
   it('une los vuelos del mismo día y aeronave, ordenados por hora', () => {
-    const vuelta = vuelo({ origen: 'SKPE', destino: 'SKGY', horaEncendido: '14:00' })
+    const vuelta = vuelo({
+      origen: 'SKPE',
+      destino: 'SKGY',
+      horaEncendido: '14:00',
+      horaApagado: '15:20',
+    })
     const ida = vuelo({ horaEncendido: '08:00' })
-    const [r] = renglonesDeBitacora([vuelta, ida], YO)
+    const [r] = renglonesDeBitacora([vuelta, ida], YO).map(deVuelo)
+    expect(r.tipo).toBe('vuelo')
     expect(r.etapas).toBe('SKGY - SKPE - SKGY')
     expect(r.vueloIds).toEqual([ida.id, vuelta.id])
-    expect(r.horas).toEqual(horas({ autonomoDia: 120, tiempoTotal: 160 }))
+    expect(r.horas).toEqual(horas({ autonomoDia: 160, tiempoTotal: 160 }))
   })
 
   it('otra aeronave el mismo día es otro renglón, en el orden de sus horas', () => {
-    const tarde = vuelo({ aeronave: CARAVAN, horaEncendido: '15:00' })
-    const manana = vuelo({ horaEncendido: '07:00' })
-    const otroDia = vuelo({ fecha: '2026-12-09', horaEncendido: '18:00' })
-    const renglones = renglonesDeBitacora([tarde, manana, otroDia], YO)
+    const tarde = vuelo({ aeronave: CARAVAN, horaEncendido: '15:00', horaApagado: '16:20' })
+    const manana = vuelo({ horaEncendido: '07:00', horaApagado: '08:20' })
+    const otroDia = vuelo({ fecha: '2026-12-09' })
+    const renglones = renglonesDeBitacora([tarde, manana, otroDia], YO).map(deVuelo)
     expect(renglones.map((r) => [r.fecha, r.aeronave.matricula])).toEqual([
       ['2026-12-09', 'HK5000'],
       ['2026-12-10', 'HK5000'],
@@ -209,29 +282,50 @@ describe('renglonesDeBitacora', () => {
       origen: 'SKPE',
       destino: 'SKGY',
       horaEncendido: '12:00',
+      horaApagado: '13:20',
       pilotoId: OTRO,
       copilotoId: YO,
     })
     const [r] = renglonesDeBitacora([comoPiloto, comoCopiloto], YO)
-    expect(r.horas).toEqual(horas({ autonomoDia: 60, copilotoDia: 60, tiempoTotal: 160 }))
+    expect(r.horas).toEqual(horas({ autonomoDia: 80, copilotoDia: 80, tiempoTotal: 160 }))
   })
 
-  it('sin hora de encendido ordena por despegue, y sin ninguna va al final', () => {
-    const sinHoras = vuelo({
-      origen: 'SKAR',
-      destino: 'SKGY',
-      horaEncendido: null,
-      horaDespegue: null,
-      horaAterrizaje: null,
+  it('los vuelos por verificar no entran en los renglones', () => {
+    const malo = vuelo({ horaApagado: null })
+    const bueno = vuelo({ fecha: '2026-12-11' })
+    expect(renglonesDeBitacora([malo, bueno], YO).map((r) => r.fecha)).toEqual(['2026-12-11'])
+  })
+
+  it('cada sesión de simulador es su propio renglón, por fecha y después de los vuelos del día', () => {
+    const s1 = sesion({ fecha: '2026-12-10', equipo: 'C208', tiempoMin: 60 })
+    const s2 = sesion({ fecha: '2026-12-09', equipo: 'PA31', tiempoMin: 30 })
+    const s3 = sesion({ fecha: '2026-12-10', equipo: 'PA31', tiempoMin: 15 })
+    const v1 = vuelo({ fecha: '2026-12-10' })
+    const v2 = vuelo({ fecha: '2026-12-11' })
+    const renglones = renglonesDeBitacora([v2, v1], YO, [s1, s2, s3])
+    expect(renglones.map((r) => [r.fecha, r.tipo])).toEqual([
+      ['2026-12-09', 'simulador'],
+      ['2026-12-10', 'vuelo'],
+      ['2026-12-10', 'simulador'],
+      ['2026-12-10', 'simulador'],
+      ['2026-12-11', 'vuelo'],
+    ])
+    expect(renglones[0]).toEqual({
+      tipo: 'simulador',
+      fecha: '2026-12-09',
+      equipo: 'PA31',
+      sesionId: s2.id,
+      horas: horas({ simulador: 30 }),
     })
-    const conDespegue = vuelo({ horaEncendido: null, horaDespegue: '09:00' })
-    const [r] = renglonesDeBitacora([sinHoras, conDespegue], YO)
-    expect(r.vueloIds).toEqual([conDespegue.id, sinHoras.id])
+    expect(renglones.slice(2, 4).map((r) => (r.tipo === 'simulador' ? r.sesionId : ''))).toEqual(
+      [s1.id, s3.id].sort(),
+    )
   })
 })
 
 describe('hojasDeBitacora', () => {
-  const renglon = (minutos: number) => ({
+  const renglon = (minutos: number): RenglonDeBitacora => ({
+    tipo: 'vuelo',
     fecha: '2026-12-01',
     aeronave: NAVAJO,
     etapas: 'SKGY - SKPE',
@@ -270,66 +364,107 @@ describe('bitacoraDelPiloto', () => {
     horas: horas({ autonomoDia: 1000, simulador: 120, escuelaSolo: 30, tiempoTotal: 1200 }),
   }
 
-  it('TOTAL ANTERIOR = horas previas + vuelos después del corte y antes del periodo', () => {
+  it('TOTAL ANTERIOR = última bitácora + vuelos y sesiones después de su fecha y antes del periodo', () => {
     const enElCorte = vuelo({ fecha: '2026-11-30' })
     const antes = vuelo({ fecha: '2026-12-02' })
     const enElPeriodo = vuelo({ fecha: '2026-12-10' })
     const despues = vuelo({ fecha: '2026-12-20' })
     const ajeno = vuelo({ fecha: '2026-12-11', pilotoId: OTRO, copilotoId: null })
+    const simEnElCorte = sesion({ fecha: '2026-11-30', tiempoMin: 500 })
+    const simAntes = sesion({ fecha: '2026-12-01', tiempoMin: 40 })
+    const simEnElPeriodo = sesion({ fecha: '2026-12-06', tiempoMin: 30 })
+    const simAjena = sesion({ fecha: '2026-12-07', tripulanteId: OTRO })
     const b = bitacoraDelPiloto({
       tripulanteId: YO,
       vuelos: [enElCorte, antes, enElPeriodo, despues, ajeno],
+      sesiones: [simEnElCorte, simAntes, simEnElPeriodo, simAjena],
       previas,
       desde: '2026-12-05',
       hasta: '2026-12-15',
     })
-    expect(b.renglones.map((r) => r.vueloIds)).toEqual([[enElPeriodo.id]])
-    expect(b.totalAnterior).toEqual(sumarHoras(previas.horas, horasDelVuelo(antes, YO)))
-    expect(b.total).toEqual(horas({ autonomoDia: 60, tiempoTotal: 80 }))
+    expect(b.renglones.map((r) => r.tipo)).toEqual(['simulador', 'vuelo'])
+    expect(deVuelo(b.renglones[1]).vueloIds).toEqual([enElPeriodo.id])
+    expect(b.totalAnterior).toEqual(
+      sumarHoras(sumarHoras(previas.horas, horasDelVuelo(antes, YO)), horas({ simulador: 40 })),
+    )
+    expect(b.total).toEqual(horas({ autonomoDia: 80, simulador: 30, tiempoTotal: 80 }))
     expect(b.granTotal.tiempoTotal).toBe(1200 + 80 + 80)
-    expect(b.granTotal.simulador).toBe(120)
+    expect(b.granTotal.simulador).toBe(120 + 40 + 30)
     expect(b.hojas).toHaveLength(1)
     expect(b.hojas[0].totalAnterior).toEqual(b.totalAnterior)
     expect(b.porVerificar).toEqual([])
   })
 
-  it('sin horas previas ni fecha de corte cuenta todos los vuelos anteriores', () => {
+  it('sin última bitácora cuenta todos los vuelos y sesiones anteriores', () => {
     const viejo = vuelo({ fecha: '2020-01-01', pilotoId: OTRO, copilotoId: YO })
     const b = bitacoraDelPiloto({
       tripulanteId: YO,
       vuelos: [viejo],
+      sesiones: [sesion({ fecha: '2020-01-02', tiempoMin: 10 })],
       previas: null,
       desde: '2026-12-01',
       hasta: '2026-12-31',
     })
     expect(b.renglones).toEqual([])
-    expect(b.totalAnterior).toEqual(horasDelVuelo(viejo, YO))
+    expect(b.totalAnterior).toEqual(sumarHoras(horasDelVuelo(viejo, YO), horas({ simulador: 10 })))
     expect(b.granTotal).toEqual(b.totalAnterior)
   })
 
-  it('lista los vuelos sin despegue o aterrizaje (anteriores y del periodo) por fecha', () => {
-    const sinHorasPeriodo = vuelo({ fecha: '2026-12-08', horaDespegue: null })
-    const sinHorasTemprano = vuelo({
+  it('sin sesiones (opcional) solo cuenta los vuelos', () => {
+    const b = bitacoraDelPiloto({
+      tripulanteId: YO,
+      vuelos: [vuelo()],
+      previas: null,
+      desde: '2026-12-01',
+      hasta: '2026-12-31',
+    })
+    expect(b.total).toEqual(horas({ autonomoDia: 80, tiempoTotal: 80 }))
+  })
+
+  it('lista los vuelos por verificar (anteriores y del periodo) con su motivo, sin sumarlos', () => {
+    const sinApagado = vuelo({ fecha: '2026-12-08', horaEncendido: '09:00', horaApagado: null })
+    const sinEncendidoTemprano = vuelo({
       fecha: '2026-12-08',
-      horaEncendido: '06:00',
-      horaDespegue: null,
+      horaEncendido: null,
       aeronave: CARAVAN,
       origen: 'SKAR',
     })
-    const sinHorasAntes = vuelo({ fecha: '2026-12-02', horaAterrizaje: null })
+    const instrumentosDeMas = vuelo({ fecha: '2026-12-02', tiempoInstrumentosMin: 81 })
     const completo = vuelo({ fecha: '2026-12-09' })
+    const despues = vuelo({ fecha: '2026-12-20', horaApagado: null })
     const b = bitacoraDelPiloto({
       tripulanteId: YO,
-      vuelos: [sinHorasPeriodo, completo, sinHorasAntes, sinHorasTemprano],
+      vuelos: [sinApagado, completo, instrumentosDeMas, sinEncendidoTemprano, despues],
       previas,
       desde: '2026-12-05',
       hasta: '2026-12-15',
     })
+    const falta = 'Falta la hora de encendido o de apagado.'
     expect(b.porVerificar).toEqual([
-      { id: sinHorasAntes.id, fecha: '2026-12-02', matricula: 'HK5000', etapa: 'SKGY - SKPE' },
-      { id: sinHorasTemprano.id, fecha: '2026-12-08', matricula: 'HK6000', etapa: 'SKAR - SKPE' },
-      { id: sinHorasPeriodo.id, fecha: '2026-12-08', matricula: 'HK5000', etapa: 'SKGY - SKPE' },
+      {
+        id: instrumentosDeMas.id,
+        fecha: '2026-12-02',
+        matricula: 'HK5000',
+        etapa: 'SKGY - SKPE',
+        motivo: 'Instrumentos (01:21) mayor que el tiempo total (01:20).',
+      },
+      {
+        id: sinApagado.id,
+        fecha: '2026-12-08',
+        matricula: 'HK5000',
+        etapa: 'SKGY - SKPE',
+        motivo: falta,
+      },
+      {
+        id: sinEncendidoTemprano.id,
+        fecha: '2026-12-08',
+        matricula: 'HK6000',
+        etapa: 'SKAR - SKPE',
+        motivo: falta,
+      },
     ])
+    expect(b.total).toEqual(horas({ autonomoDia: 80, tiempoTotal: 80 }))
+    expect(b.totalAnterior).toEqual(previas.horas)
   })
 })
 
@@ -375,7 +510,7 @@ describe('periodo', () => {
 })
 
 describe('aeronavesIncompletas', () => {
-  it('lista una vez las matrículas sin marca, clase o tipo', () => {
+  it('lista una vez las matrículas sin marca, clase o tipo (el simulador no cuenta)', () => {
     const sinMarca = { ...NAVAJO, id: 'av-3', matricula: 'HK7000', marca: null }
     const sinClase = { ...NAVAJO, id: 'av-4', matricula: 'HK8000', clase: null }
     const sinTipo = { ...NAVAJO, id: 'av-5', matricula: 'HK9000', tipo: '' }
@@ -388,6 +523,7 @@ describe('aeronavesIncompletas', () => {
         vuelo({ aeronave: sinTipo }),
       ],
       YO,
+      [sesion()],
     )
     expect(aeronavesIncompletas(renglones)).toEqual(['HK7000', 'HK8000', 'HK9000'])
   })
@@ -401,60 +537,70 @@ describe('referencia horaria (COL o UTC, ADR-0020)', () => {
     return {
       ...v,
       horaEncendido: mas5(v.horaEncendido),
-      horaDespegue: mas5(v.horaDespegue),
-      horaAterrizaje: mas5(v.horaAterrizaje),
+      horaApagado: mas5(v.horaApagado),
       referencia: 'UTC',
     }
   }
 
   it.each([
-    ['17:30–18:40 (Darío)', '17:20', '17:30', '18:40', 70, 0],
-    ['05:20–06:30 (Darío)', '05:10', '05:20', '06:30', 70, 0],
-    ['cruza la medianoche en COL, no en UTC', '23:30', '23:40', '00:50', 0, 0],
-    ['cruza la medianoche en UTC, no en COL', '18:20', '18:30', '20:00', 50, 20],
-    ['de día', '08:00', '08:10', '09:10', 60, 0],
-  ])(
-    '%s: la misma noche y las mismas horas con las dos referencias',
-    (_, enc, desp, ate, vis, ins) => {
-      const col = vuelo({
-        horaEncendido: enc,
-        horaDespegue: desp,
-        horaAterrizaje: ate,
-        tiempoVisualMin: vis,
-        tiempoInstrumentosMin: ins,
-      })
-      expect(horasDelVuelo(enUtc(col), YO)).toEqual(horasDelVuelo(col, YO))
-    },
-  )
+    ['17:20–18:50 (Darío)', '17:20', '18:50', 90, 20],
+    ['05:10–06:40 (Darío)', '05:10', '06:40', 90, 0],
+    ['19:00–20:00 (Darío)', '19:00', '20:00', 60, 30],
+    ['cruza la medianoche en COL, no en UTC', '23:30', '01:00', 90, 0],
+    ['cruza la medianoche en UTC, no en COL', '18:20', '20:10', 110, 20],
+    ['de día', '08:00', '09:20', 80, 0],
+  ])('%s: las mismas horas con las dos referencias', (_, enc, apag, total, instr) => {
+    const col = vuelo({
+      horaEncendido: enc,
+      horaApagado: apag,
+      tiempoTotalMin: total,
+      tiempoInstrumentosMin: instr,
+    })
+    expect(horasDelVuelo(enUtc(col), YO)).toEqual(horasDelVuelo(col, YO))
+  })
 
   it('23:00–11:00 UTC es toda la noche (18:00–06:00 COL)', () => {
-    const v = vuelo({ horaDespegue: '23:00', horaAterrizaje: '11:00', referencia: 'UTC' })
+    const v = vuelo({
+      horaEncendido: '23:00',
+      horaApagado: '11:00',
+      referencia: 'UTC',
+      tiempoTotalMin: 720,
+    })
     expect(horasDelVuelo(v, YO).autonomoNoche).toBe(720)
-    const deDia = vuelo({ horaDespegue: '11:00', horaAterrizaje: '23:00', referencia: 'UTC' })
+    const deDia = vuelo({
+      horaEncendido: '11:00',
+      horaApagado: '23:00',
+      referencia: 'UTC',
+      tiempoTotalMin: 720,
+    })
     expect(horasDelVuelo(deDia, YO).autonomoNoche).toBe(0)
   })
 
   it('el mismo vuelo reportado en COL y en UTC da la misma bitácora', () => {
     const vuelos = [
-      vuelo({ fecha: '2026-11-30', horaDespegue: '17:00', horaAterrizaje: '19:00' }),
+      vuelo({
+        fecha: '2026-11-30',
+        horaEncendido: '17:00',
+        horaApagado: '19:00',
+        tiempoTotalMin: 120,
+      }),
       vuelo({ fecha: '2026-12-10', origen: 'SKGY', destino: 'SKPE' }),
       vuelo({
         fecha: '2026-12-10',
         origen: 'SKPE',
         destino: 'SKGY',
         horaEncendido: '17:20',
-        horaDespegue: '17:30',
-        horaAterrizaje: '18:40',
-        tiempoVisualMin: 70,
+        horaApagado: '18:50',
+        tiempoTotalMin: 90,
+        tiempoInstrumentosMin: 20,
       }),
       vuelo({
         fecha: '2026-12-11',
         horaEncendido: '23:30',
-        horaDespegue: '23:40',
-        horaAterrizaje: '00:50',
-        tiempoVisualMin: 0,
+        horaApagado: '01:00',
+        tiempoTotalMin: 90,
       }),
-      vuelo({ fecha: '2026-12-12', horaDespegue: null, horaAterrizaje: null }),
+      vuelo({ fecha: '2026-12-12', horaApagado: null }),
     ]
     const entrada = { tripulanteId: YO, previas: null, desde: '2026-12-01', hasta: '2026-12-31' }
     const enCol = bitacoraDelPiloto({ ...entrada, vuelos })
@@ -465,8 +611,12 @@ describe('referencia horaria (COL o UTC, ADR-0020)', () => {
     })
     expect(enUtcTodos).toEqual(enCol)
     expect(mezclados).toEqual(enCol)
-    expect(enCol.renglones[0].etapas).toBe('SKGY - SKPE - SKGY')
-    expect(enCol.renglones[0].horas.autonomoNoche).toBe(40)
+    expect(deVuelo(enCol.renglones[0]).etapas).toBe('SKGY - SKPE - SKGY')
+    expect(enCol.renglones[0].horas).toEqual(
+      horas({ autonomoDia: 100, autonomoNoche: 50, autonomoInstrumentos: 20, tiempoTotal: 170 }),
+    )
+    expect(enCol.renglones[1].horas.autonomoNoche).toBe(90)
+    expect(enCol.porVerificar).toHaveLength(1)
   })
 
   it('ordena por hora Colombia: 02:00 UTC (21:00 COL del día anterior) va antes que 08:00 COL', () => {
@@ -475,20 +625,20 @@ describe('referencia horaria (COL o UTC, ADR-0020)', () => {
       origen: 'KMIA',
       destino: 'SKBO',
       horaEncendido: '02:00',
-      horaDespegue: '02:10',
-      horaAterrizaje: '06:30',
+      horaApagado: '06:40',
       referencia: 'UTC',
+      tiempoTotalMin: 280,
     })
     const mananaCol = vuelo({ id: 'a-col', origen: 'SKBO', destino: 'SKRG' })
-    const [renglon] = renglonesDeBitacora([mananaCol, madrugadaUtc], YO)
+    const [renglon] = renglonesDeBitacora([mananaCol, madrugadaUtc], YO).map(deVuelo)
     expect(renglon.vueloIds).toEqual(['b-utc', 'a-col'])
     expect(renglon.etapas).toBe('KMIA - SKBO - SKRG')
     // La fecha es la reportada: no se cambia al convertir.
     expect(renglon.fecha).toBe('2026-12-10')
   })
 
-  it('un vuelo UTC sin despegue también queda por verificar', () => {
-    const v = vuelo({ horaDespegue: null, referencia: 'UTC' })
+  it('un vuelo UTC sin apagado también queda por verificar', () => {
+    const v = vuelo({ horaApagado: null, referencia: 'UTC' })
     const b = bitacoraDelPiloto({
       tripulanteId: YO,
       vuelos: [v],

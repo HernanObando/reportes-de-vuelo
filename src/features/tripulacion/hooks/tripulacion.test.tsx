@@ -298,7 +298,7 @@ describe('Mutaciones del tripulante', () => {
     const { result } = renderizar(() => useEliminarTripulante())
     await act(async () => {
       await expect(result.current.mutateAsync('t-ana')).rejects.toThrow(
-        /tiene vuelos registrados o un usuario vinculado\. Puedes desactivarlo/,
+        /tiene vuelos o sesiones de simulador registrados o un usuario vinculado\. Puedes desactivarlo/,
       )
     })
     expect(controlSimulado.archivos(BUCKET_CERTIFICADOS)).toEqual(['c-nuevo/uuid-medico.pdf'])

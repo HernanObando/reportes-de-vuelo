@@ -39,10 +39,10 @@ async function llenar(page: Page, v: Vuelo) {
   await page.getByLabel('Hoja N°').fill(v.hoja)
   await page.getByLabel('Origen').fill(v.origen)
   await page.getByLabel('Destino').fill(v.destino)
-  // Los aeropuertos ficticios QQE… no empiezan por «SK»: la app sugiere UTC (ADR-0020). Estos
-  // vuelos de la prueba se reportan en hora Colombia, así que se elige COL a mano.
+  // La referencia horaria es obligatoria y no viene escogida (ADR-0020): estos vuelos de la
+  // prueba se reportan en hora Colombia.
   const referencia = page.getByLabel('Horas reportadas en')
-  await expect(referencia).toHaveValue('UTC')
+  await expect(referencia).toHaveValue('')
   await referencia.selectOption('COL')
   if (v.piloto) await page.getByLabel('Piloto', { exact: true }).selectOption({ label: v.piloto })
   if (v.copiloto) await page.getByLabel('Copiloto').selectOption({ label: v.copiloto })
@@ -74,6 +74,7 @@ test.describe('director registra vuelos', () => {
     await expect(page.getByText('Elige la aeronave.')).toBeVisible()
     await expect(page.getByText('Elige el tipo de vuelo.')).toBeVisible()
     await expect(page.getByText('Elige el piloto.')).toBeVisible()
+    await expect(page.getByText('Escoge si las horas son locales (COL) o UTC')).toBeVisible()
     await expect(
       page.getByText('Escribe el código OACI de origen (4 letras, ej. SKAR).'),
     ).toBeVisible()

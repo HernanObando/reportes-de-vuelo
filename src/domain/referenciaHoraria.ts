@@ -3,7 +3,9 @@
  * Colombia (COL) y los internacionales o fuera del país en UTC. Las horas se guardan tal como se
  * reportan, junto con su referencia; donde se necesita la hora del día (la noche de la bitácora, el
  * orden de los vuelos de un día) se convierten a hora Colombia con estas funciones. La fecha del
- * vuelo es la reportada y no se cambia.
+ * vuelo es la reportada y no se cambia. Al registrar un vuelo, quien lo registra escoge la
+ * referencia (no hay sugerencia automática ni opción preseleccionada; decisión de Darío,
+ * 12-dic-2026).
  */
 import { formatearHora, MINUTOS_POR_DIA, parsearHora } from './tiempos'
 
@@ -12,7 +14,7 @@ export type ReferenciaHoraria = 'COL' | 'UTC'
 
 export const REFERENCIAS_HORARIAS: readonly ReferenciaHoraria[] = ['COL', 'UTC']
 
-/** Por defecto (y la de los vuelos anteriores a la columna y los importados). */
+/** La de los vuelos anteriores a la columna y los importados (default de la base). */
 export const REFERENCIA_POR_DEFECTO: ReferenciaHoraria = 'COL'
 
 /** Colombia = UTC − 5 h todo el año (no tiene horario de verano). */
@@ -23,10 +25,6 @@ export const NOMBRE_DE_REFERENCIA: Record<ReferenciaHoraria, string> = {
   COL: 'Hora local Colombia (COL)',
   UTC: 'UTC (Z)',
 }
-
-/** Prefijo OACI de los aeropuertos de Colombia. */
-const PREFIJO_OACI_COLOMBIA = 'SK'
-const CODIGO_OACI = /^[A-Z]{4}$/
 
 export function esReferenciaHoraria(valor: unknown): valor is ReferenciaHoraria {
   return REFERENCIAS_HORARIAS.includes(valor as ReferenciaHoraria)
@@ -68,12 +66,33 @@ export function minutosEnColombiaDesdeLaFecha(
 }
 
 /**
- * Referencia que se sugiere al registrar: UTC si el origen o el destino es un código OACI completo
- * que no empieza por «SK» (fuera de Colombia); si no, COL. El usuario puede cambiarla.
+ * Clave para ordenar los vuelos de una misma fecha reportada por hora Colombia: la de
+ * minutosEnColombiaDesdeLaFecha, y sin hora al final del día.
  */
-export function referenciaSugerida(origen: string, destino: string): ReferenciaHoraria {
-  const fueraDeColombia = [origen, destino]
-    .map((c) => c.trim().toUpperCase())
-    .some((c) => CODIGO_OACI.test(c) && !c.startsWith(PREFIJO_OACI_COLOMBIA))
-  return fueraDeColombia ? 'UTC' : 'COL'
+export function minutoDeOrdenEnColombia(
+  hora: string | null | undefined,
+  referencia: ReferenciaHoraria,
+): number {
+  return minutosEnColombiaDesdeLaFecha(hora, referencia) ?? Number.POSITIVE_INFINITY
+}
+
+/** Lo mínimo de un vuelo para ordenarlo por hora Colombia. */
+export interface VueloParaOrdenar {
+  id: string
+  fecha: string
+  horaEncendido: string | null
+  referenciaHoraria: ReferenciaHoraria
+}
+
+/**
+ * Historial: fecha reportada descendente y, dentro del día, hora de encendido en Colombia
+ * descendente (el más reciente primero); los vuelos sin hora, primero del día, como los trae la
+ * base. A igual hora, por id para que el orden sea siempre el mismo.
+ */
+export function compararRecientesPrimero(a: VueloParaOrdenar, b: VueloParaOrdenar): number {
+  const porFecha = b.fecha.localeCompare(a.fecha)
+  if (porFecha !== 0) return porFecha
+  const ma = minutoDeOrdenEnColombia(a.horaEncendido, a.referenciaHoraria)
+  const mb = minutoDeOrdenEnColombia(b.horaEncendido, b.referenciaHoraria)
+  return ma === mb ? a.id.localeCompare(b.id) : ma > mb ? -1 : 1
 }

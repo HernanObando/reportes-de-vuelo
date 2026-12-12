@@ -223,7 +223,7 @@ describe('Crear, editar y eliminar', () => {
     fireEvent.change(within(dialogo).getByLabelText('Marca'), { target: { value: ' Beechcraft ' } })
     fireEvent.change(within(dialogo).getByLabelText('Clase'), { target: { value: 'Bimo' } })
     fireEvent.change(within(dialogo).getByLabelText('Tipo'), { target: { value: 'BE20' } })
-    fireEvent.change(within(dialogo).getByLabelText('Marca del motor'), {
+    fireEvent.change(within(dialogo).getByLabelText('Motor'), {
       target: { value: 'Pratt & Whitney' },
     })
     fireEvent.change(within(dialogo).getByLabelText('H.P.'), { target: { value: '850.5' } })

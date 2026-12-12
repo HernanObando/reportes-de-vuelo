@@ -27,6 +27,10 @@ describe('respaldo', () => {
     expect(TABLAS_DEL_RESPALDO).toContain('vuelos')
     expect(TABLAS_DEL_RESPALDO).toContain('auditoria')
     expect(TABLAS_DEL_RESPALDO).toContain('horas_previas_tripulante')
+    // Las sesiones de simulador antes de adjuntos (adjuntos las referencia).
+    expect(TABLAS_DEL_RESPALDO.indexOf('sesiones_simulador')).toBeLessThan(
+      TABLAS_DEL_RESPALDO.indexOf('adjuntos'),
+    )
     expect(TABLAS_DEL_RESPALDO).not.toContain('respaldos')
   })
 
@@ -75,7 +79,8 @@ describe('archivos huérfanos', () => {
   ): ObjetoDeStorage => ({ bucket, ruta, tamanoBytes, creado })
 
   it('revisa los cinco buckets de la aplicación', () => {
-    expect(BUCKETS_A_REVISAR).toHaveLength(5)
+    expect(BUCKETS_A_REVISAR).toHaveLength(6)
+    expect(BUCKETS_A_REVISAR).toContain('simulador-certificados')
   })
 
   it('devuelve solo los archivos sin fila y nunca uno con fila', () => {

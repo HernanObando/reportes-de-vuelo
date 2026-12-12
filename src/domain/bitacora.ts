@@ -1,23 +1,26 @@
 /**
  * Bitácora de horas de pilotos (Fase 9.3a, ADR-0019). Reglas decididas por Darío el 12-dic-2026.
  *
- * - Un renglón por FECHA (la reportada en el vuelo) y AERONAVE. Los vuelos del renglón van por hora y las
- *   ETAPAS se encadenan («SKGY - SKPE - SKGY»); si un vuelo no sale de donde llegó el anterior,
- *   se separa con « / » («SKGY - SKPE / SKAR - SKGY»).
+ * - Un renglón por FECHA (la reportada en el vuelo) y AERONAVE. Los vuelos del renglón van por hora
+ *   Colombia y las ETAPAS se encadenan («SKGY - SKPE - SKGY»); si un vuelo no sale de donde llegó
+ *   el anterior, se separa con « / » («SKGY - SKPE / SKAR - SKGY»).
  * - Columna según el cargo en ese vuelo: copiloto → COPILOTO; piloto → AUTÓNOMO.
- * - Visual → Día; instrumentos → Instrum. NOCHE = minutos de vuelo (despegue a aterrizaje) entre
- *   18:00 y 06:00 hora Colombia, aunque el vuelo cruce la medianoche. La noche se descuenta
- *   primero del visual y, si no alcanza, de instrumentos. La noche va completa aunque visual +
- *   instrumentos no alcancen (decisión de Darío).
- * - Las horas de un vuelo reportado en UTC se pasan a hora Colombia (UTC − 5 h, ADR-0020) para la
- *   noche y el orden: el mismo vuelo reportado en COL o en UTC da la misma bitácora.
- * - TIEMPO TOTAL = tiempo total del reporte (encendido a apagado).
- * - SIMULADOR y ESCUELA quedan en 0: la app aún no registra simulador ni vuelos de escuela.
- * - Vuelos sin hora de despegue o aterrizaje (importados): cuentan sin noche y quedan «por
- *   verificar» para que el director los complete.
- * - TOTAL ANTERIOR = horas previas del piloto + vuelos de la app DESPUÉS de la fecha de corte y
- *   antes del periodo. Los vuelos en la fecha de corte o antes no se cuentan: ya están en las
- *   horas previas (bitácora en papel).
+ * - Todo sale del TIEMPO TOTAL del reporte (encendido a apagado), no del tiempo de vuelo:
+ *   Instrum = instrumentos reportados; Día = tiempo total − instrumentos; NOCHE = minutos entre
+ *   ENCENDIDO y APAGADO que caen entre 18:00 y 06:00 hora Colombia (también al cruzar la
+ *   medianoche). La noche se descuenta primero de Día y, si no alcanza, de Instrum. Así
+ *   Día + Noche + Instrum = tiempo total del vuelo.
+ * - Las horas de un vuelo reportado en UTC se pasan a hora Colombia (UTC − 5 h, ADR-0020): el mismo
+ *   vuelo reportado en COL o en UTC da la misma bitácora.
+ * - TIEMPO TOTAL (X) de un renglón = suma de sus casillas de vuelo (Escuela + Copiloto + Autónomo).
+ *   El SIMULADOR (M) nunca suma en el tiempo total.
+ * - Cada sesión de simulador va en su propio renglón (fecha, equipo en TIPO y su tiempo en
+ *   ENTRENADOR); el resto queda en blanco. ESCUELA queda en 0 en los renglones.
+ * - Vuelos «por verificar» (no se calculan): sin hora de encendido o de apagado, o con
+ *   instrumentos mayores que el tiempo total. El director los corrige editando el vuelo.
+ * - TOTAL ANTERIOR = horas de la última bitácora del piloto + vuelos y sesiones de la app DESPUÉS de
+ *   la fecha de esa bitácora y antes del periodo. Lo de esa fecha o antes no se cuenta: ya está en
+ *   la bitácora en papel.
  *
  * Funciones puras: sin React ni E/S. Las horas en minutos enteros; las fechas "AAAA-MM-DD".
  */
@@ -26,10 +29,10 @@ import { PLANTILLA_BITACORA, type ColumnaDeHorasDeBitacora } from './plantillas'
 import { finDelMes, NOMBRES_DE_MES } from './reportesAerocivil'
 import {
   horaEnColombia,
-  minutosEnColombiaDesdeLaFecha,
+  minutoDeOrdenEnColombia,
   type ReferenciaHoraria,
 } from './referenciaHoraria'
-import { MINUTOS_POR_DIA, parsearHora } from './tiempos'
+import { formatearDuracion, MINUTOS_POR_DIA, parsearHora } from './tiempos'
 
 /** Inicio y fin de la noche, hora Colombia (equivale a 23:00–11:00 UTC). Único lugar. */
 export const INICIO_DE_LA_NOCHE = '18:00'
@@ -42,6 +45,11 @@ export const RENGLONES_POR_HOJA = PLANTILLA_BITACORA.renglonesPorHoja
 export const COLUMNAS_DE_HORAS = Object.keys(
   PLANTILLA_BITACORA.columnasDeHoras,
 ) as ColumnaDeHorasDeBitacora[]
+
+/** Casillas de vuelo (Escuela N–Q, Copiloto R–T y Autónomo U–W): las que suman en X. */
+export const COLUMNAS_DE_VUELO: readonly ColumnaDeHorasDeBitacora[] = COLUMNAS_DE_HORAS.filter(
+  (c) => c !== 'simulador' && c !== 'tiempoTotal',
+)
 
 /** Minutos de cada columna de horas. */
 export type HorasDeBitacora = Record<ColumnaDeHorasDeBitacora, number>
@@ -81,6 +89,7 @@ export interface AeronaveDeBitacora {
   marca: string | null
   clase: ClaseDeAeronave | null
   tipo: string | null
+  /** Motor (MARCA MOTOR), por ejemplo PT6A. */
   marcaMotor: string | null
   hp: number | null
 }
@@ -95,28 +104,48 @@ export interface VueloDeBitacora {
   origen: string
   destino: string
   horaEncendido: string | null
-  horaDespegue: string | null
-  horaAterrizaje: string | null
-  /** En qué referencia están las tres horas (COL o UTC). */
+  horaApagado: string | null
+  /** En qué referencia están las horas (COL o UTC). */
   referencia: ReferenciaHoraria
+  /** Tiempo total del reporte (encendido a apagado). */
   tiempoTotalMin: number
-  tiempoVisualMin: number | null
   tiempoInstrumentosMin: number | null
 }
 
-/** Horas de la bitácora en papel hasta la fecha de corte (Tripulación → horas previas). */
+/** Sesión de simulador del tripulante (tabla sesiones_simulador). */
+export interface SesionDeSimulador {
+  id: string
+  tripulanteId: string
+  fecha: string
+  /** Tipo de equipo simulado (C208, PA31…): va en TIPO. */
+  equipo: string
+  tiempoMin: number
+}
+
+/** Horas de la última bitácora en papel, hasta su fecha (Tripulación). */
 export interface HorasPrevias {
   fechaCorte: string | null
   horas: HorasDeBitacora
 }
 
-export interface RenglonDeBitacora {
+export interface RenglonDeVuelo {
+  tipo: 'vuelo'
   fecha: string
   aeronave: AeronaveDeBitacora
   etapas: string
   vueloIds: string[]
   horas: HorasDeBitacora
 }
+
+export interface RenglonDeSimulador {
+  tipo: 'simulador'
+  fecha: string
+  equipo: string
+  sesionId: string
+  horas: HorasDeBitacora
+}
+
+export type RenglonDeBitacora = RenglonDeVuelo | RenglonDeSimulador
 
 /** Una hoja: hasta 11 renglones y sus tres filas de totales (por columna). */
 export interface HojaDeBitacora {
@@ -126,12 +155,13 @@ export interface HojaDeBitacora {
   granTotal: HorasDeBitacora
 }
 
-/** Vuelo sin hora de despegue o aterrizaje: cuenta sin noche hasta que el director lo complete. */
+/** Vuelo que no se calcula hasta que el director lo corrija. */
 export interface VueloPorVerificar {
   id: string
   fecha: string
   matricula: string
   etapa: string
+  motivo: string
 }
 
 export interface Bitacora {
@@ -152,62 +182,85 @@ export function sumarHoras(a: HorasDeBitacora, b: HorasDeBitacora): HorasDeBitac
   return Object.fromEntries(COLUMNAS_DE_HORAS.map((c) => [c, a[c] + b[c]])) as HorasDeBitacora
 }
 
+/** TIEMPO TOTAL de un renglón: la suma de sus casillas de vuelo (sin el simulador). */
+export function tiempoTotalDeCasillas(horas: HorasDeBitacora): number {
+  return COLUMNAS_DE_VUELO.reduce((s, c) => s + horas[c], 0)
+}
+
 function minutosDeHora(texto: string): number {
   return parsearHora(texto) as number
 }
 
 /**
- * Minutos de vuelo entre INICIO_DE_LA_NOCHE y FIN_DE_LA_NOCHE (hora Colombia), del despegue al
- * aterrizaje; si el aterrizaje es más temprano que el despegue, el vuelo cruzó la medianoche.
- * null si falta alguna de las dos horas o no es "HH:MM".
+ * Minutos entre `inicio` y `fin` ("HH:MM", hora Colombia) que caen entre INICIO_DE_LA_NOCHE y
+ * FIN_DE_LA_NOCHE; si `fin` es más temprano que `inicio`, cruzó la medianoche. null si falta una
+ * de las dos horas o no es "HH:MM".
  */
-export function minutosNocturnos(
-  despegue: string | null,
-  aterrizaje: string | null,
-): number | null {
-  const inicio = parsearHora(despegue)
-  const finDelDia = parsearHora(aterrizaje)
-  if (inicio === null || finDelDia === null) return null
-  const fin = finDelDia < inicio ? finDelDia + MINUTOS_POR_DIA : finDelDia
+export function minutosNocturnos(inicio: string | null, fin: string | null): number | null {
+  const desdeMin = parsearHora(inicio)
+  const finDelDia = parsearHora(fin)
+  if (desdeMin === null || finDelDia === null) return null
+  const hastaMin = finDelDia < desdeMin ? finDelDia + MINUTOS_POR_DIA : finDelDia
   const desde = minutosDeHora(INICIO_DE_LA_NOCHE)
   const hasta = minutosDeHora(FIN_DE_LA_NOCHE)
   let noche = 0
-  // Ventanas de noche del día anterior, del mismo día y del siguiente (el vuelo dura < 24 h).
+  // Ventanas de noche del día anterior, del mismo día y del siguiente (dura menos de 24 h).
   for (let dia = -1; dia <= 1; dia++) {
     const a = dia * MINUTOS_POR_DIA + desde
     const b = (dia + 1) * MINUTOS_POR_DIA + hasta
-    noche += Math.max(0, Math.min(fin, b) - Math.max(inicio, a))
+    noche += Math.max(0, Math.min(hastaMin, b) - Math.max(desdeMin, a))
   }
   return noche
 }
 
-/** Día, noche e instrumentos de un vuelo (regla 4 de Darío). */
-export function repartirCondiciones(
-  visual: number,
+/**
+ * Día, noche e instrumentos de un vuelo (regla de Darío): Día = total − instrumentos; la noche se
+ * descuenta primero de Día y, si no alcanza, de instrumentos. Día + Noche + Instrum = total.
+ * La noche no puede pasar del tiempo total.
+ */
+export function repartirTiempos(
+  total: number,
   instrumentos: number,
-  noche: number,
+  nocturnos: number,
 ): { dia: number; noche: number; instrumentos: number } {
-  const resto = Math.max(0, noche - visual)
+  const noche = Math.min(nocturnos, total)
+  const diaReportado = total - instrumentos
   return {
-    dia: Math.max(0, visual - noche),
+    dia: Math.max(0, diaReportado - noche),
     noche,
-    instrumentos: Math.max(0, instrumentos - resto),
+    instrumentos: instrumentos - Math.max(0, noche - diaReportado),
   }
 }
 
-/** Minutos nocturnos del vuelo con sus horas pasadas a hora Colombia (null si falta una hora). */
+/** Minutos nocturnos entre encendido y apagado, pasados a hora Colombia (null si falta uno). */
 function nocheDelVuelo(v: VueloDeBitacora): number | null {
   return minutosNocturnos(
-    horaEnColombia(v.horaDespegue, v.referencia),
-    horaEnColombia(v.horaAterrizaje, v.referencia),
+    horaEnColombia(v.horaEncendido, v.referencia),
+    horaEnColombia(v.horaApagado, v.referencia),
   )
 }
 
-/** Horas de un vuelo en las columnas del cargo que tuvo el tripulante. */
+/** Por qué un vuelo no se puede calcular, o null si se puede. */
+export function motivoPorVerificar(v: VueloDeBitacora): string | null {
+  if (nocheDelVuelo(v) === null) return 'Falta la hora de encendido o de apagado.'
+  const instrumentos = v.tiempoInstrumentosMin ?? 0
+  if (instrumentos > v.tiempoTotalMin) {
+    return `Instrumentos (${formatearDuracion(instrumentos)}) mayor que el tiempo total (${formatearDuracion(v.tiempoTotalMin)}).`
+  }
+  return null
+}
+
+/**
+ * Horas de un vuelo (que se puede calcular) en las columnas del cargo que tuvo el tripulante;
+ * TIEMPO TOTAL = suma de esas casillas.
+ */
 export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): HorasDeBitacora {
   const horas = horasEnCero()
-  const noche = nocheDelVuelo(vuelo) ?? 0
-  const r = repartirCondiciones(vuelo.tiempoVisualMin ?? 0, vuelo.tiempoInstrumentosMin ?? 0, noche)
+  const r = repartirTiempos(
+    vuelo.tiempoTotalMin,
+    vuelo.tiempoInstrumentosMin ?? 0,
+    nocheDelVuelo(vuelo) ?? 0,
+  )
   if (vuelo.pilotoId === tripulanteId) {
     horas.autonomoDia = r.dia
     horas.autonomoNoche = r.noche
@@ -217,25 +270,21 @@ export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): Hor
     horas.copilotoNoche = r.noche
     horas.copilotoInstrumentos = r.instrumentos
   }
-  horas.tiempoTotal = vuelo.tiempoTotalMin
+  horas.tiempoTotal = tiempoTotalDeCasillas(horas)
   return horas
 }
 
-/** Hora del vuelo para ordenar (encendido o, si falta, despegue), en hora Colombia. */
-function minutoDeOrden(v: VueloDeBitacora): number {
-  return (
-    minutosEnColombiaDesdeLaFecha(v.horaEncendido, v.referencia) ??
-    minutosEnColombiaDesdeLaFecha(v.horaDespegue, v.referencia) ??
-    Number.POSITIVE_INFINITY
-  )
+/** Horas de una sesión de simulador: solo ENTRENADOR (no suma en el tiempo total). */
+export function horasDeLaSesion(sesion: SesionDeSimulador): HorasDeBitacora {
+  return { ...horasEnCero(), simulador: sesion.tiempoMin }
 }
 
 /** Orden por fecha reportada y, dentro de ella, por hora Colombia; sin hora, al final. */
 function compararPorFechaYHora(a: VueloDeBitacora, b: VueloDeBitacora): number {
   const porFecha = a.fecha.localeCompare(b.fecha)
   if (porFecha !== 0) return porFecha
-  const ma = minutoDeOrden(a)
-  const mb = minutoDeOrden(b)
+  const ma = minutoDeOrdenEnColombia(a.horaEncendido, a.referencia)
+  const mb = minutoDeOrdenEnColombia(b.horaEncendido, b.referencia)
   return ma === mb ? a.id.localeCompare(b.id) : ma < mb ? -1 : 1
 }
 
@@ -252,24 +301,41 @@ export function textoDeEtapas(vuelos: readonly Pick<VueloDeBitacora, 'origen' | 
   return texto
 }
 
-/** Renglones de la bitácora: uno por fecha y aeronave, por fecha y hora del primer vuelo. */
+/**
+ * Renglones de la bitácora: uno por fecha y aeronave (vuelos que se pueden calcular, por hora
+ * Colombia) y uno por sesión de simulador, todos por fecha; en la misma fecha, el simulador va
+ * después de los vuelos.
+ */
 export function renglonesDeBitacora(
   vuelos: readonly VueloDeBitacora[],
   tripulanteId: string,
+  sesiones: readonly SesionDeSimulador[] = [],
 ): RenglonDeBitacora[] {
-  const ordenados = [...vuelos].sort(compararPorFechaYHora)
+  const ordenados = vuelos.filter((v) => motivoPorVerificar(v) === null).sort(compararPorFechaYHora)
   const grupos = new Map<string, VueloDeBitacora[]>()
   for (const v of ordenados) {
     const clave = `${v.fecha}|${v.aeronave.id}`
     grupos.set(clave, [...(grupos.get(clave) ?? []), v])
   }
-  return [...grupos.values()].map((grupo) => ({
+  const deVuelo: RenglonDeBitacora[] = [...grupos.values()].map((grupo) => ({
+    tipo: 'vuelo',
     fecha: grupo[0].fecha,
     aeronave: grupo[0].aeronave,
     etapas: textoDeEtapas(grupo),
     vueloIds: grupo.map((v) => v.id),
     horas: grupo.reduce((s, v) => sumarHoras(s, horasDelVuelo(v, tripulanteId)), horasEnCero()),
   }))
+  const deSimulador: RenglonDeBitacora[] = [...sesiones]
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))
+    .map((s) => ({
+      tipo: 'simulador',
+      fecha: s.fecha,
+      equipo: s.equipo,
+      sesionId: s.id,
+      horas: horasDeLaSesion(s),
+    }))
+  // sort es estable: dentro de la misma fecha conserva el orden de los vuelos y deja el simulador después.
+  return [...deVuelo, ...deSimulador].sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
 /**
@@ -297,6 +363,8 @@ export interface EntradaDeBitacora {
   tripulanteId: string
   /** Vuelos del tripulante (como piloto o copiloto); los de otros se ignoran. */
   vuelos: readonly VueloDeBitacora[]
+  /** Sesiones de simulador; las de otros tripulantes se ignoran. */
+  sesiones?: readonly SesionDeSimulador[]
   previas: HorasPrevias | null
   desde: string
   hasta: string
@@ -305,30 +373,44 @@ export interface EntradaDeBitacora {
 /** Bitácora de un piloto para un periodo [desde, hasta] (fechas incluidas). */
 export function bitacoraDelPiloto(e: EntradaDeBitacora): Bitacora {
   const corte = e.previas?.fechaCorte ?? null
+  const despuesDelCorte = (fecha: string) => corte === null || fecha > corte
   const propios = e.vuelos.filter(
     (v) =>
       (v.pilotoId === e.tripulanteId || v.copilotoId === e.tripulanteId) &&
-      (corte === null || v.fecha > corte),
+      despuesDelCorte(v.fecha),
   )
-  const delPeriodo = propios.filter((v) => v.fecha >= e.desde && v.fecha <= e.hasta)
-  const anteriores = propios.filter((v) => v.fecha < e.desde)
-
+  const sesiones = (e.sesiones ?? []).filter(
+    (s) => s.tripulanteId === e.tripulanteId && despuesDelCorte(s.fecha),
+  )
+  const enElPeriodo = (fecha: string) => fecha >= e.desde && fecha <= e.hasta
+  const anteriores = renglonesDeBitacora(
+    propios.filter((v) => v.fecha < e.desde),
+    e.tripulanteId,
+    sesiones.filter((s) => s.fecha < e.desde),
+  )
   const totalAnterior = anteriores.reduce(
-    (s, v) => sumarHoras(s, horasDelVuelo(v, e.tripulanteId)),
+    (s, r) => sumarHoras(s, r.horas),
     e.previas?.horas ?? horasEnCero(),
   )
-  const renglones = renglonesDeBitacora(delPeriodo, e.tripulanteId)
+  const renglones = renglonesDeBitacora(
+    propios.filter((v) => enElPeriodo(v.fecha)),
+    e.tripulanteId,
+    sesiones.filter((s) => enElPeriodo(s.fecha)),
+  )
   const hojas = hojasDeBitacora(renglones, totalAnterior)
   const total = renglones.reduce((s, r) => sumarHoras(s, r.horas), horasEnCero())
 
-  const porVerificar = [...anteriores, ...delPeriodo]
-    .filter((v) => nocheDelVuelo(v) === null)
-    .sort(compararPorFechaYHora)
-    .map((v) => ({
+  const porVerificar = propios
+    .filter((v) => v.fecha <= e.hasta)
+    .map((v) => ({ v, motivo: motivoPorVerificar(v) }))
+    .filter((x): x is { v: VueloDeBitacora; motivo: string } => x.motivo !== null)
+    .sort((a, b) => compararPorFechaYHora(a.v, b.v))
+    .map(({ v, motivo }) => ({
       id: v.id,
       fecha: v.fecha,
       matricula: v.aeronave.matricula,
       etapa: `${v.origen} - ${v.destino}`,
+      motivo,
     }))
 
   return {
@@ -429,7 +511,9 @@ export function encabezadoDeBitacora(piloto: string, periodo: PeriodoDeBitacora)
  */
 export function aeronavesIncompletas(renglones: readonly RenglonDeBitacora[]): string[] {
   const faltan = new Set<string>()
-  for (const { aeronave: a } of renglones) {
+  for (const r of renglones) {
+    if (r.tipo !== 'vuelo') continue
+    const a = r.aeronave
     if (!a.marca || !a.clase || !a.tipo) faltan.add(a.matricula)
   }
   return [...faltan]

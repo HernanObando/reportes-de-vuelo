@@ -107,3 +107,35 @@ export interface ResultadoEliminacionVuelo {
 
 /** Máximo de filas que devuelve la API por consulta (límite por defecto de Supabase). */
 export const MAXIMO_FILAS_API = 1000
+
+// --- Sesiones de simulador (Fase 9.3a, ADR-0019) ---
+// Solo van en la bitácora (columna SIMULADOR): no cuentan en horas, control de horas, alertas,
+// fatiga, indicadores ni certificados de horas.
+
+/** Bucket privado de Storage con los certificados de las sesiones de simulador. */
+export const BUCKET_SIMULADOR = 'simulador-certificados'
+
+/** CHECK de sesiones_simulador.equipo. */
+export const MAX_EQUIPO_SIMULADO = 30
+
+/** Sesión lista para guardar. */
+export interface DatosSesionSimulador {
+  tripulanteId: string
+  /** "AAAA-MM-DD". */
+  fecha: string
+  tiempoMin: number
+  /** Tipo de equipo simulado (C208, PA31…). */
+  equipo: string
+}
+
+/** Certificado de una sesión (fila de adjuntos). */
+export interface CertificadoDeSesion {
+  id: string
+  ruta: string
+  nombreArchivo: string
+}
+
+export interface SesionSimulador extends DatosSesionSimulador {
+  id: string
+  certificados: CertificadoDeSesion[]
+}
