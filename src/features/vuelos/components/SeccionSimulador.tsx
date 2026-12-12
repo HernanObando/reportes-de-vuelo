@@ -138,10 +138,10 @@ function FormularioSimulador({ hoy, opciones, fijo, sesion, alTerminar }: Formul
           error={errores.tiempo}
         />
         <CampoTexto
-          etiqueta="Tipo de equipo simulado"
+          etiqueta="Tipo de simulador"
           autoComplete="off"
-          autoCapitalize="characters"
-          ayuda="Ej. C208 o PA31"
+          autoCapitalize="sentences"
+          ayuda="Ej.: Simulador estático IFR"
           value={valores.equipo}
           onChange={(e) => cambiar('equipo', e.target.value)}
           error={errores.equipo}
@@ -250,7 +250,7 @@ export function SeccionSimulador({ hoy, tripulacion }: SeccionSimuladorProps) {
           <tr>
             <th scope="col">Fecha</th>
             <th scope="col">Tripulante</th>
-            <th scope="col">Equipo</th>
+            <th scope="col">Tipo de simulador</th>
             <th scope="col">Tiempo</th>
             <th scope="col">Certificado</th>
             {puedeEditar && <th scope="col">Acciones</th>}

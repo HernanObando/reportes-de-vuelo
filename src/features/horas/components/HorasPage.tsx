@@ -109,22 +109,35 @@ export function HorasPage() {
   } else if (!tripulanteId) {
     contenido = <EstadoVacio titulo="No hay pilotos ni copilotos activos" />
   } else {
-    contenido = (
+    const panel = (
+      <PanelDeHoras
+        tripulante={{ id: tripulanteId, nombre }}
+        referencia={referencia}
+        datos={datos.data}
+        matriculas={matriculas}
+      />
+    )
+    const bitacora = (
+      <BitacoraDelPiloto
+        // Otro tripulante: la bitácora empieza de nuevo con el mes actual.
+        key={tripulanteId}
+        tripulante={{ id: tripulanteId, nombre }}
+        aeronaves={aeronaves.data}
+        rutaDeVuelos={esPiloto ? '/mis-vuelos' : '/historial'}
+        esPiloto={esPiloto}
+      />
+    )
+    // El piloto ve primero su bitácora (con «Descargar bitácora (Excel)» sin tener que bajar);
+    // director y admin, el panel de horas y debajo la bitácora (decisión de Darío, 12-dic-2026).
+    contenido = esPiloto ? (
       <>
-        <PanelDeHoras
-          tripulante={{ id: tripulanteId, nombre }}
-          referencia={referencia}
-          datos={datos.data}
-          matriculas={matriculas}
-        />
-        <BitacoraDelPiloto
-          // Otro tripulante: la bitácora empieza de nuevo con el mes actual.
-          key={tripulanteId}
-          tripulante={{ id: tripulanteId, nombre }}
-          aeronaves={aeronaves.data}
-          rutaDeVuelos={esPiloto ? '/mis-vuelos' : '/historial'}
-          esPiloto={esPiloto}
-        />
+        {bitacora}
+        {panel}
+      </>
+    ) : (
+      <>
+        {panel}
+        {bitacora}
       </>
     )
   }

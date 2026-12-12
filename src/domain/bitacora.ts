@@ -117,7 +117,7 @@ export interface SesionDeSimulador {
   id: string
   tripulanteId: string
   fecha: string
-  /** Tipo de equipo simulado (C208, PA31…): va en TIPO. */
+  /** Tipo de simulador («Simulador estático IFR»): va en OBSERVACIONES. */
   equipo: string
   tiempoMin: number
 }
@@ -503,6 +503,53 @@ export function nombreDeArchivoDeBitacora(piloto: string, periodo: PeriodoDeBita
 /** Encabezado de impresión: «Bitácora de horas — <piloto> — <periodo>». */
 export function encabezadoDeBitacora(piloto: string, periodo: PeriodoDeBitacora): string {
   return `Bitácora de horas — ${piloto} — ${textoDelPeriodo(periodo)}`
+}
+
+/** Lo que lleva un renglón de simulador en las columnas del avión y en ETAPAS (decisión de Darío). */
+export const SIN_DATO_DE_SIMULADOR = '-'
+
+/** Columnas de texto de un renglón (B a H y OBSERVACIONES), tal como van en el Excel y en pantalla. */
+export interface TextosDelRenglon {
+  marca: string
+  clase: string
+  tipo: string
+  matricula: string
+  marcaMotor: string
+  hp: string
+  etapas: string
+  observaciones: string
+}
+
+/**
+ * Textos de un renglón (vacío = celda en blanco). Vuelo: las características de su aeronave y las
+ * etapas; OBSERVACIONES en blanco. Simulador: «-» en las columnas del avión y en ETAPAS, y el tipo
+ * de simulador en OBSERVACIONES (pedido de Darío, 12-dic-2026).
+ */
+export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
+  if (r.tipo === 'simulador') {
+    const s = SIN_DATO_DE_SIMULADOR
+    return {
+      marca: s,
+      clase: s,
+      tipo: s,
+      matricula: s,
+      marcaMotor: s,
+      hp: s,
+      etapas: s,
+      observaciones: r.equipo,
+    }
+  }
+  const a = r.aeronave
+  return {
+    marca: a.marca ?? '',
+    clase: a.clase ?? '',
+    tipo: a.tipo ?? '',
+    matricula: a.matricula,
+    marcaMotor: a.marcaMotor ?? '',
+    hp: a.hp ? String(a.hp) : '',
+    etapas: r.etapas,
+    observaciones: '',
+  }
 }
 
 /**

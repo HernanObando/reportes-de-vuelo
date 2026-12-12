@@ -31,7 +31,7 @@ describe('validarSesionSimulador', () => {
         tripulanteId: 'Elige el tripulante.',
         fecha: 'Elige la fecha de la sesión.',
         tiempo: 'Escribe el tiempo de la sesión (HH:MM).',
-        equipo: 'Escribe el tipo de equipo simulado (ej. C208).',
+        equipo: 'Escribe el tipo de simulador (ej.: Simulador estático IFR).',
         certificado: MENSAJE_CERTIFICADO,
       },
     })
@@ -49,7 +49,7 @@ describe('validarSesionSimulador', () => {
     if (!r.ok) {
       expect(r.errores.tiempo).toBeTruthy()
       expect(r.errores.tiempo).not.toBe('Escribe el tiempo de la sesión (HH:MM).')
-      expect(r.errores.equipo).toBe('El tipo de equipo no puede pasar de 30 caracteres.')
+      expect(r.errores.equipo).toBe('El tipo de simulador no puede pasar de 30 caracteres.')
     }
   })
 })

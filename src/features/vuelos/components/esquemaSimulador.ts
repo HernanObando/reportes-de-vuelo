@@ -38,9 +38,9 @@ export function validarSesionSimulador(
   if (errorTiempo) e.tiempo = errorTiempo
   else if (tiempoMin <= 0) e.tiempo = 'Escribe el tiempo de la sesión (HH:MM).'
   const equipo = v.equipo.trim()
-  if (equipo === '') e.equipo = 'Escribe el tipo de equipo simulado (ej. C208).'
+  if (equipo === '') e.equipo = 'Escribe el tipo de simulador (ej.: Simulador estático IFR).'
   else if (equipo.length > MAX_EQUIPO_SIMULADO) {
-    e.equipo = `El tipo de equipo no puede pasar de ${MAX_EQUIPO_SIMULADO} caracteres.`
+    e.equipo = `El tipo de simulador no puede pasar de ${MAX_EQUIPO_SIMULADO} caracteres.`
   }
   if (certificado.exigirCertificado && !certificado.elegido) e.certificado = MENSAJE_CERTIFICADO
   if (Object.keys(e).length > 0) return { ok: false, errores: e }

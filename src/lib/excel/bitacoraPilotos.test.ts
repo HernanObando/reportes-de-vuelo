@@ -97,7 +97,13 @@ const vuelos: VueloDeBitacora[] = [
   ),
 ]
 const sesiones: SesionDeSimulador[] = [
-  { id: 's-1', tripulanteId: YO, fecha: '2026-12-03', equipo: 'C208', tiempoMin: 120 },
+  {
+    id: 's-1',
+    tripulanteId: YO,
+    fecha: '2026-12-03',
+    equipo: 'Simulador estático IFR',
+    tiempoMin: 120,
+  },
 ]
 // Horas de la última bitácora en papel (30-nov-2026), una por columna, con el tiempo total tal como
 // aparece en ella (la suma de las casillas de vuelo: 1275:00). El periodo empieza el día siguiente,
@@ -189,11 +195,15 @@ describe('bitácora de horas de pilotos', () => {
     expect(minutosDe(hoja.getCell('V6').value)).toBe(50)
     expect(minutosDe(hoja.getCell('W6').value)).toBe(20)
     expect(minutosDe(hoja.getCell('X6').value)).toBe(90)
-    // Simulador: su propio renglón con fecha, equipo en TIPO y tiempo en ENTRENADOR; nada más.
+    // Simulador: su propio renglón con fecha, «-» en el avión y en ETAPAS, el tipo de simulador en
+    // OBSERVACIONES y el tiempo en ENTRENADOR; escuela, copiloto, autónomo y TIEMPO TOTAL en blanco.
     expect(numeroDe(hoja.getCell('A7').value)).toBe(serialDeFecha('2026-12-03'))
-    expect(hoja.getCell('D7').value).toBe('C208')
+    expect(['B7', 'C7', 'D7', 'E7', 'F7', 'G7', 'H7'].map((r) => hoja.getCell(r).value)).toEqual(
+      Array(7).fill('-'),
+    )
+    expect(hoja.getCell('K7').value).toBe('Simulador estático IFR')
     expect(minutosDe(hoja.getCell('M7').value)).toBe(120)
-    for (const ref of ['B7', 'C7', 'E7', 'F7', 'G7', 'H7', 'U7', 'V7', 'W7', 'X7'])
+    for (const ref of ['N7', 'O7', 'P7', 'Q7', 'R7', 'S7', 'T7', 'U7', 'V7', 'W7', 'X7'])
       expect(hoja.getCell(ref).value).toBeNull()
     // SIMULADOR, ESCUELA y OBSERVACIONES quedan en blanco.
     for (const ref of ['M3', 'N3', 'O3', 'P3', 'Q3', 'K3'])

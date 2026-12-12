@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
-import type { Bitacora, PeriodoDeBitacora } from '@/domain/bitacora'
+import {
+  COLUMNAS_DE_HORAS,
+  type Bitacora,
+  type HorasDeBitacora,
+  type PeriodoDeBitacora,
+} from '@/domain/bitacora'
+import { formatearDuracion } from '@/domain/tiempos'
 import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import {
@@ -79,7 +85,13 @@ const VUELOS: FilaSimulada[] = [
 ]
 
 const SESIONES: FilaSimulada[] = [
-  { id: 's-1', tripulante_id: 't-ana', fecha: '2026-12-11', equipo: 'C208', tiempo_min: 120 },
+  {
+    id: 's-1',
+    tripulante_id: 't-ana',
+    fecha: '2026-12-11',
+    equipo: 'Simulador estático IFR',
+    tiempo_min: 120,
+  },
   // Antes del periodo, después de la última bitácora: TOTAL ANTERIOR del simulador.
   { id: 's-0', tripulante_id: 't-ana', fecha: '2026-11-27', equipo: 'PA31', tiempo_min: 30 },
 ]
@@ -109,7 +121,7 @@ function filaPrevias(id: string, tripulanteId: string, fechaCorte: string, extra
   }
 }
 
-function sembrar(otrasPrevias: FilaSimulada[] = []) {
+function sembrar(otrasPrevias: FilaSimulada[] = [], otrosVuelos: FilaSimulada[] = []) {
   controlSimulado.sembrar('tripulantes_directorio', [
     { id: 't-piloto', nombre: 'Prueba Piloto', cargo: 'piloto', activo: true },
     { id: 't-ana', nombre: 'Ana Rojas', cargo: 'piloto', activo: true },
@@ -129,7 +141,7 @@ function sembrar(otrasPrevias: FilaSimulada[] = []) {
     aeronave('av-900', 'HK900', { marca: 'Piper', clase: 'Bimo', tipo: 'PA31', hp: 350 }),
     aeronave('av-901', 'HK901', { marca: null, clase: 'Mono', tipo: 'C208' }),
   ])
-  controlSimulado.sembrar('vuelos', VUELOS)
+  controlSimulado.sembrar('vuelos', [...VUELOS, ...otrosVuelos])
   controlSimulado.sembrar('sesiones_simulador', SESIONES)
   controlSimulado.sembrar('horas_previas_tripulante', [
     filaPrevias('hp-1', 't-ana', '2026-11-25', {
@@ -140,8 +152,13 @@ function sembrar(otrasPrevias: FilaSimulada[] = []) {
   ])
 }
 
-function renderizar(ruta: string, rol: RolPrueba = 'director', otrasPrevias: FilaSimulada[] = []) {
-  sembrar(otrasPrevias)
+function renderizar(
+  ruta: string,
+  rol: RolPrueba = 'director',
+  otrasPrevias: FilaSimulada[] = [],
+  otrosVuelos: FilaSimulada[] = [],
+) {
+  sembrar(otrasPrevias, otrosVuelos)
   controlSimulado.conSesion(rol)
   const router = createMemoryRouter(
     [{ path: '/', element: <Outlet />, children: [{ path: 'horas', element: <HorasPage /> }] }],
@@ -177,7 +194,13 @@ function libroGenerado() {
   return datos
 }
 
-const filas = (region: HTMLElement) => within(region).getAllByRole('row').slice(1)
+/** thead, tbody y tfoot de la hoja que se ve. */
+const grupos = (region: HTMLElement) => within(region).getAllByRole('rowgroup')
+/** Renglones de datos de la hoja (sin encabezado ni totales). */
+const filas = (region: HTMLElement) => within(grupos(region)[1]).getAllByRole('row')
+/** Fila TOTAL, TOTAL ANTERIOR o GRAN TOTAL de la hoja. */
+const filaDeTotal = (region: HTMLElement, titulo: string) =>
+  within(grupos(region)[2]).getByRole('rowheader', { name: titulo }).closest('tr') as HTMLElement
 const textos = (fila: HTMLElement) =>
   within(fila)
     .getAllByRole('cell')
@@ -196,42 +219,146 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Horas: bitácora del piloto', () => {
+  it('encabezado de dos filas agrupado como la plantilla', async () => {
+    renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
+    const tabla = await elegirDiciembre()
+    const [arriba, abajo] = within(grupos(tabla)[0]).getAllByRole('row')
+    expect(
+      within(arriba)
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual([
+      'Fecha',
+      'Características del avión',
+      'Etapas',
+      'Observaciones',
+      'Simulador',
+      'Escuela de entrenamiento',
+      'Copiloto',
+      'Autónomo',
+      'Tiempo total',
+    ])
+    expect(
+      within(abajo)
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual([
+      'Marca',
+      'Clase',
+      'Tipo',
+      'Matrícula',
+      'Marca motor',
+      'H.P.',
+      'Entrenador',
+      'Doble com. día',
+      'Solo',
+      'Noche',
+      'Instrum. sim',
+      'Día',
+      'Noche',
+      'Instrum',
+      'Día',
+      'Noche',
+      'Instrum',
+    ])
+  })
+
   it('el director ve un renglón por fecha y aeronave y uno por sesión de simulador', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
     const tabla = await elegirDiciembre()
     const [dia10, dia11, dia12, ...resto] = filas(tabla).map(textos)
     expect(resto).toEqual([])
-    expect(dia10.slice(0, 3)).toEqual(['10/12/2026', 'HK900 · PA31', 'SKGY - SKPE - SKGY'])
-    // Simulador vacío, copiloto vacío; autónomo: Día 80 + 20, Noche 50, Instrum 20; total 170.
-    expect(dia10.slice(3)).toEqual(['', '', '', '', '01:40', '00:50', '00:20', '02:50'])
-    // La sesión de simulador: solo su tiempo en Simulador; no suma en el tiempo total.
-    expect(dia11).toEqual([
-      '11/12/2026',
-      'Simulador · C208',
+    const vacias = (n: number) => Array<string>(n).fill('')
+    // Fecha · Marca, Clase, Tipo, Matrícula, Marca motor, H.P. · Etapas · Observaciones.
+    expect(dia10.slice(0, 9)).toEqual([
+      '10/12/2026',
+      'Piper',
+      'Bimo',
+      'PA31',
+      'HK900',
       '',
-      '02:00',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
+      '350',
+      'SKGY - SKPE - SKGY',
       '',
     ])
-    // Como copiloto: Día = total − instrumentos.
-    expect(dia12.slice(0, 3)).toEqual(['12/12/2026', 'HK901 · C208', 'SKGY - SKPE'])
-    expect(dia12.slice(3)).toEqual(['', '01:00', '', '00:20', '', '', '', '01:20'])
+    // Simulador y escuela vacíos, copiloto vacío; autónomo: Día 80 + 20, Noche 50, Instrum 20.
+    expect(dia10.slice(9)).toEqual([...vacias(8), '01:40', '00:50', '00:20', '02:50'])
+    // La sesión de simulador: «-» en el avión y en Etapas, el tipo en Observaciones, el tiempo en
+    // Entrenador y nada más (no suma en el tiempo total).
+    expect(dia11).toEqual([
+      '11/12/2026',
+      ...Array<string>(7).fill('-'),
+      'Simulador estático IFR',
+      '02:00',
+      ...vacias(11),
+    ])
+    // Como copiloto (Caravan sin marca): Día = total − instrumentos.
+    expect(dia12.slice(0, 9)).toEqual([
+      '12/12/2026',
+      '',
+      'Mono',
+      'C208',
+      'HK901',
+      '',
+      '',
+      'SKGY - SKPE',
+      '',
+    ])
+    expect(dia12.slice(9)).toEqual([...vacias(5), '01:00', '', '00:20', '', '', '', '01:20'])
   })
 
-  it('TOTAL ANTERIOR suma la última bitácora y lo registrado después de su fecha', async () => {
+  it('TOTAL, TOTAL ANTERIOR y GRAN TOTAL al final de la hoja, iguales a los del Excel', async () => {
     renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
-    await elegirDiciembre()
-    const totales = screen.getByRole('region', { name: 'Totales de la bitácora' })
-    const tiempoTotal = within(totales).getByRole('row', { name: /^Tiempo total/ })
+    const tabla = await elegirDiciembre()
+    expect(screen.queryByRole('region', { name: 'Totales de la bitácora' })).not.toBeInTheDocument()
+    // Simulador es la primera columna de horas y Tiempo total la última.
+    const total = textos(filaDeTotal(tabla, 'TOTAL'))
+    const anterior = textos(filaDeTotal(tabla, 'TOTAL ANTERIOR'))
+    const gran = textos(filaDeTotal(tabla, 'GRAN TOTAL'))
     // Total 170 + 80 (el por verificar no cuenta); anterior 75 000 + 80 (28 de noviembre).
-    expect(textos(tiempoTotal)).toEqual(['04:10', '1251:20', '1255:30'])
-    const simulador = within(totales).getByRole('row', { name: /^Simulador/ })
-    expect(textos(simulador)).toEqual(['02:00', '00:30', '02:30'])
+    expect([total.at(-1), anterior.at(-1), gran.at(-1)]).toEqual(['04:10', '1251:20', '1255:30'])
+    expect([total[0], anterior[0], gran[0]]).toEqual(['02:00', '00:30', '02:30'])
+    // Los totales siempre se escriben (00:00 incluido), como en el Excel.
+    expect(total[1]).toBe('00:00')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
+    await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
+    const [hoja] = libroGenerado().bitacora.hojas
+    const enElExcel = (h: HorasDeBitacora) => COLUMNAS_DE_HORAS.map((c) => formatearDuracion(h[c]))
+    expect(total).toEqual(enElExcel(hoja.total))
+    expect(anterior).toEqual(enElExcel(hoja.totalAnterior))
+    expect(gran).toEqual(enElExcel(hoja.granTotal))
+  })
+
+  it('con más de 11 renglones pagina por hojas («Hoja 1 de 2») con los totales de cada hoja', async () => {
+    const mas = Array.from({ length: 10 }, (_, i) => vuelo(`v-x${i}`, `2026-12-${16 + i}`))
+    renderizar('/horas?tripulante=t-ana&fecha=2026-12-20', 'director', [], mas)
+    const tabla = await elegirDiciembre()
+    expect(screen.getByText('Hoja 1 de 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
+    expect(filas(tabla)).toHaveLength(11)
+    const granTotal1 = textos(filaDeTotal(tabla, 'GRAN TOTAL'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByText('Hoja 2 de 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+    // 13 renglones: 2 en la segunda hoja; su TOTAL ANTERIOR es el GRAN TOTAL de la primera.
+    expect(filas(tabla)).toHaveLength(2)
+    expect(textos(filaDeTotal(tabla, 'TOTAL ANTERIOR'))).toEqual(granTotal1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
+    await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
+    const segunda = libroGenerado().bitacora.hojas[1]
+    expect(textos(filaDeTotal(tabla, 'GRAN TOTAL'))).toEqual(
+      COLUMNAS_DE_HORAS.map((c) => formatearDuracion(segunda.granTotal[c])),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+    expect(screen.getByText('Hoja 1 de 2')).toBeInTheDocument()
+    // Otro periodo: vuelve a la primera hoja.
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    fireEvent.change(screen.getByLabelText('Mes de la bitácora'), { target: { value: '2026-11' } })
+    expect(await screen.findByText('Hoja 1 de 1')).toBeInTheDocument()
   })
 
   it('avisa los vuelos por verificar (enlace al historial) y las aeronaves sin marca', async () => {
@@ -305,13 +432,19 @@ describe('Horas: bitácora del piloto', () => {
     const tabla = await elegirDiciembre()
     expect(tabla).toHaveAccessibleName('Bitácora de Prueba Piloto, diciembre de 2026')
     expect(screen.queryByLabelText('Tripulante')).not.toBeInTheDocument()
-    expect(filas(tabla).map(textos)[0].slice(0, 3)).toEqual([
-      '15/12/2026',
-      'HK900 · PA31',
-      'SKGY - SKPE',
-    ])
+    const [unico, ...resto] = filas(tabla).map(textos)
+    expect(resto).toEqual([])
+    expect([unico[0], unico[4], unico[7]]).toEqual(['15/12/2026', 'HK900', 'SKGY - SKPE'])
     fireEvent.change(screen.getByLabelText('Mes de la bitácora'), { target: { value: '2026-10' } })
     expect(await screen.findByText('Sin vuelos ni simulador en el periodo.')).toBeInTheDocument()
+  })
+
+  it('el piloto ve primero su bitácora y su botón, antes del panel de horas', async () => {
+    renderizar('/horas?fecha=2026-12-20', 'piloto')
+    const boton = await screen.findByRole('button', { name: 'Descargar bitácora (Excel)' })
+    const tarjetas = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(tarjetas[0]).toBe('Bitácora de horas')
+    expect(boton).toBeVisible()
   })
 
   it('el piloto descarga solo su bitácora; sin horas de la última bitácora, TOTAL ANTERIOR en 0 y lo avisa', async () => {
@@ -351,11 +484,11 @@ describe('Horas: bitácora del piloto', () => {
         tiempo_total_min: 76_500,
       }),
     ])
-    await elegirDiciembre()
+    const tabla = await elegirDiciembre()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    const totales = screen.getByRole('region', { name: 'Totales de la bitácora' })
-    const tiempoTotal = within(totales).getByRole('row', { name: /^Tiempo total/ })
-    expect(textos(tiempoTotal)).toEqual(['01:20', '1275:00', '1276:20'])
+    expect(textos(filaDeTotal(tabla, 'TOTAL')).at(-1)).toBe('01:20')
+    expect(textos(filaDeTotal(tabla, 'TOTAL ANTERIOR')).at(-1)).toBe('1275:00')
+    expect(textos(filaDeTotal(tabla, 'GRAN TOTAL')).at(-1)).toBe('1276:20')
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bitácora (Excel)' }))
     await waitFor(() => expect(simulado.descargarArchivo).toHaveBeenCalled())
     expect(libroGenerado().bitacora.hojas[0].totalAnterior).toEqual({

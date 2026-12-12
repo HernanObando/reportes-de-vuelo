@@ -551,7 +551,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Abre Horas, elige a PRUEBA Piloto y un mes con vuelos suyos después de la fecha de la última bitácora.
-  - Esperado: Debajo del panel de horas sale «Bitácora de horas»: un renglón por fecha y aeronave, con las etapas encadenadas (SKAR - SKBO - SKAR) y las horas en su columna (Copiloto o Autónomo, según su papel en cada vuelo). El tiempo total del renglón es la suma de sus casillas.
+  - Esperado: Debajo del panel de horas sale «Bitácora de horas» con una tabla igual al Excel: encabezado de dos filas (FECHA · CARACTERÍSTICAS DEL AVIÓN: Marca, Clase, Tipo, Matrícula, Marca motor, H.P. · ETAPAS · OBSERVACIONES · SIMULADOR: Entrenador · ESCUELA DE ENTRENAMIENTO: Doble com. día, Solo, Noche, Instrum. sim · COPILOTO y AUTÓNOMO: Día, Noche, Instrum · TIEMPO TOTAL), bordes de planilla, un renglón por fecha y aeronave con las etapas encadenadas (SKAR - SKBO - SKAR) y las horas en su columna (Copiloto o Autónomo, según su papel en cada vuelo). El tiempo total del renglón es la suma de sus casillas. En iPhone/iPad la tabla se desplaza de lado dentro de su recuadro.
   - Notas:
 
 - [ ] Revisa un vuelo con encendido 17:20, apagado 18:50 e instrumentos 00:20 (tiempo total 01:30).
@@ -566,8 +566,8 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Esperado: Noche 01:00; Día e Instrum. vacíos (la noche se descuenta primero de Día y luego de Instrum.).
   - Notas:
 
-- [ ] Mira la tabla «Totales de la bitácora».
-  - Esperado: Total = suma del mes; Total anterior = horas de la última bitácora + vuelos y simulador después de su fecha y antes del mes; Gran total = la suma de los dos, columna por columna.
+- [ ] Mira las filas del final de la tabla.
+  - Esperado: TOTAL = suma de la hoja; TOTAL ANTERIOR = horas de la última bitácora + vuelos y simulador después de su fecha y antes del mes; GRAN TOTAL = la suma de los dos, columna por columna, con 00:00 donde no hay horas. Son los mismos valores que la hoja del Excel.
   - Notas:
 
 - [ ] Toca «Descargar bitácora (Excel)» y abre el archivo.
@@ -575,15 +575,15 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Elige «Rango de fechas» con más de 11 renglones (si hay datos).
-  - Esperado: El Excel trae varias hojas; en la segunda, TOTAL ANTERIOR es el GRAN TOTAL de la primera.
+  - Esperado: La tabla muestra «Hoja 1 de N» con 11 renglones y sus totales; «Siguiente» y «Anterior» cambian de hoja. En la hoja 2, TOTAL ANTERIOR es el GRAN TOTAL de la hoja 1. El Excel trae las mismas hojas con los mismos totales.
   - Notas:
 
 - [ ] Si hay un vuelo importado sin hora de encendido o de apagado, o con instrumentos mayores que el tiempo total, en el periodo.
   - Esperado: Sale «Vuelos por verificar» con su fecha, aeronave, ruta y el motivo; el enlace abre el vuelo para corregirlo. Ese vuelo no se suma en la bitácora hasta corregirlo.
   - Notas:
 
-- [ ] Entra como piloto y abre Horas.
-  - Esperado: Ve y descarga solo su bitácora con «Descargar bitácora (Excel)» (mes o rango de fechas), sin selector de tripulante. En Mis Datos ve sus horas de la última bitácora sin poder cambiarlas.
+- [ ] Entra como piloto y abre Horas (también en el iPhone).
+  - Esperado: Lo primero es su «Bitácora de horas», con «Descargar bitácora (Excel)» arriba de la tabla, sin tener que bajar; el panel de horas va debajo. Ve y descarga solo su bitácora (mes o rango de fechas), sin selector de tripulante. En Mis Datos ve sus horas de la última bitácora sin poder cambiarlas.
   - Notas:
 
 - [ ] Como piloto, en Horas elige «Rango de fechas» desde el día siguiente a la fecha de su última bitácora y descarga el Excel.
@@ -597,14 +597,14 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
 #### Simulador
 
 - [ ] Como director, abre Vuelo y baja hasta «Simulador». Toca «Reportar simulador».
-  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Tipo de equipo simulado y Certificado del simulador (obligatorio).
+  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Tipo de simulador (ayuda «Ej.: Simulador estático IFR», hasta 30 caracteres por ahora) y Certificado del simulador (obligatorio).
   - Notas:
 
 - [ ] Toca «Guardar sesión» sin llenar nada.
   - Esperado: No guarda y dice qué falta, también «Adjunta el certificado de la sesión (PDF, JPG o PNG).»
   - Notas:
 
-- [ ] Reporta una sesión de PRUEBA Piloto (por ejemplo C208, 02:00) con un PDF de certificado.
+- [ ] Reporta una sesión de PRUEBA Piloto (por ejemplo «Simulador estático IFR», 02:00) con un PDF de certificado.
   - Esperado: «Sesión de simulador registrada.» y sale en la lista «Sesiones de simulador» con su botón «Ver».
   - Notas:
 
@@ -613,7 +613,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Abre Horas → bitácora de PRUEBA Piloto en el mes de la sesión.
-  - Esperado: La sesión tiene su propio renglón: fecha, «Simulador · C208» y el tiempo en la columna Simulador. No suma en el tiempo total.
+  - Esperado: La sesión tiene su propio renglón: fecha, «-» en Marca, Clase, Tipo, Matrícula, Marca motor, H.P. y Etapas, «Simulador estático IFR» en Observaciones y el tiempo en Simulador · Entrenador. Escuela, Copiloto, Autónomo y Tiempo total en blanco (no suma). En el Excel, igual.
   - Notas:
 
 - [ ] Revisa el panel de horas, Control de horas y las alertas de ese piloto.

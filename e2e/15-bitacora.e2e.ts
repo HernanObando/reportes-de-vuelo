@@ -10,8 +10,9 @@
  * y lo que registra esta prueba:
  *   V7  25/03  Ana piloto  reportado en UTC (escogido a mano, ADR-0020): encendido 23:20–01:10 Z
  *       (= 18:20–20:10 COL)  total 01:50  → Noche 01:50, como si se hubiera reportado en COL.
- *   S1  20/03  sesión de simulador de Ana, C208, 02:00, con certificado PDF: renglón propio en la
- *       columna Simulador, sin sumar en el tiempo total.
+ *   S1  20/03  sesión de simulador de Ana, «Simulador estático IFR», 02:00, con certificado PDF:
+ *       renglón propio con «-» en el avión y en Etapas, el tipo en Observaciones y el tiempo en
+ *       Entrenador, sin sumar en el tiempo total.
  * La prueba cambia solo datos E2E: la aeronave HKE2E1 (marca, clase, tipo y motor), las horas de
  * la última bitácora de E2E-Ana Piloto (se borran con la ficha, en cascada) y su sesión de
  * simulador (la limpieza la borra con su certificado antes que la ficha). Del piloto PRUEBA solo
@@ -37,6 +38,7 @@ const ANA = TRIPULANTES.ana.nombre
 const TIPO = 'E2E-BE20'
 const MOTOR = 'E2E-PT6A'
 const CERTIFICADO = 'e2e-simulador.pdf'
+const TIPO_DE_SIMULADOR = 'Simulador estático IFR'
 
 /** Columnas de horas de la plantilla (SIMULADOR … TIEMPO TOTAL) y fila del TOTAL ANTERIOR. */
 const COLUMNAS_DE_HORAS = ['M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X'] as const
@@ -50,13 +52,26 @@ function diaSiguiente(fecha: string): string {
 
 /** Textos de las celdas de cada renglón de datos (sin el encabezado). */
 async function renglones(tabla: Locator): Promise<string[][]> {
-  const filas = tabla.getByRole('row')
+  const filas = tabla.locator('tbody tr')
   const total = await filas.count()
   const resultado: string[][] = []
-  for (let i = 1; i < total; i++) {
+  for (let i = 0; i < total; i++) {
     resultado.push((await filas.nth(i).getByRole('cell').allTextContents()).map((t) => t.trim()))
   }
   return resultado
+}
+
+/** Horas (12 columnas, Simulador … Tiempo total) de la fila TOTAL, TOTAL ANTERIOR o GRAN TOTAL. */
+async function filaDeTotal(tabla: Locator, titulo: string): Promise<string[]> {
+  const fila = tabla
+    .locator('tfoot tr')
+    .filter({ has: tabla.page().getByRole('rowheader', { name: titulo, exact: true }) })
+  return (await fila.getByRole('cell').allTextContents()).map((t) => t.trim())
+}
+
+/** 12 columnas de horas en 00:00 salvo las indicadas (índice: 0 Simulador … 11 Tiempo total). */
+function horas(cambios: Record<number, string>): string[] {
+  return Array.from({ length: 12 }, (_, i) => cambios[i] ?? '00:00')
 }
 
 test.describe('director', () => {
@@ -140,13 +155,13 @@ test.describe('director', () => {
     await f.getByLabel('Tripulante').selectOption({ label: ANA })
     await f.getByLabel('Fecha de la sesión').fill('2031-03-20')
     await llenarTiempo(f, 'Tiempo de simulador', '02:00')
-    await f.getByLabel('Tipo de equipo simulado').fill('C208')
+    await f.getByLabel('Tipo de simulador').fill(TIPO_DE_SIMULADOR)
     await f.getByLabel('Certificado del simulador').setInputFiles(await pdfDePrueba(CERTIFICADO))
     await f.getByRole('button', { name: 'Guardar sesión' }).click()
     await esperarAviso(page, 'Sesión de simulador registrada.')
     const tabla = seccion.getByRole('table', { name: 'Sesiones de simulador' })
     await expect(tabla.getByRole('row', { name: /20\/03\/2031/ })).toContainText(
-      /E2E-Ana Piloto\s*C208\s*02:00/,
+      /E2E-Ana Piloto\s*Simulador estático IFR\s*02:00/,
     )
     await expect(tabla.getByRole('button', { name: `Ver ${CERTIFICADO}` })).toBeVisible()
   })
@@ -160,7 +175,7 @@ test.describe('director', () => {
     const tabla = page.getByRole('table', { name: 'Documentos subidos' })
     await expect(tabla.getByRole('row')).toHaveCount(2) // encabezado + el de S1
     await expect(tabla).toContainText(CERTIFICADO)
-    await expect(tabla).toContainText('Simulador C208')
+    await expect(tabla).toContainText(TIPO_DE_SIMULADOR)
   })
 
   test('bitácora de Ana en Horas: renglones, simulador, totales y Excel', async ({ page }) => {
@@ -168,31 +183,28 @@ test.describe('director', () => {
     await page.getByLabel('Tripulante').selectOption({ label: ANA })
     await page.getByLabel('Mes de la bitácora').fill(MES_E2E)
     const tabla = page.getByRole('table', { name: `Bitácora de ${ANA}, marzo de 2031` })
-    await expect(tabla.getByRole('row')).toHaveCount(5)
-    const avion = `${MATRICULA} · ${TIPO}`
-    // Simulador · Copiloto (Día, Noche, Instrum.) · Autónomo (Día, Noche, Instrum.) · Tiempo total.
+    await expect(tabla.locator('tbody tr')).toHaveCount(4)
+    await expect(page.getByText('Hoja 1 de 1')).toBeVisible()
+    // Fecha · Marca, Clase, Tipo, Matrícula, Marca motor, H.P. · Etapas · Observaciones · Simulador ·
+    // Escuela (4) · Copiloto (Día, Noche, Instrum) · Autónomo (Día, Noche, Instrum) · Tiempo total.
+    const avion = ['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR, '850']
+    const vacias = (n: number) => Array<string>(n).fill('')
     expect(await renglones(tabla)).toEqual([
-      ['02/03/2031', avion, 'QQEA - QQEB', '', '', '', '', '04:00', '', '01:00', '05:00'],
-      ['05/03/2031', avion, 'QQEB - QQED', '', '', '', '', '', '01:30', '', '01:30'],
-      ['20/03/2031', 'Simulador · C208', '', '02:00', '', '', '', '', '', '', ''],
-      ['25/03/2031', avion, 'QQEB - QQEA', '', '', '', '', '', '01:50', '', '01:50'],
+      ['02/03/2031', ...avion, 'QQEA - QQEB', '', ...vacias(8), '04:00', '', '01:00', '05:00'],
+      ['05/03/2031', ...avion, 'QQEB - QQED', '', ...vacias(8), '', '01:30', '', '01:30'],
+      ['20/03/2031', ...Array<string>(7).fill('-'), TIPO_DE_SIMULADOR, '02:00', ...vacias(11)],
+      ['25/03/2031', ...avion, 'QQEB - QQEA', '', ...vacias(8), '', '01:50', '', '01:50'],
     ])
     await expect(page.getByText(/Vuelos por verificar/)).toHaveCount(0)
 
-    const totales = page.getByRole('table', { name: 'Totales de la bitácora' })
-    // Total del mes · Total anterior (última bitácora) · Gran total.
-    await expect(totales.getByRole('row', { name: /^Simulador/ })).toContainText(
-      /02:00\s*00:00\s*02:00/,
+    // Al final de la hoja, como en el Excel (0 Simulador, 8–10 Autónomo, 11 Tiempo total). El
+    // simulador no suma en el tiempo total: 05:00 + 01:30 + 01:50.
+    expect(await filaDeTotal(tabla, 'TOTAL')).toEqual(
+      horas({ 0: '02:00', 8: '04:00', 9: '03:20', 10: '01:00', 11: '08:20' }),
     )
-    await expect(totales.getByRole('row', { name: /^Autónomo · Día/ })).toContainText(
-      /04:00\s*100:00\s*104:00/,
-    )
-    await expect(totales.getByRole('row', { name: /^Autónomo · Noche/ })).toContainText(
-      /03:20\s*00:00\s*03:20/,
-    )
-    // El simulador no suma en el tiempo total: 05:00 + 01:30 + 01:50.
-    await expect(totales.getByRole('row', { name: /^Tiempo total/ })).toContainText(
-      /08:20\s*120:00\s*128:20/,
+    expect(await filaDeTotal(tabla, 'TOTAL ANTERIOR')).toEqual(horas({ 8: '100:00', 11: '120:00' }))
+    expect(await filaDeTotal(tabla, 'GRAN TOTAL')).toEqual(
+      horas({ 0: '02:00', 8: '104:00', 9: '03:20', 10: '01:00', 11: '128:20' }),
     )
 
     const { descarga, datos } = await descargar(page, () =>
@@ -203,24 +215,15 @@ test.describe('director', () => {
     expect([...hojas.keys()]).toEqual([`${ANA} ${MES_E2E}`])
     const textos = hojas.get(`${ANA} ${MES_E2E}`) ?? []
     expect(textos).toEqual(expect.arrayContaining(['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR]))
-    expect(textos).toEqual(expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', 'C208']))
+    expect(textos).toEqual(
+      expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', '-', TIPO_DE_SIMULADOR]),
+    )
     expect(textos).toEqual(expect.arrayContaining(['GRAN TOTAL']))
     // TOTAL ANTERIOR de la primera hoja = horas de su última bitácora (28/02/2031): el periodo
     // empieza el día siguiente. Autónomo · Día 100:00 y tiempo total 120:00; lo demás 00:00.
-    expect(await horasDeLaFila(datos, FILA_TOTAL_ANTERIOR, COLUMNAS_DE_HORAS)).toEqual([
-      '00:00',
-      '00:00',
-      '00:00',
-      '00:00',
-      '00:00',
-      '00:00',
-      '00:00',
-      '00:00',
-      '100:00',
-      '00:00',
-      '00:00',
-      '120:00',
-    ])
+    expect(await horasDeLaFila(datos, FILA_TOTAL_ANTERIOR, COLUMNAS_DE_HORAS)).toEqual(
+      await filaDeTotal(tabla, 'TOTAL ANTERIOR'),
+    )
   })
 })
 
@@ -231,19 +234,25 @@ test.describe('piloto', () => {
     page,
   }) => {
     await page.goto('/horas')
+    // Su bitácora va primero: el botón se ve sin bajar.
+    await expect(page.getByRole('button', { name: 'Descargar bitácora (Excel)' })).toBeInViewport()
     await expect(page.getByLabel('Tripulante')).toHaveCount(0)
     await page.getByLabel('Mes de la bitácora').fill(MES_E2E)
     const tabla = page.getByRole('table', { name: 'Bitácora de PRUEBA Piloto, marzo de 2031' })
-    await expect(tabla.getByRole('row')).toHaveCount(2)
+    await expect(tabla.locator('tbody tr')).toHaveCount(1)
+    const vacias = (n: number) => Array<string>(n).fill('')
     expect(await renglones(tabla)).toEqual([
       [
         '12/03/2031',
-        `${MATRICULA} · ${TIPO}`,
+        'E2E-Beech',
+        'Bimo',
+        TIPO,
+        MATRICULA,
+        MOTOR,
+        '850',
         'QQEA - QQEB',
         '',
-        '',
-        '',
-        '',
+        ...vacias(8),
         '01:00',
         '',
         '',
@@ -251,22 +260,18 @@ test.describe('piloto', () => {
       ],
     ])
     // Las horas de la última bitácora de PRUEBA Piloto son de Darío: solo se comprueba el mes.
-    await expect(
-      page.getByRole('table', { name: 'Totales de la bitácora' }).getByRole('row', {
-        name: /^Tiempo total/,
-      }),
-    ).toContainText(/^Tiempo total\s*01:00/)
+    expect((await filaDeTotal(tabla, 'TOTAL')).at(-1)).toBe('01:00')
     const { descarga, datos } = await descargar(page, () =>
       page.getByRole('button', { name: 'Descargar bitácora (Excel)' }).click(),
     )
     expect(descarga.suggestedFilename()).toBe(`BITACORA_HORAS_PRUEBA_Piloto_${MES_E2E}.xlsx`)
-    // Solo la suya: su vuelo del 12 y nada de Ana (QQEB - QQED ni su simulador C208).
+    // Solo la suya: su vuelo del 12 y nada de Ana (QQEB - QQED ni su simulador).
     const hojas = await textosDelLibro(datos)
     expect([...hojas.keys()]).toEqual([`PRUEBA Piloto ${MES_E2E}`])
     const textos = hojas.get(`PRUEBA Piloto ${MES_E2E}`) ?? []
     expect(textos).toContain('QQEA - QQEB')
     expect(textos).not.toContain('QQEB - QQED')
-    expect(textos).not.toContain('C208')
+    expect(textos).not.toContain(TIPO_DE_SIMULADOR)
 
     await page.goto('/mis-datos')
     const seccion = page.getByRole('region', { name: 'Horas de la última bitácora' })
@@ -296,7 +301,7 @@ test.describe('piloto', () => {
       ).toBeVisible()
     }
     // Con fecha: un periodo que empieza el día siguiente (TOTAL ANTERIOR = exactamente esas horas).
-    // Sin horas o sin fecha se usa el mes E2E y se compara con la columna «Total anterior».
+    // Sin horas o sin fecha se usa el mes E2E y se compara con la fila TOTAL ANTERIOR en pantalla.
     const conFecha = /^\d\d\/\d\d\/\d{4}$/.test(fecha)
     if (conFecha) {
       const desde = diaSiguiente(fecha)
@@ -306,14 +311,10 @@ test.describe('piloto', () => {
     } else {
       await page.getByLabel('Mes de la bitácora').fill(MES_E2E)
     }
-    const totales = page.getByRole('table', { name: 'Totales de la bitácora' })
-    await expect(totales.getByRole('row')).toHaveCount(1 + COLUMNAS_DE_HORAS.length)
-    const enPantalla: string[] = []
-    for (let i = 1; i <= COLUMNAS_DE_HORAS.length; i++) {
-      enPantalla.push(
-        (await totales.getByRole('row').nth(i).getByRole('cell').nth(1).innerText()).trim(),
-      )
-    }
+    const tabla = page.getByRole('table', { name: /^Bitácora de PRUEBA Piloto, / })
+    await expect(page.getByText(/^Hoja 1 de \d+$/)).toBeVisible()
+    const enPantalla = await filaDeTotal(tabla, 'TOTAL ANTERIOR')
+    expect(enPantalla).toHaveLength(COLUMNAS_DE_HORAS.length)
     if (conFecha || sinHoras) expect(enPantalla).toEqual(previas)
 
     const { datos } = await descargar(page, () =>

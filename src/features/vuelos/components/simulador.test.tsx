@@ -72,7 +72,7 @@ function llenar(f: HTMLElement, { tripulante = 't-ana', archivo = pdf() as File 
     target: { value: '2026-12-10' },
   })
   escribirTiempo('Tiempo de simulador', '0130', f)
-  fireEvent.change(within(f).getByLabelText('Tipo de equipo simulado'), {
+  fireEvent.change(within(f).getByLabelText('Tipo de simulador'), {
     target: { value: 'C208' },
   })
   if (archivo) {
@@ -153,7 +153,7 @@ describe('Simulador en la página Vuelo', () => {
     expect(await within(f).findByText('Elige el tripulante.')).toBeInTheDocument()
     expect(within(f).getByText('Escribe el tiempo de la sesión (HH:MM).')).toBeInTheDocument()
     expect(
-      within(f).getByText('Escribe el tipo de equipo simulado (ej. C208).'),
+      within(f).getByText('Escribe el tipo de simulador (ej.: Simulador estático IFR).'),
     ).toBeInTheDocument()
     expect(
       within(f).getByText('Adjunta el certificado de la sesión (PDF, JPG o PNG).'),
@@ -244,8 +244,8 @@ describe('Simulador en la página Vuelo', () => {
     renderizar()
     fireEvent.click(await screen.findByRole('button', { name: 'Editar sesión del 05/12/2026' }))
     const f = formulario('Editar sesión de simulador')
-    expect(within(f).getByLabelText('Tipo de equipo simulado')).toHaveValue('PA31')
-    fireEvent.change(within(f).getByLabelText('Tipo de equipo simulado'), {
+    expect(within(f).getByLabelText('Tipo de simulador')).toHaveValue('PA31')
+    fireEvent.change(within(f).getByLabelText('Tipo de simulador'), {
       target: { value: 'C208' },
     })
     fireEvent.change(within(f).getByLabelText('Cambiar certificado'), {

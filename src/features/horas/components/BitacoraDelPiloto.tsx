@@ -4,10 +4,13 @@ import {
   aeronavesIncompletas,
   COLUMNAS_DE_HORAS,
   errorDelPeriodo,
-  etiquetaDeColumna,
   textoDelPeriodo,
+  textosDelRenglon,
   type AeronaveDeBitacora,
+  type HojaDeBitacora,
+  type HorasDeBitacora,
   type PeriodoDeBitacora,
+  type TextosDelRenglon,
 } from '@/domain/bitacora'
 import { formatearDuracion } from '@/domain/tiempos'
 import { useHoy } from '@/shared/hooks/useHoy'
@@ -25,17 +28,47 @@ import {
 import { useBitacora, useDescargarBitacora } from '../hooks/useBitacora'
 import estilos from './horas.module.css'
 
-/** Columnas que se ven en la tabla de renglones (simulador, copiloto, autónomo y tiempo total). */
-const COLUMNAS_EN_PANTALLA = [
-  'simulador',
-  'copilotoDia',
-  'copilotoNoche',
-  'copilotoInstrumentos',
-  'autonomoDia',
-  'autonomoNoche',
-  'autonomoInstrumentos',
-  'tiempoTotal',
-] as const
+/** Columnas de texto en el orden de la plantilla (CARACTERÍSTICAS DEL AVIÓN, ETAPAS, OBSERVACIONES). */
+const COLUMNAS_DE_TEXTO: readonly { clave: keyof TextosDelRenglon; titulo: string }[] = [
+  { clave: 'marca', titulo: 'Marca' },
+  { clave: 'clase', titulo: 'Clase' },
+  { clave: 'tipo', titulo: 'Tipo' },
+  { clave: 'matricula', titulo: 'Matrícula' },
+  { clave: 'marcaMotor', titulo: 'Marca motor' },
+  { clave: 'hp', titulo: 'H.P.' },
+]
+
+/** Subtítulo de cada columna de horas, como en la plantilla (segunda fila del encabezado). */
+const SUBTITULO_DE_HORAS: Record<keyof HorasDeBitacora, string> = {
+  simulador: 'Entrenador',
+  escuelaDobleComando: 'Doble com. día',
+  escuelaSolo: 'Solo',
+  escuelaNoche: 'Noche',
+  escuelaInstrumentosSim: 'Instrum. sim',
+  copilotoDia: 'Día',
+  copilotoNoche: 'Noche',
+  copilotoInstrumentos: 'Instrum',
+  autonomoDia: 'Día',
+  autonomoNoche: 'Noche',
+  autonomoInstrumentos: 'Instrum',
+  tiempoTotal: 'Tiempo total',
+}
+
+/** Columnas de horas con subtítulo (todas menos TIEMPO TOTAL, que ocupa las dos filas). */
+const HORAS_CON_SUBTITULO = COLUMNAS_DE_HORAS.filter((c) => c !== 'tiempoTotal')
+
+/** Fecha + 6 del avión + ETAPAS + OBSERVACIONES: lo que ocupa la etiqueta de las filas de totales. */
+const COLUMNAS_ANTES_DE_LAS_HORAS = 1 + COLUMNAS_DE_TEXTO.length + 2
+const TOTAL_DE_COLUMNAS = COLUMNAS_ANTES_DE_LAS_HORAS + COLUMNAS_DE_HORAS.length
+
+const FILAS_DE_TOTALES: readonly {
+  titulo: string
+  clave: 'total' | 'totalAnterior' | 'granTotal'
+}[] = [
+  { titulo: 'TOTAL', clave: 'total' },
+  { titulo: 'TOTAL ANTERIOR', clave: 'totalAnterior' },
+  { titulo: 'GRAN TOTAL', clave: 'granTotal' },
+]
 
 const OPCIONES_PERIODO = [
   { valor: 'mes', etiqueta: 'Un mes' },
@@ -43,6 +76,100 @@ const OPCIONES_PERIODO = [
 ]
 
 const vacio = (minutos: number) => (minutos > 0 ? formatearDuracion(minutos) : '')
+
+/**
+ * Una hoja de la bitácora como en el Excel: dos filas de encabezado agrupadas como la plantilla,
+ * hasta 11 renglones y al final TOTAL, TOTAL ANTERIOR y GRAN TOTAL (los de hojasDeBitacora, los
+ * mismos que escribe el Excel; los totales siempre se escriben, 00:00 incluido).
+ */
+function HojaEnPantalla({ hoja, etiqueta }: { hoja: HojaDeBitacora; etiqueta: string }) {
+  return (
+    <div className={estilos.planilla}>
+      <Tabla etiqueta={etiqueta}>
+        <thead>
+          <tr>
+            <th scope="col" rowSpan={2}>
+              Fecha
+            </th>
+            <th scope="colgroup" colSpan={COLUMNAS_DE_TEXTO.length}>
+              Características del avión
+            </th>
+            <th scope="col" rowSpan={2}>
+              Etapas
+            </th>
+            <th scope="col" rowSpan={2}>
+              Observaciones
+            </th>
+            <th scope="colgroup">Simulador</th>
+            <th scope="colgroup" colSpan={4}>
+              Escuela de entrenamiento
+            </th>
+            <th scope="colgroup" colSpan={3}>
+              Copiloto
+            </th>
+            <th scope="colgroup" colSpan={3}>
+              Autónomo
+            </th>
+            <th scope="col" rowSpan={2}>
+              Tiempo total
+            </th>
+          </tr>
+          <tr>
+            {COLUMNAS_DE_TEXTO.map((c) => (
+              <th key={c.clave} scope="col">
+                {c.titulo}
+              </th>
+            ))}
+            {HORAS_CON_SUBTITULO.map((c) => (
+              <th key={c} scope="col">
+                {SUBTITULO_DE_HORAS[c]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {hoja.renglones.length === 0 && (
+            <tr>
+              <td colSpan={TOTAL_DE_COLUMNAS}>Sin vuelos ni simulador en el periodo.</td>
+            </tr>
+          )}
+          {hoja.renglones.map((r) => {
+            const textos = textosDelRenglon(r)
+            return (
+              <tr key={r.tipo === 'vuelo' ? `${r.fecha}-${r.aeronave.id}` : r.sesionId}>
+                <td>{fechaParaMostrar(r.fecha)}</td>
+                {COLUMNAS_DE_TEXTO.map((c) => (
+                  <td key={c.clave}>{textos[c.clave]}</td>
+                ))}
+                <td>{textos.etapas}</td>
+                <td>{textos.observaciones}</td>
+                {COLUMNAS_DE_HORAS.map((c) => (
+                  <td key={c} className={estilos.numero}>
+                    {vacio(r.horas[c])}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+        <tfoot>
+          {FILAS_DE_TOTALES.map((f) => (
+            <tr key={f.clave} className={estilos.filaTotal}>
+              <th scope="row" colSpan={COLUMNAS_ANTES_DE_LAS_HORAS}>
+                {f.titulo}
+              </th>
+              {COLUMNAS_DE_HORAS.map((c) => (
+                <td key={c} className={estilos.numero}>
+                  {formatearDuracion(hoja[f.clave][c])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tfoot>
+      </Tabla>
+    </div>
+  )
+}
 
 interface BitacoraDelPilotoProps {
   tripulante: { id: string; nombre: string }
@@ -77,6 +204,9 @@ export function BitacoraDelPiloto({
   const periodo: PeriodoDeBitacora =
     tipo === 'mes' ? { tipo, anioMes: mes } : { tipo, desde, hasta }
   const errorPeriodo = errorDelPeriodo(periodo)
+  // La hoja que se ve vuelve a la primera cuando cambia el periodo.
+  const clavePeriodo = JSON.stringify(periodo)
+  const [paginacion, setPaginacion] = useState({ clave: clavePeriodo, indice: 0 })
   const { bitacora, sinHorasPrevias, cargando, error, reintentar } = useBitacora(
     tripulante.id,
     periodo,
@@ -101,6 +231,9 @@ export function BitacoraDelPiloto({
     contenido = <Cargando texto="Armando la bitácora…" />
   } else {
     const incompletas = aeronavesIncompletas(bitacora.renglones)
+    const total = bitacora.hojas.length
+    const indice = paginacion.clave === clavePeriodo ? Math.min(paginacion.indice, total - 1) : 0
+    const irA = (i: number) => setPaginacion({ clave: clavePeriodo, indice: i })
     contenido = (
       <>
         {sinHorasPrevias && (
@@ -133,78 +266,23 @@ export function BitacoraDelPiloto({
           </p>
         )}
 
-        <Tabla etiqueta={`Bitácora de ${tripulante.nombre}, ${textoDelPeriodo(periodo)}`}>
-          <thead>
-            <tr>
-              <th scope="col">Fecha</th>
-              <th scope="col">Aeronave</th>
-              <th scope="col">Etapas</th>
-              {COLUMNAS_EN_PANTALLA.map((c) => (
-                <th key={c} scope="col" className={estilos.numero}>
-                  {etiquetaDeColumna(c)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {bitacora.renglones.length === 0 ? (
-              <tr>
-                <td colSpan={3 + COLUMNAS_EN_PANTALLA.length}>
-                  Sin vuelos ni simulador en el periodo.
-                </td>
-              </tr>
-            ) : (
-              bitacora.renglones.map((r) => (
-                <tr key={r.tipo === 'vuelo' ? `${r.fecha}-${r.aeronave.id}` : r.sesionId}>
-                  <td>{fechaParaMostrar(r.fecha)}</td>
-                  {r.tipo === 'vuelo' ? (
-                    <>
-                      <td>{[r.aeronave.matricula, r.aeronave.tipo].filter(Boolean).join(' · ')}</td>
-                      <td>{r.etapas}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td>{`Simulador · ${r.equipo}`}</td>
-                      <td />
-                    </>
-                  )}
-                  {COLUMNAS_EN_PANTALLA.map((c) => (
-                    <td key={c} className={estilos.numero}>
-                      {vacio(r.horas[c])}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </Tabla>
-
-        <Tabla etiqueta="Totales de la bitácora">
-          <thead>
-            <tr>
-              <th scope="col">Columna</th>
-              <th scope="col" className={estilos.numero}>
-                Total
-              </th>
-              <th scope="col" className={estilos.numero}>
-                Total anterior
-              </th>
-              <th scope="col" className={estilos.numero}>
-                Gran total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {COLUMNAS_DE_HORAS.map((c) => (
-              <tr key={c}>
-                <th scope="row">{etiquetaDeColumna(c)}</th>
-                <td className={estilos.numero}>{formatearDuracion(bitacora.total[c])}</td>
-                <td className={estilos.numero}>{formatearDuracion(bitacora.totalAnterior[c])}</td>
-                <td className={estilos.numero}>{formatearDuracion(bitacora.granTotal[c])}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Tabla>
+        <div className={estilos.paginacion}>
+          <Boton variante="secundario" disabled={indice === 0} onClick={() => irA(indice - 1)}>
+            Anterior
+          </Boton>
+          <span aria-live="polite">{`Hoja ${indice + 1} de ${total}`}</span>
+          <Boton
+            variante="secundario"
+            disabled={indice >= total - 1}
+            onClick={() => irA(indice + 1)}
+          >
+            Siguiente
+          </Boton>
+        </div>
+        <HojaEnPantalla
+          hoja={bitacora.hojas[indice]}
+          etiqueta={`Bitácora de ${tripulante.nombre}, ${textoDelPeriodo(periodo)}`}
+        />
       </>
     )
   }
@@ -258,11 +336,12 @@ export function BitacoraDelPiloto({
         )}
       </div>
       <p className={estilos.nota}>
-        Un renglón por fecha y aeronave, y uno por sesión de simulador. Las horas salen del tiempo
-        total (encendido a apagado): NOCHE son los minutos entre 18:00 y 06:00 hora Colombia;
-        Instrum., los instrumentos reportados; Día, el resto. El simulador no suma en el tiempo
-        total. TOTAL ANTERIOR: horas de la última bitácora de la ficha más lo registrado después de
-        su fecha y antes del periodo.
+        Igual que el Excel: hojas de 11 renglones, un renglón por fecha y aeronave y uno por sesión
+        de simulador (tipo de simulador en Observaciones; no suma en el tiempo total). Las horas
+        salen del tiempo total (encendido a apagado): NOCHE son los minutos entre 18:00 y 06:00 hora
+        Colombia; Instrum., los instrumentos reportados; Día, el resto. TOTAL ANTERIOR de la hoja 1:
+        horas de la última bitácora de la ficha más lo registrado después de su fecha y antes del
+        periodo.
       </p>
       {descargar.isError && (
         <p role="alert" className={estilos.nota}>

@@ -19,9 +19,20 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
 
 ### Dónde está
 
-1. La bitácora está en **Horas**: una tabla en pantalla con los renglones y los totales, y el botón
-   **«Descargar bitácora (Excel)»**. El piloto ve y descarga solo la suya; el director y el administrador eligen al
-   piloto con el selector «Tripulante» de la misma página.
+1. La bitácora está en **Horas**: una tabla en pantalla igual al Excel y el botón **«Descargar bitácora
+   (Excel)»** arriba de la tabla. El piloto ve y descarga solo la suya, y en su página **la bitácora va
+   primero** (el botón se ve sin bajar) y el panel de horas debajo; el director y el administrador eligen al
+   piloto con el selector «Tripulante» y ven primero el panel (decisión de Darío, 12-dic-2026).
+   - **Tabla en pantalla como la planilla** (pedido de Darío, 12-dic-2026): encabezado de dos filas agrupado
+     como la plantilla (FECHA · CARACTERÍSTICAS DEL AVIÓN: Marca, Clase, Tipo, Matrícula, Marca motor, H.P. ·
+     ETAPAS · OBSERVACIONES · SIMULADOR: Entrenador · ESCUELA DE ENTRENAMIENTO: Doble com. día, Solo, Noche,
+     Instrum. sim · COPILOTO y AUTÓNOMO: Día, Noche, Instrum · TIEMPO TOTAL), bordes en todas las celdas,
+     horas `HH:MM` y desplazamiento lateral dentro de su recuadro en iPhone/iPad.
+   - **Páginas de 11 renglones** («Hoja 1 de N», «Anterior» y «Siguiente»); al final de cada página TOTAL,
+     TOTAL ANTERIOR y GRAN TOTAL. Pantalla y Excel usan las mismas hojas (`hojasDeBitacora`) y los mismos
+     textos de cada renglón (`textosDelRenglon`): no se recalcula nada aparte.
+   - Ya no hay una tabla aparte «Totales de la bitácora» (decisión de Darío): el TOTAL ANTERIOR de la hoja 1
+     y el GRAN TOTAL de la última hoja son los del periodo.
 2. **«Exportar a Excel» sale de «Mis vuelos»** (reemplaza la decisión 4 de ADR-0017 para el piloto). El
    Historial de Dirección conserva su exportación. «Mis vuelos» indica que la bitácora está en «Horas».
 3. Periodo: **un mes** (por defecto el actual) **o un rango de fechas**.
@@ -57,8 +68,11 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
 8. **X TIEMPO TOTAL de cada renglón = suma de sus casillas de vuelo** (Escuela N–Q + Copiloto R–T +
    Autónomo U–W). El SIMULADOR (M) nunca suma en el tiempo total. Cada renglón es independiente.
 9. **SIMULADOR:** cada sesión de simulador va en **su propio renglón**, ordenado por fecha con los vuelos
-   (en la misma fecha, después de los vuelos): FECHA, TIPO = equipo simulado y ENTRENADOR (M) = tiempo; el
-   resto en blanco, también X. ESCUELA (N a Q) y OBSERVACIONES quedan en blanco en los renglones; sus
+   (en la misma fecha, después de los vuelos): FECHA; **«-»** en MARCA, CLASE, TIPO, MATRÍCULA, MARCA MOTOR,
+   H.P. y ETAPAS; **OBSERVACIONES = el tipo de simulador** (ej. «Simulador estático IFR»); ENTRENADOR (M) =
+   tiempo; escuela, copiloto, autónomo y X en blanco: el simulador nunca suma (pedido de Darío,
+   12-dic-2026; antes el equipo iba en TIPO). En los renglones de vuelo ESCUELA (N a Q) y OBSERVACIONES
+   quedan en blanco; sus
    totales salen de las horas de la última bitácora. Todo está en el mapa de celdas (`PLANTILLA_BITACORA` en
    `src/domain/plantillas.ts`).
 
@@ -109,7 +123,8 @@ El último es el primero reportado en UTC: da lo mismo.
 
 ### Simulador
 
-16. Tabla nueva **`sesiones_simulador`** (tripulante, fecha, tiempo en minutos, tipo de equipo simulado) y su
+16. Tabla nueva **`sesiones_simulador`** (tripulante, fecha, tiempo en minutos y tipo de simulador en la
+    columna `equipo`) y su
     certificado **obligatorio** (PDF, JPG o PNG, máximo 10 MB) en `adjuntos`, con la columna nueva
     `sesion_simulador_id` y el bucket privado nuevo **`simulador-certificados`**.
     - Se reporta en la página **Vuelo** con **«Reportar simulador»**. El piloto solo para sí mismo; el director y
@@ -125,6 +140,10 @@ El último es el primero reportado en UTC: da lo mismo.
     sesión. Si la subida falla, la app intenta borrar la sesión: el director y el administrador pueden; el
     piloto no (RLS), y entonces el mensaje dice que la sesión quedó sin certificado y que el director lo
     adjunte (la lista la muestra «Sin certificado»).
+    - En el formulario el campo se llama **«Tipo de simulador»** (ayuda «Ej.: Simulador estático IFR»). La
+      columna permite 30 caracteres; la migración propuesta
+      `20261212180000_tipo_de_simulador_hasta_100.sql` (solo cambia ese check, a 100) **no está aplicada**:
+      mientras tanto el formulario valida 30.
 19. El simulador **solo va en la bitácora**: no cuenta en Horas, Control de horas, alertas, fatiga,
     indicadores ni certificados de horas. Sus certificados aparecen en **Documentos** con el tipo
     **«Simulador»**. La tabla está en `TABLAS_DEL_RESPALDO` y el bucket en la búsqueda de archivos huérfanos.

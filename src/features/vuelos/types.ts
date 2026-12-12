@@ -115,7 +115,7 @@ export const MAXIMO_FILAS_API = 1000
 /** Bucket privado de Storage con los certificados de las sesiones de simulador. */
 export const BUCKET_SIMULADOR = 'simulador-certificados'
 
-/** CHECK de sesiones_simulador.equipo. */
+/** CHECK de sesiones_simulador.equipo (pendiente: migración que lo amplía a 100, sin aplicar). */
 export const MAX_EQUIPO_SIMULADO = 30
 
 /** Sesión lista para guardar. */
@@ -124,7 +124,7 @@ export interface DatosSesionSimulador {
   /** "AAAA-MM-DD". */
   fecha: string
   tiempoMin: number
-  /** Tipo de equipo simulado (C208, PA31…). */
+  /** Tipo de simulador (ej. «Simulador estático IFR»). */
   equipo: string
 }
 

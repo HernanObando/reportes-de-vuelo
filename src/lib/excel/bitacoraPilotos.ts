@@ -3,8 +3,9 @@
  * `src/assets/plantillas/bitacora-pilotos.xlsx`, copia de «Formato Bitacora horas pilotos.xlsx».
  *
  * Por hoja: 11 renglones (filas 3–13) con fecha, características del avión, etapas y horas (un
- * renglón de simulador lleva solo la fecha, el equipo simulado en TIPO y su tiempo en SIMULADOR ·
- * ENTRENADOR; el resto en blanco, también el TIEMPO TOTAL); filas
+ * renglón de simulador lleva la fecha, «-» en las columnas del avión y en ETAPAS, el tipo de
+ * simulador en OBSERVACIONES y su tiempo en SIMULADOR · ENTRENADOR; las demás horas en blanco,
+ * también el TIEMPO TOTAL). Los textos salen de textosDelRenglon (los mismos que en pantalla); filas
  * 14 TOTAL, 15 TOTAL ANTERIOR y 16 GRAN TOTAL en las columnas de horas (M a X). Más renglones:
  * hojas adicionales idénticas («<piloto> <periodo> (2)»). La plantilla no tiene celda para el
  * piloto ni el periodo: van en el nombre de la hoja, en el del archivo y en el encabezado de
@@ -18,6 +19,7 @@ import {
   COLUMNAS_DE_HORAS,
   encabezadoDeBitacora,
   nombreDeHojaDeBitacora,
+  textosDelRenglon,
   type Bitacora,
   type HorasDeBitacora,
   type PeriodoDeBitacora,
@@ -66,16 +68,17 @@ function llenarRenglon(
   const ref = (columna: string) => `${columna}${fila}`
   if (r) hoja.numero(ref(c.fecha), serialDeFecha(r.fecha), con(hoja, ref(c.fecha), f, f.fecha))
   else hoja.vaciar(ref(c.fecha))
-  const avion = r?.tipo === 'vuelo' ? r.aeronave : undefined
-  textoOVacio(hoja, ref(c.marca), avion?.marca)
-  textoOVacio(hoja, ref(c.clase), avion?.clase)
-  textoOVacio(hoja, ref(c.tipo), r?.tipo === 'simulador' ? r.equipo : avion?.tipo)
-  textoOVacio(hoja, ref(c.matricula), avion?.matricula)
-  textoOVacio(hoja, ref(c.marcaMotor), avion?.marcaMotor)
-  if (avion?.hp) hoja.numero(ref(c.hp), avion.hp)
-  else hoja.vaciar(ref(c.hp))
-  textoOVacio(hoja, ref(c.etapas), r?.tipo === 'vuelo' ? r.etapas : undefined)
-  hoja.vaciar(ref(c.observaciones))
+  const textos = r ? textosDelRenglon(r) : undefined
+  textoOVacio(hoja, ref(c.marca), textos?.marca)
+  textoOVacio(hoja, ref(c.clase), textos?.clase)
+  textoOVacio(hoja, ref(c.tipo), textos?.tipo)
+  textoOVacio(hoja, ref(c.matricula), textos?.matricula)
+  textoOVacio(hoja, ref(c.marcaMotor), textos?.marcaMotor)
+  // H.P. de un vuelo como número (como lo trae la plantilla); el «-» del simulador como texto.
+  if (r?.tipo === 'vuelo' && r.aeronave.hp) hoja.numero(ref(c.hp), r.aeronave.hp)
+  else textoOVacio(hoja, ref(c.hp), textos?.hp)
+  textoOVacio(hoja, ref(c.etapas), textos?.etapas)
+  textoOVacio(hoja, ref(c.observaciones), textos?.observaciones)
   for (const columna of COLUMNAS_DE_HORAS) {
     const celda = ref(MAPA.columnasDeHoras[columna])
     const minutos = r?.horas[columna] ?? 0
