@@ -15,17 +15,22 @@ import {
 } from '@/domain/bitacora'
 import { referenciaDe } from '@/domain/referenciaHoraria'
 import { horaDeLaBase } from '@/domain/tiempos'
+import { etiquetaTipoVuelo, TIPOS_VUELO, type TipoVuelo } from '@/features/vuelos'
 import { ErrorDeDatos } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { leerTodas } from './horasService'
 
 const COLUMNAS_VUELO =
-  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_apagado, referencia_horaria, tiempo_total_min, tiempo_instrumentos_min'
+  'id, fecha, piloto_id, copiloto_id, aeronave_id, origen, destino, hora_encendido, hora_apagado, referencia_horaria, tiempo_total_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro'
 
 /** Vuelo de la bitácora antes de unirlo con su aeronave. */
 export type VueloSinAeronave = Omit<VueloDeBitacora, 'aeronave'> & { aeronaveId: string }
 
 const hora = (texto: string | null) => (texto ? horaDeLaBase(texto) : null)
+
+const VALORES_TIPO_VUELO: readonly string[] = TIPOS_VUELO.map((t) => t.valor)
+const tipoVueloValido = (t: string | null): t is TipoVuelo =>
+  t !== null && VALORES_TIPO_VUELO.includes(t)
 
 async function vuelosComo(
   columna: 'piloto_id' | 'copiloto_id',
@@ -55,6 +60,9 @@ async function vuelosComo(
     referencia: referenciaDe(v.referencia_horaria),
     tiempoTotalMin: v.tiempo_total_min,
     tiempoInstrumentosMin: v.tiempo_instrumentos_min,
+    tipoVueloEtiqueta: tipoVueloValido(v.tipo_vuelo)
+      ? etiquetaTipoVuelo({ tipoVuelo: v.tipo_vuelo, tipoVueloOtro: v.tipo_vuelo_otro })
+      : null,
   }))
 }
 

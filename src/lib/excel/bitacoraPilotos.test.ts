@@ -59,6 +59,7 @@ function vuelo(i: number, datos: Partial<VueloDeBitacora>): VueloDeBitacora {
     referencia: 'COL',
     tiempoTotalMin: 80,
     tiempoInstrumentosMin: 0,
+    tipoVueloEtiqueta: null,
     ...datos,
   }
 }
@@ -68,8 +69,14 @@ function vuelo(i: number, datos: Partial<VueloDeBitacora>): VueloDeBitacora {
 // noche); el 3 un vuelo reportado en UTC (22:20–23:50 Z = 17:20–18:50 COL, instrumentos 00:20) y
 // una sesión de simulador. Todo sale del tiempo total (encendido → apagado).
 const vuelos: VueloDeBitacora[] = [
-  vuelo(1, {}),
-  vuelo(2, { origen: 'SKPE', destino: 'SKGY', horaEncendido: '14:00', horaApagado: '15:20' }),
+  vuelo(1, { tipoVueloEtiqueta: 'Ferry' }),
+  vuelo(2, {
+    origen: 'SKPE',
+    destino: 'SKGY',
+    horaEncendido: '14:00',
+    horaApagado: '15:20',
+    tipoVueloEtiqueta: 'Survey',
+  }),
   vuelo(3, {
     aeronave: CARAVAN,
     pilotoId: 'p-2',
@@ -179,6 +186,8 @@ describe('bitácora de horas de pilotos', () => {
       350,
       'SKGY - SKPE - SKGY',
     ])
+    // OBSERVACIONES: los tipos de vuelo de ambos vuelos del renglón, sin repetir y en orden.
+    expect(hoja.getCell('K3').value).toBe('Ferry / Survey')
     expect(minutosDe(hoja.getCell('U3').value)).toBe(160)
     expect(minutosDe(hoja.getCell('X3').value)).toBe(160)
     expect(hoja.getCell('R3').value).toBeNull()
@@ -186,6 +195,8 @@ describe('bitácora de horas de pilotos', () => {
     expect(hoja.getCell('E4').value).toBe('HK901')
     expect(hoja.getCell('F4').value).toBe('PT6A')
     expect(hoja.getCell('G4').value).toBeNull()
+    // Sin tipo de vuelo: OBSERVACIONES = «-».
+    expect(hoja.getCell('K4').value).toBe('-')
     expect(minutosDe(hoja.getCell('R4').value)).toBe(60)
     expect(minutosDe(hoja.getCell('T4').value)).toBe(20)
     expect(minutosDe(hoja.getCell('X4').value)).toBe(80)
@@ -210,9 +221,8 @@ describe('bitácora de horas de pilotos', () => {
     expect(minutosDe(hoja.getCell('M7').value)).toBe(120)
     for (const ref of ['N7', 'O7', 'P7', 'Q7', 'R7', 'S7', 'T7', 'U7', 'V7', 'W7', 'X7'])
       expect(hoja.getCell(ref).value).toBeNull()
-    // SIMULADOR, ESCUELA y OBSERVACIONES quedan en blanco.
-    for (const ref of ['M3', 'N3', 'O3', 'P3', 'Q3', 'K3'])
-      expect(hoja.getCell(ref).value).toBeNull()
+    // SIMULADOR y ESCUELA quedan en blanco.
+    for (const ref of ['M3', 'N3', 'O3', 'P3', 'Q3']) expect(hoja.getCell(ref).value).toBeNull()
   })
 
   it('TOTAL de la hoja, TOTAL ANTERIOR y GRAN TOTAL, con totales de más de 24 h', async () => {
@@ -267,7 +277,7 @@ describe('bitácora de horas de pilotos', () => {
     expect(bitacora.hojas[0].totalAnterior).toEqual(previas.horas)
   })
 
-  it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla (salvo el ancho de ETAPAS)', async () => {
+  it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla (salvo el ancho de ETAPAS y OBSERVACIONES)', async () => {
     const { partes, excel } = await generar()
     const hoja = excel.getWorksheet('PRUEBA Piloto 2026-12')!
     expect(hoja.getCell('A3').numFmt).toBe(FORMATO_FECHA_BITACORA)
@@ -283,15 +293,17 @@ describe('bitácora de horas de pilotos', () => {
     for (const nombre of ['PRUEBA Piloto 2026-12', 'PRUEBA Piloto 2026-12 (2)']) {
       expect(sinCabeceraNiAncho(partes.get(rutaDeHoja(partes, nombre))!)).toBe(original)
     }
-    // Único cambio de estructura: ETAPAS (H:J) un poco más ancha, para el ajuste de texto de la
-    // descripción del simulador (pedido de Darío, 12-dic-2026; ADR-0019). La plantilla no traía
-    // anchos propios (<cols>); el resto de columnas sigue con el ancho por defecto de Excel.
+    // Único cambio de estructura: ETAPAS (H:J) y OBSERVACIONES (K:L) un poco más anchas, para el
+    // ajuste de texto de la descripción del simulador y de los tipos de vuelo (pedido de Darío,
+    // 12-dic-2026; ADR-0019). La plantilla no traía anchos propios (<cols>); el resto de columnas
+    // sigue con el ancho por defecto de Excel.
     for (const nombre of ['PRUEBA Piloto 2026-12', 'PRUEBA Piloto 2026-12 (2)']) {
       const doc = parsearXml(partes.get(rutaDeHoja(partes, nombre))!, 'hoja')
       expect(
         elementos(doc, 'col').map((c) => new XMLSerializer().serializeToString(c)),
       ).toEqual([
         '<col xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" min="8" max="10" width="14" customWidth="1"/>',
+        '<col xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" min="11" max="12" width="14" customWidth="1"/>',
       ])
     }
   })

@@ -8,6 +8,8 @@ export { CombustiblePage } from './components/CombustiblePage'
 // Otros módulos la usan: el panel de horas (lista de pilotos) y su caché de consultas.
 export { useDirectorioTripulacion } from './hooks/useDirectorioTripulacion'
 export { CLAVE_VUELOS } from './hooks/claves'
-export type { CargoTripulacion, TripulanteDelDirectorio } from './types'
-// Etiquetas de los tipos de vuelo (estadística mensual de Aerocivil, Fase 7.3).
+export type { CargoTripulacion, TipoVuelo, TripulanteDelDirectorio } from './types'
+// Etiquetas de los tipos de vuelo (estadística mensual de Aerocivil, Fase 7.3; OBSERVACIONES de la
+// bitácora, Fase 9.3a).
 export { TIPOS_VUELO } from './types'
+export { etiquetaTipoVuelo } from './components/formato'

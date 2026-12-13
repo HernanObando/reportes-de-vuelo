@@ -67,6 +67,16 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
    - El tiempo visual y las horas de despegue y aterrizaje no se usan en la bitácora.
 8. **X TIEMPO TOTAL de cada renglón = suma de sus casillas de vuelo** (Escuela N–Q + Copiloto R–T +
    Autónomo U–W). El SIMULADOR (M) nunca suma en el tiempo total. Cada renglón es independiente.
+8b. **OBSERVACIONES de un renglón de vuelo = el «tipo de vuelo» escogido al registrar cada vuelo**
+    (decisión de Darío, 12-dic-2026): un vuelo lleva su tipo (Ferry, Survey, Test flight,
+    Entrenamiento u Otro: texto); varios vuelos en el mismo renglón (mismo día y aeronave) llevan sus
+    tipos **sin repetir, en el orden en que se volaron, separados por « / »** (ej. «Comercial /
+    Traslado»); un vuelo sin tipo no agrega nada, y si ninguno de los vuelos del renglón tiene tipo,
+    OBSERVACIONES = **«-»**. Lo calcula `textoDeObservaciones` en `src/domain/bitacora.ts`, la misma
+    función de dominio que usan el Excel y la tabla en pantalla (vía `textosDelRenglon`). En el Excel,
+    OBSERVACIONES tiene el mismo **ajuste de texto** y el mismo ancho (K:L, 14 caracteres) que ETAPAS,
+    para que varios tipos no se corten; en la tabla en pantalla, la columna Observaciones es igual de
+    ancha y el texto largo pasa a dos líneas.
 9. **SIMULADOR:** cada sesión de simulador va en **su propio renglón**, ordenado por fecha con los vuelos
    (en la misma fecha, después de los vuelos): FECHA; **«-»** en MARCA, CLASE, TIPO, MATRÍCULA, MARCA MOTOR
    y H.P.; **OBSERVACIONES = «Simulador», siempre y automático**; **ETAPAS = la descripción que escribió
@@ -74,13 +84,13 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
    queda en **«-»**; ENTRENADOR (M) = tiempo; escuela, copiloto, autónomo y X en blanco: el simulador nunca
    suma (decisión de Darío, 12-dic-2026: antes OBSERVACIONES llevaba la descripción y ETAPAS era siempre
    «-»; ahora es al revés, y OBSERVACIONES ya no depende de lo escrito). En los renglones de vuelo ESCUELA
-   (N a Q) y OBSERVACIONES quedan en blanco; sus totales salen de las horas de la última bitácora. Todo
-   está en el mapa de celdas (`PLANTILLA_BITACORA` en `src/domain/plantillas.ts`) y en la función
-   `textosDelRenglon` (`src/domain/bitacora.ts`), compartida por el Excel y la tabla en pantalla.
-   - En el Excel, ETAPAS tiene **ajuste de texto** (varias líneas) para que una descripción larga no se
-     corte, y sus columnas (H:J, fusionadas) son un poco más anchas (14 caracteres; la plantilla no traía
-     anchos propios). En la tabla en pantalla, la columna Etapas es más ancha y el texto largo pasa a dos
-     líneas.
+   (N a Q) queda en blanco; sus totales salen de las horas de la última bitácora. Todo está en el mapa de
+   celdas (`PLANTILLA_BITACORA` en `src/domain/plantillas.ts`) y en la función `textosDelRenglon`
+   (`src/domain/bitacora.ts`), compartida por el Excel y la tabla en pantalla.
+   - En el Excel, ETAPAS y OBSERVACIONES tienen **ajuste de texto** (varias líneas) para que una
+     descripción larga de simulador, o varios tipos de vuelo, no se corten, y sus columnas (H:J y K:L,
+     fusionadas) son un poco más anchas (14 caracteres; la plantilla no traía anchos propios). En la tabla
+     en pantalla, las columnas Etapas y Observaciones son más anchas y el texto largo pasa a dos líneas.
 
 Ejemplos de Darío (piloto):
 
@@ -206,3 +216,8 @@ El último es el primero reportado en UTC: da lo mismo.
   simulador» y ADR-0018).
 - La pantalla lee todos los vuelos del piloto hasta el fin del periodo para calcular TOTAL ANTERIOR. Con
   muchos años de datos convendrá sumar en la base.
+- **Pendiente de decisión (Darío, 12-dic-2026):** los tipos de vuelo que existen hoy en la app son Ferry,
+  Survey, Test flight, Entrenamiento y Otro (`TIPOS_VUELO` en `src/features/vuelos/types.ts`).
+  «Entrenamiento» es de instrucción; por pedido explícito de Darío, las columnas de ESCUELA DE
+  ENTRENAMIENTO (N a Q) no se tocaron en este cambio — solo se avisa aquí para que Darío decida si un
+  vuelo «Entrenamiento» debe seguir contando únicamente en OBSERVACIONES o también afectar esas columnas.

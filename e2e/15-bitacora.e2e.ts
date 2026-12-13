@@ -13,6 +13,8 @@
  *   S1  20/03  sesión de simulador de Ana, «Simulador estático IFR», 02:00, con certificado PDF:
  *       renglón propio con «-» en el avión y en Etapas, el tipo en Observaciones y el tiempo en
  *       Entrenador, sin sumar en el tiempo total.
+ * OBSERVACIONES de los renglones de vuelo lleva el «tipo de vuelo» escogido al registrarlo (V1
+ * Survey, V2 Entrenamiento, V6 Ferry, V7 Ferry; decisión de Darío, 12-dic-2026, ADR-0019).
  * La prueba cambia solo datos E2E: la aeronave HKE2E1 (marca, clase, tipo y motor), las horas de
  * la última bitácora de E2E-Ana Piloto (se borran con la ficha, en cascada) y su sesión de
  * simulador (la limpieza la borra con su certificado antes que la ficha). Del piloto PRUEBA solo
@@ -213,9 +215,11 @@ test.describe('director', () => {
     // Escuela (4) · Copiloto (Día, Noche, Instrum) · Autónomo (Día, Noche, Instrum) · Tiempo total.
     const avion = ['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR, '850']
     const vacias = (n: number) => Array<string>(n).fill('')
+    // V1 (02/03) es «Survey», V2 (05/03) es «Entrenamiento» y V7 (25/03) es «Ferry» (07-vuelos):
+    // sus tipos de vuelo van en OBSERVACIONES (decisión de Darío, 12-dic-2026).
     expect(await renglones(tabla)).toEqual([
-      ['02/03/2031', ...avion, 'QQEA - QQEB', '', ...vacias(8), '04:00', '', '01:00', '05:00'],
-      ['05/03/2031', ...avion, 'QQEB - QQED', '', ...vacias(8), '', '01:30', '', '01:30'],
+      ['02/03/2031', ...avion, 'QQEA - QQEB', 'Survey', ...vacias(8), '04:00', '', '01:00', '05:00'],
+      ['05/03/2031', ...avion, 'QQEB - QQED', 'Entrenamiento', ...vacias(8), '', '01:30', '', '01:30'],
       [
         '20/03/2031',
         ...Array<string>(6).fill('-'),
@@ -224,7 +228,7 @@ test.describe('director', () => {
         '02:00',
         ...vacias(11),
       ],
-      ['25/03/2031', ...avion, 'QQEB - QQEA', '', ...vacias(8), '', '01:50', '', '01:50'],
+      ['25/03/2031', ...avion, 'QQEB - QQEA', 'Ferry', ...vacias(8), '', '01:50', '', '01:50'],
     ])
     await expect(page.getByText(/Vuelos por verificar/)).toHaveCount(0)
 
@@ -247,7 +251,16 @@ test.describe('director', () => {
     const textos = hojas.get(`${ANA} ${MES_E2E}`) ?? []
     expect(textos).toEqual(expect.arrayContaining(['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR]))
     expect(textos).toEqual(
-      expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', '-', TIPO_DE_SIMULADOR, 'Simulador']),
+      expect.arrayContaining([
+        'QQEA - QQEB',
+        'Survey',
+        'QQEB - QQED',
+        'Entrenamiento',
+        '-',
+        TIPO_DE_SIMULADOR,
+        'Simulador',
+        'Ferry',
+      ]),
     )
     expect(textos).toEqual(expect.arrayContaining(['GRAN TOTAL']))
     // TOTAL ANTERIOR de la primera hoja = horas de su última bitácora (28/02/2031): el periodo
@@ -272,6 +285,7 @@ test.describe('piloto', () => {
     const tabla = page.getByRole('table', { name: 'Bitácora de PRUEBA Piloto, marzo de 2031' })
     await expect(tabla.locator('tbody tr')).toHaveCount(1)
     const vacias = (n: number) => Array<string>(n).fill('')
+    // V6 (12/03) es «Ferry» (07-vuelos): su tipo de vuelo va en OBSERVACIONES.
     expect(await renglones(tabla)).toEqual([
       [
         '12/03/2031',
@@ -282,7 +296,7 @@ test.describe('piloto', () => {
         MOTOR,
         '850',
         'QQEA - QQEB',
-        '',
+        'Ferry',
         ...vacias(8),
         '01:00',
         '',

@@ -60,8 +60,9 @@ const VUELOS: FilaSimulada[] = [
   // Después de esa fecha y antes del periodo: va al TOTAL ANTERIOR.
   vuelo('v-1', '2026-11-28'),
   // Diciembre 10: ida y vuelta (etapas encadenadas); la vuelta de 17:20 a 18:50 con 00:20 de
-  // instrumentos, reportada en UTC (22:20–23:50 Z).
-  vuelo('v-2', '2026-12-10'),
+  // instrumentos, reportada en UTC (22:20–23:50 Z). Dos tipos de vuelo distintos (Ferry, Survey)
+  // para que OBSERVACIONES muestre «Ferry / Survey» (decisión de Darío, 12-dic-2026).
+  vuelo('v-2', '2026-12-10', { tipo_vuelo: 'ferry' }),
   vuelo('v-3', '2026-12-10', {
     origen: 'SKPE',
     destino: 'SKGY',
@@ -70,6 +71,7 @@ const VUELOS: FilaSimulada[] = [
     referencia_horaria: 'UTC',
     tiempo_total_min: 90,
     tiempo_instrumentos_min: 20,
+    tipo_vuelo: 'survey',
   }),
   // En el Caravan (sin marca), como copiloto, con 00:20 de instrumentos.
   vuelo('v-4', '2026-12-12', {
@@ -279,7 +281,7 @@ describe('Horas: bitácora del piloto', () => {
       '',
       '350',
       'SKGY - SKPE - SKGY',
-      '',
+      'Ferry / Survey',
     ])
     // Simulador y escuela vacíos, copiloto vacío; autónomo: Día 80 + 20, Noche 50, Instrum 20.
     expect(dia10.slice(9)).toEqual([...vacias(8), '01:40', '00:50', '00:20', '02:50'])
@@ -303,7 +305,7 @@ describe('Horas: bitácora del piloto', () => {
       '',
       '',
       'SKGY - SKPE',
-      '',
+      '-',
     ])
     expect(dia12.slice(9)).toEqual([...vacias(5), '01:00', '', '00:20', '', '', '', '01:20'])
   })

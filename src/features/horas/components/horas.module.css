@@ -208,8 +208,10 @@
   vertical-align: middle;
 }
 
-/* Etapas más ancha, con la descripción del simulador en dos líneas si no cabe (Darío, 12-dic-2026). */
-.etapas {
+/* Etapas y Observaciones más anchas, con texto largo en dos líneas si no cabe (Darío, 12-dic-2026:
+   la descripción del simulador en Etapas, los tipos de vuelo en Observaciones). */
+.etapas,
+.observaciones {
   min-width: 160px;
   max-width: 220px;
   white-space: normal;

@@ -25,6 +25,7 @@ import {
   SIN_DATO_DE_SIMULADOR,
   sumarHoras,
   textoDeEtapas,
+  textoDeObservaciones,
   textoDelPeriodo,
   textosDelRenglon,
   tiempoTotalDeCasillas,
@@ -76,6 +77,7 @@ function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
     referencia: 'COL',
     tiempoTotalMin: 80,
     tiempoInstrumentosMin: 0,
+    tipoVueloEtiqueta: null,
     ...datos,
   }
 }
@@ -251,6 +253,34 @@ describe('textoDeEtapas', () => {
   })
 })
 
+describe('textoDeObservaciones', () => {
+  it('un tipo', () => {
+    expect(textoDeObservaciones([{ tipoVueloEtiqueta: 'Ferry' }])).toBe('Ferry')
+  })
+  it('varios tipos distintos, sin repetir y en el orden en que se volaron', () => {
+    expect(
+      textoDeObservaciones([
+        { tipoVueloEtiqueta: 'Comercial' },
+        { tipoVueloEtiqueta: 'Traslado' },
+        { tipoVueloEtiqueta: 'Comercial' },
+      ]),
+    ).toBe('Comercial / Traslado')
+  })
+  it('un vuelo sin tipo no agrega nada', () => {
+    expect(
+      textoDeObservaciones([{ tipoVueloEtiqueta: 'Ferry' }, { tipoVueloEtiqueta: null }]),
+    ).toBe('Ferry')
+  })
+  it('ninguno con tipo: «-»', () => {
+    expect(textoDeObservaciones([{ tipoVueloEtiqueta: null }, { tipoVueloEtiqueta: '  ' }])).toBe(
+      '-',
+    )
+  })
+  it('sin vuelos: «-»', () => {
+    expect(textoDeObservaciones([])).toBe('-')
+  })
+})
+
 describe('renglonesDeBitacora', () => {
   it('une los vuelos del mismo día y aeronave, ordenados por hora', () => {
     const vuelta = vuelo({
@@ -332,6 +362,7 @@ describe('hojasDeBitacora', () => {
     fecha: '2026-12-01',
     aeronave: NAVAJO,
     etapas: 'SKGY - SKPE',
+    observaciones: '-',
     vueloIds: [],
     horas: horas({ autonomoDia: minutos, tiempoTotal: minutos }),
   })
@@ -545,11 +576,14 @@ describe('periodo', () => {
 })
 
 describe('textosDelRenglon', () => {
-  it('vuelo: características de su aeronave y etapas; OBSERVACIONES en blanco', () => {
+  it('vuelo: características de su aeronave, etapas y sus tipos de vuelo en OBSERVACIONES', () => {
     const [navajo, caravan] = renglonesDeBitacora(
       [
-        vuelo({}),
-        vuelo({ aeronave: { ...CARAVAN, marca: null, clase: null, tipo: null, marcaMotor: null } }),
+        vuelo({ tipoVueloEtiqueta: 'Ferry' }),
+        vuelo({
+          aeronave: { ...CARAVAN, marca: null, clase: null, tipo: null, marcaMotor: null },
+          tipoVueloEtiqueta: null,
+        }),
       ],
       YO,
     )
@@ -561,9 +595,9 @@ describe('textosDelRenglon', () => {
       marcaMotor: 'Lycoming',
       hp: '350',
       etapas: 'SKGY - SKPE',
-      observaciones: '',
+      observaciones: 'Ferry',
     })
-    // Sin datos de la aeronave: celdas vacías (no «-»).
+    // Sin datos de la aeronave: celdas vacías (no «-»); sin tipo de vuelo, OBSERVACIONES = «-».
     expect(textosDelRenglon(caravan)).toEqual({
       marca: '',
       clase: '',
@@ -572,7 +606,7 @@ describe('textosDelRenglon', () => {
       marcaMotor: '',
       hp: '',
       etapas: 'SKGY - SKPE',
-      observaciones: '',
+      observaciones: '-',
     })
   })
 

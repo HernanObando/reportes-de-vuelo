@@ -554,6 +554,16 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Esperado: Debajo del panel de horas sale «Bitácora de horas» con una tabla igual al Excel: encabezado de dos filas (FECHA · CARACTERÍSTICAS DEL AVIÓN: Marca, Clase, Tipo, Matrícula, Marca motor, H.P. · ETAPAS · OBSERVACIONES · SIMULADOR: Entrenador · ESCUELA DE ENTRENAMIENTO: Doble com. día, Solo, Noche, Instrum. sim · COPILOTO y AUTÓNOMO: Día, Noche, Instrum · TIEMPO TOTAL), bordes de planilla, un renglón por fecha y aeronave con las etapas encadenadas (SKAR - SKBO - SKAR) y las horas en su columna (Copiloto o Autónomo, según su papel en cada vuelo). El tiempo total del renglón es la suma de sus casillas. En iPhone/iPad la tabla se desplaza de lado dentro de su recuadro.
   - Notas:
 
+- [ ] Revisa un renglón con un solo vuelo que tenga «Tipo de vuelo» escogido (por ejemplo Ferry), uno con dos
+      vuelos del mismo día y aeronave con tipos distintos (por ejemplo Comercial y Traslado) y uno con un
+      vuelo sin tipo.
+  - Esperado: OBSERVACIONES muestra el tipo del vuelo; con dos vuelos, los dos tipos sin repetir, en el
+    orden en que se volaron, separados por « / » (ej. «Comercial / Traslado»); el vuelo sin tipo no agrega
+    nada, y si ninguno de los vuelos del renglón tiene tipo, OBSERVACIONES = «-». Un texto largo (varios
+    tipos) pasa a dos líneas en pantalla y en el Excel (igual que Etapas). El renglón de Simulador sigue
+    diciendo «Simulador».
+  - Notas:
+
 - [ ] Revisa un vuelo con encendido 17:20, apagado 18:50 e instrumentos 00:20 (tiempo total 01:30).
   - Esperado: Noche 00:50, Instrum. 00:20 y Día 00:20 (las horas salen del tiempo total, de encendido a apagado).
   - Notas:

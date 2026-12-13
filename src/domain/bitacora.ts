@@ -18,6 +18,10 @@
  *   siempre dice «Simulador», ETAPAS lleva la descripción que escribió quien la reportó (o «-» si
  *   no escribió nada) y el tiempo va en ENTRENADOR; el resto queda en blanco (decisión de Darío,
  *   12-dic-2026).
+ * - OBSERVACIONES de un renglón de vuelo: los tipos de vuelo escogidos al registrar cada vuelo del
+ *   renglón, sin repetir, en el orden en que se volaron, separados por « / » («Comercial /
+ *   Traslado»); un vuelo sin tipo no agrega nada, y si ninguno tiene tipo, «-» (decisión de Darío,
+ *   12-dic-2026).
  * - Vuelos «por verificar» (no se calculan): sin hora de encendido o de apagado, o con
  *   instrumentos mayores que el tiempo total. El director los corrige editando el vuelo.
  * - TOTAL ANTERIOR = horas de la última bitácora del piloto + vuelos y sesiones de la app DESPUÉS de
@@ -112,6 +116,8 @@ export interface VueloDeBitacora {
   /** Tiempo total del reporte (encendido a apagado). */
   tiempoTotalMin: number
   tiempoInstrumentosMin: number | null
+  /** Etiqueta del tipo de vuelo escogido al registrarlo (ej. «Ferry», «Otro: traslado»), o null. */
+  tipoVueloEtiqueta: string | null
 }
 
 /** Sesión de simulador del tripulante (tabla sesiones_simulador). */
@@ -139,6 +145,8 @@ export interface RenglonDeVuelo {
   fecha: string
   aeronave: AeronaveDeBitacora
   etapas: string
+  /** Tipos de vuelo del renglón, ya listos para OBSERVACIONES (decisión de Darío, 12-dic-2026). */
+  observaciones: string
   vueloIds: string[]
   horas: HorasDeBitacora
 }
@@ -308,6 +316,22 @@ export function textoDeEtapas(vuelos: readonly Pick<VueloDeBitacora, 'origen' | 
 }
 
 /**
+ * OBSERVACIONES de un renglón de vuelo: los tipos de vuelo escogidos al registrar cada vuelo del
+ * renglón, sin repetir, en el orden en que se volaron, separados por « / ». Un vuelo sin tipo no
+ * agrega nada; si ninguno tiene tipo, «-» (decisión de Darío, 12-dic-2026).
+ */
+export function textoDeObservaciones(
+  vuelos: readonly Pick<VueloDeBitacora, 'tipoVueloEtiqueta'>[],
+): string {
+  const tipos: string[] = []
+  for (const v of vuelos) {
+    const t = v.tipoVueloEtiqueta?.trim()
+    if (t && !tipos.includes(t)) tipos.push(t)
+  }
+  return tipos.length === 0 ? '-' : tipos.join(' / ')
+}
+
+/**
  * Renglones de la bitácora: uno por fecha y aeronave (vuelos que se pueden calcular, por hora
  * Colombia) y uno por sesión de simulador, todos por fecha; en la misma fecha, el simulador va
  * después de los vuelos.
@@ -328,6 +352,7 @@ export function renglonesDeBitacora(
     fecha: grupo[0].fecha,
     aeronave: grupo[0].aeronave,
     etapas: textoDeEtapas(grupo),
+    observaciones: textoDeObservaciones(grupo),
     vueloIds: grupo.map((v) => v.id),
     horas: grupo.reduce((s, v) => sumarHoras(s, horasDelVuelo(v, tripulanteId)), horasEnCero()),
   }))
@@ -530,10 +555,10 @@ export interface TextosDelRenglon {
 export const OBSERVACIONES_DE_SIMULADOR = 'Simulador'
 
 /**
- * Textos de un renglón (vacío = celda en blanco). Vuelo: las características de su aeronave y las
- * etapas; OBSERVACIONES en blanco. Simulador: «-» en las columnas del avión; ETAPAS lleva la
- * descripción que escribió quien la reportó, o «-» si no escribió nada; OBSERVACIONES siempre dice
- * «Simulador» (decisión de Darío, 12-dic-2026).
+ * Textos de un renglón (vacío = celda en blanco). Vuelo: las características de su aeronave, las
+ * etapas y en OBSERVACIONES los tipos de vuelo del renglón (ver `textoDeObservaciones`). Simulador:
+ * «-» en las columnas del avión; ETAPAS lleva la descripción que escribió quien la reportó, o «-»
+ * si no escribió nada; OBSERVACIONES siempre dice «Simulador» (decisión de Darío, 12-dic-2026).
  */
 export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
   if (r.tipo === 'simulador') {
@@ -558,7 +583,7 @@ export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
     marcaMotor: a.marcaMotor ?? '',
     hp: a.hp ? String(a.hp) : '',
     etapas: r.etapas,
-    observaciones: '',
+    observaciones: r.observaciones,
   }
 }
 
