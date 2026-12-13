@@ -166,6 +166,30 @@ test.describe('director', () => {
     await expect(tabla.getByRole('button', { name: `Ver ${CERTIFICADO}` })).toBeVisible()
   })
 
+  test('S1b: sesión de simulador sin descripción (opcional) se guarda con «-» en Etapas', async ({
+    page,
+  }) => {
+    await page.goto('/vuelo')
+    const seccion = page.getByRole('region', { name: 'Simulador' })
+    await seccion.getByRole('button', { name: 'Reportar simulador' }).click()
+    const f = page.getByRole('form', { name: 'Reportar simulador' })
+    await f.getByLabel('Tripulante').selectOption({ label: ANA })
+    // Fuera de marzo de 2031 (el mes de las demás pruebas): no toca la bitácora ya verificada.
+    await f.getByLabel('Fecha de la sesión').fill('2031-04-01')
+    await llenarTiempo(f, 'Tiempo de simulador', '00:45')
+    await f.getByLabel('Certificado del simulador').setInputFiles(await pdfDePrueba(CERTIFICADO))
+    await f.getByRole('button', { name: 'Guardar sesión' }).click()
+    await esperarAviso(page, 'Sesión de simulador registrada.')
+
+    await page.goto('/horas')
+    await page.getByLabel('Tripulante').selectOption({ label: ANA })
+    await page.getByLabel('Mes de la bitácora').fill('2031-04')
+    const tabla = page.getByRole('table', { name: `Bitácora de ${ANA}, abril de 2031` })
+    await expect(tabla.locator('tbody tr')).toHaveCount(1)
+    const [fila] = await renglones(tabla)
+    expect(fila?.slice(1, 9)).toEqual([...Array<string>(6).fill('-'), '-', 'Simulador'])
+  })
+
   test('el certificado del simulador aparece en Documentos con el tipo «Simulador»', async ({
     page,
   }) => {

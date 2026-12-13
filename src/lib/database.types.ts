@@ -801,7 +801,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
-          equipo: string
+          equipo: string | null
           fecha: string
           id: string
           tiempo_min: number
@@ -813,7 +813,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
-          equipo: string
+          equipo?: string | null
           fecha: string
           id?: string
           tiempo_min: number
@@ -824,7 +824,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
-          equipo?: string
+          equipo?: string | null
           fecha?: string
           id?: string
           tiempo_min?: number

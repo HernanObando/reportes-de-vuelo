@@ -148,11 +148,10 @@ El último es el primero reportado en UTC: da lo mismo.
     adjunte (la lista la muestra «Sin certificado»).
     - En el formulario el campo se llama **«Descripción (va en Etapas, opcional)»** (ayuda «Ej.: Simulador
       IFR estático»), hasta **100 caracteres** (migración `20261212180000_tipo_de_simulador_hasta_100.sql`,
-      aplicada el 12-dic-2026; amplió el check de 30 a 100, sin cambiar la columna ni sus datos). Darío
-      pidió además que el campo sea **opcional**: mientras la migración que hace la columna `equipo`
-      opcional en la base (`20261212190000_descripcion_de_simulador_opcional.sql`, propuesta el 12-dic-2026,
-      **sin aplicar**: espera su aprobación) no esté aplicada, el formulario **sigue exigiendo** el campo,
-      para no fallar al guardar por la restricción que aún existe en la base.
+      aplicada el 12-dic-2026; amplió el check de 30 a 100, sin cambiar la columna ni sus datos). Es
+      **opcional**: vacío o solo espacios se guarda como `null` (columna `equipo` opcional desde la
+      migración `20261212190000_descripcion_de_simulador_opcional.sql`, aprobada y aplicada el
+      12-dic-2026).
 19. El simulador **solo va en la bitácora**: no cuenta en Horas, Control de horas, alertas, fatiga,
     indicadores ni certificados de horas. Sus certificados aparecen en **Documentos** con el tipo
     **«Simulador»** y su detalle muestra la descripción (ej. «Simulador IFR estático»); si está vacía,
@@ -188,10 +187,10 @@ El último es el primero reportado en UTC: da lo mismo.
 
 ## Consecuencias
 
-- Migración `20261212190000_descripcion_de_simulador_opcional.sql` (propuesta el 12-dic-2026, **sin
-  aplicar**, espera aprobación de Darío): quita el `not null` de `sesiones_simulador.equipo` y cambia su
-  check para permitir vacío o nulo (o, si tiene texto, que no sea solo espacios y máximo 100 caracteres).
-  Mientras no se aplique, el formulario sigue exigiendo el campo.
+- Migración `20261212190000_descripcion_de_simulador_opcional.sql` (aprobada y aplicada el 12-dic-2026):
+  quita el `not null` de `sesiones_simulador.equipo` y cambia su check para permitir vacío o nulo (o, si
+  tiene texto, que no sea solo espacios y máximo 100 caracteres). El formulario ya no exige el campo; vacío
+  o solo espacios se guarda como `null`.
 - Migración `20261212150000_bitacora_de_pilotos.sql`: agrega 5 columnas opcionales en `aeronaves`, la
   referencia horaria de `vuelos`, las tablas `horas_previas_tripulante` y `sesiones_simulador`, la columna
   `adjuntos.sesion_simulador_id` y el bucket `simulador-certificados`; reemplaza las tres restricciones de

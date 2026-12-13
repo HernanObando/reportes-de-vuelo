@@ -124,8 +124,11 @@ export interface DatosSesionSimulador {
   /** "AAAA-MM-DD". */
   fecha: string
   tiempoMin: number
-  /** Tipo de simulador (ej. «Simulador estático IFR»). */
-  equipo: string
+  /**
+   * Descripción opcional (va en ETAPAS de la bitácora, ej. «Simulador IFR estático»); `null` si no
+   * se escribió nada (migración 20261212190000, aplicada el 12-dic-2026).
+   */
+  equipo: string | null
 }
 
 /** Certificado de una sesión (fila de adjuntos). */

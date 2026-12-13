@@ -120,10 +120,11 @@ export interface SesionDeSimulador {
   tripulanteId: string
   fecha: string
   /**
-   * Descripción opcional de la sesión («Simulador IFR estático»): va en ETAPAS si no está vacía,
-   * si no «-». OBSERVACIONES siempre dice «Simulador» (decisión de Darío, 12-dic-2026).
+   * Descripción opcional de la sesión («Simulador IFR estático»): va en ETAPAS si no está vacía
+   * (ni es null), si no «-». OBSERVACIONES siempre dice «Simulador» (decisión de Darío,
+   * 12-dic-2026).
    */
-  equipo: string
+  equipo: string | null
   tiempoMin: number
 }
 
@@ -145,7 +146,7 @@ export interface RenglonDeVuelo {
 export interface RenglonDeSimulador {
   tipo: 'simulador'
   fecha: string
-  equipo: string
+  equipo: string | null
   sesionId: string
   horas: HorasDeBitacora
 }
@@ -544,7 +545,7 @@ export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
       matricula: s,
       marcaMotor: s,
       hp: s,
-      etapas: r.equipo.trim() === '' ? s : r.equipo,
+      etapas: r.equipo === null || r.equipo.trim() === '' ? s : r.equipo,
       observaciones: OBSERVACIONES_DE_SIMULADOR,
     }
   }

@@ -609,7 +609,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Reporta otra sesión sin escribir nada en Descripción (deja el campo vacío).
-  - Esperado: Guarda igual (el campo sigue exigiéndose en el formulario hasta que Darío apruebe la migración que lo hace opcional; si ya la aprobó, debe guardar vacío sin error).
+  - Esperado: Guarda sin error (el campo es opcional); en su renglón de la bitácora, Etapas queda en «-».
   - Notas:
 
 - [ ] Toca «Ver», luego «Editar» (cambia el tiempo) y guarda.

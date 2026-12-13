@@ -594,8 +594,11 @@ describe('textosDelRenglon', () => {
     expect(r.horas).toEqual(horas({ simulador: r.horas.simulador }))
   })
 
-  it('simulador sin descripción: ETAPAS queda en «-»', () => {
-    const [r] = renglonesDeBitacora([], YO, [sesion({ equipo: '' })])
+  it('simulador sin descripción (vacía o null): ETAPAS queda en «-»', () => {
+    const [sinTexto] = renglonesDeBitacora([], YO, [sesion({ equipo: '' })])
+    const [sinValor] = renglonesDeBitacora([], YO, [sesion({ equipo: null })])
+    expect(textosDelRenglon(sinValor)).toEqual(textosDelRenglon(sinTexto))
+    const r = sinTexto
     expect(textosDelRenglon(r)).toEqual({
       marca: '-',
       clase: '-',

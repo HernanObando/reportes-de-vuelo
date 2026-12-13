@@ -37,15 +37,16 @@ export function validarSesionSimulador(
   const tiempoMin = minutosDeDuracion(v.tiempo) ?? 0
   if (errorTiempo) e.tiempo = errorTiempo
   else if (tiempoMin <= 0) e.tiempo = 'Escribe el tiempo de la sesión (HH:MM).'
-  // Pendiente de Darío: la migración que hace sesiones_simulador.equipo opcional en la base
-  // (20261212190000_descripcion_de_simulador_opcional.sql) no está aplicada; mientras tanto se
-  // sigue exigiendo aquí, para no fallar al guardar por la restricción que aún existe en la base.
+  // Descripción opcional (migración 20261212190000, aplicada el 12-dic-2026): vacía o solo
+  // espacios se guarda como null.
   const equipo = v.equipo.trim()
-  if (equipo === '') e.equipo = 'Escribe la descripción del simulador (ej.: Simulador IFR estático).'
-  else if (equipo.length > MAX_EQUIPO_SIMULADO) {
+  if (equipo.length > MAX_EQUIPO_SIMULADO) {
     e.equipo = `La descripción no puede pasar de ${MAX_EQUIPO_SIMULADO} caracteres.`
   }
   if (certificado.exigirCertificado && !certificado.elegido) e.certificado = MENSAJE_CERTIFICADO
   if (Object.keys(e).length > 0) return { ok: false, errores: e }
-  return { ok: true, datos: { tripulanteId: v.tripulanteId, fecha: v.fecha, tiempoMin, equipo } }
+  return {
+    ok: true,
+    datos: { tripulanteId: v.tripulanteId, fecha: v.fecha, tiempoMin, equipo: equipo === '' ? null : equipo },
+  }
 }

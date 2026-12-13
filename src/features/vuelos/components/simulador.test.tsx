@@ -146,15 +146,15 @@ describe('Simulador en la página Vuelo', () => {
     )
   })
 
-  it('sin certificado, tiempo ni equipo no guarda y dice qué falta', async () => {
+  it('sin certificado ni tiempo no guarda y dice qué falta (la descripción es opcional)', async () => {
     renderizar()
     const f = await abrirFormulario()
     fireEvent.click(within(f).getByRole('button', { name: 'Guardar sesión' }))
     expect(await within(f).findByText('Elige el tripulante.')).toBeInTheDocument()
     expect(within(f).getByText('Escribe el tiempo de la sesión (HH:MM).')).toBeInTheDocument()
     expect(
-      within(f).getByText('Escribe la descripción del simulador (ej.: Simulador IFR estático).'),
-    ).toBeInTheDocument()
+      within(f).queryByText(/Escribe la descripción del simulador/),
+    ).not.toBeInTheDocument()
     expect(
       within(f).getByText('Adjunta el certificado de la sesión (PDF, JPG o PNG).'),
     ).toBeInTheDocument()
@@ -162,6 +162,23 @@ describe('Simulador en la página Vuelo', () => {
     expect(controlSimulado.filas('sesiones_simulador')).toHaveLength(0)
     fireEvent.click(within(f).getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('form', { name: 'Reportar simulador' })).not.toBeInTheDocument()
+  })
+
+  it('sin descripción (opcional) guarda con equipo null', async () => {
+    renderizar()
+    const f = await abrirFormulario()
+    fireEvent.change(within(f).getByLabelText('Tripulante'), { target: { value: 't-ana' } })
+    fireEvent.change(within(f).getByLabelText('Fecha de la sesión'), {
+      target: { value: '2026-12-10' },
+    })
+    escribirTiempo('Tiempo de simulador', '0130', f)
+    fireEvent.change(within(f).getByLabelText('Certificado del simulador'), {
+      target: { files: [pdf()] },
+    })
+    fireEvent.click(within(f).getByRole('button', { name: 'Guardar sesión' }))
+    expect(await screen.findByText('Sesión de simulador registrada.')).toBeInTheDocument()
+    const [sesion] = controlSimulado.filas('sesiones_simulador')
+    expect(sesion.equipo).toBeNull()
   })
 
   it('un solo certificado: elegir otro reemplaza al anterior', async () => {

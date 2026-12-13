@@ -20,7 +20,7 @@ describe('validarSesionSimulador', () => {
     })
   })
 
-  it('todo vacío: un mensaje por campo, y el certificado es obligatorio al reportar', () => {
+  it('todo vacío: un mensaje por campo (la descripción es opcional), y el certificado es obligatorio al reportar', () => {
     const r = validarSesionSimulador(
       { tripulanteId: '', fecha: '', tiempo: '', equipo: '  ' },
       { elegido: false, exigirCertificado: true },
@@ -31,9 +31,16 @@ describe('validarSesionSimulador', () => {
         tripulanteId: 'Elige el tripulante.',
         fecha: 'Elige la fecha de la sesión.',
         tiempo: 'Escribe el tiempo de la sesión (HH:MM).',
-        equipo: 'Escribe la descripción del simulador (ej.: Simulador IFR estático).',
         certificado: MENSAJE_CERTIFICADO,
       },
+    })
+  })
+
+  it('descripción vacía o solo espacios se guarda como null', () => {
+    const r = validarSesionSimulador({ ...valido, equipo: '   ' }, nuevo)
+    expect(r).toEqual({
+      ok: true,
+      datos: { tripulanteId: 't-1', fecha: '2026-12-10', tiempoMin: 90, equipo: null },
     })
   })
 

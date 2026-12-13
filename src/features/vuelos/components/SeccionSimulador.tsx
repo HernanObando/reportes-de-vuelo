@@ -57,7 +57,7 @@ function FormularioSimulador({ hoy, opciones, fijo, sesion, alTerminar }: Formul
           tripulanteId: sesion.tripulanteId,
           fecha: sesion.fecha,
           tiempo: formatearDuracion(sesion.tiempoMin),
-          equipo: sesion.equipo,
+          equipo: sesion.equipo ?? '',
         }
       : { tripulanteId: fijo?.id ?? '', fecha: hoy, tiempo: '', equipo: '' },
   )
@@ -344,7 +344,8 @@ export function SeccionSimulador({ hoy, tripulacion }: SeccionSimuladorProps) {
           <p>
             ¿Eliminar la sesión de simulador del {fechaParaMostrar(aEliminar.fecha)} de{' '}
             {nombreDe(aEliminar.tripulanteId)}
-            {aEliminar.equipo.trim() !== '' && ` (${aEliminar.equipo})`} y su certificado? No se
+            {aEliminar.equipo && aEliminar.equipo.trim() !== '' && ` (${aEliminar.equipo})`} y su
+            certificado? No se
             puede deshacer.
           </p>
         )}
