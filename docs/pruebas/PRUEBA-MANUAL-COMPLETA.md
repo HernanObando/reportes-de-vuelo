@@ -597,23 +597,27 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
 #### Simulador
 
 - [ ] Como director, abre Vuelo y baja hasta «Simulador». Toca «Reportar simulador».
-  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Tipo de simulador (ayuda «Ej.: Simulador estático IFR», hasta 100 caracteres) y Certificado del simulador (obligatorio).
+  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Descripción (va en Etapas, opcional) (ayuda «Ej.: Simulador IFR estático», hasta 100 caracteres) y Certificado del simulador (obligatorio).
   - Notas:
 
 - [ ] Toca «Guardar sesión» sin llenar nada.
   - Esperado: No guarda y dice qué falta, también «Adjunta el certificado de la sesión (PDF, JPG o PNG).»
   - Notas:
 
-- [ ] Reporta una sesión de PRUEBA Piloto (por ejemplo «Simulador estático IFR», 02:00) con un PDF de certificado.
+- [ ] Reporta una sesión de PRUEBA Piloto (por ejemplo «Simulador IFR estático», 02:00) con un PDF de certificado.
   - Esperado: «Sesión de simulador registrada.» y sale en la lista «Sesiones de simulador» con su botón «Ver».
+  - Notas:
+
+- [ ] Reporta otra sesión sin escribir nada en Descripción (deja el campo vacío).
+  - Esperado: Guarda igual (el campo sigue exigiéndose en el formulario hasta que Darío apruebe la migración que lo hace opcional; si ya la aprobó, debe guardar vacío sin error).
   - Notas:
 
 - [ ] Toca «Ver», luego «Editar» (cambia el tiempo) y guarda.
   - Esperado: Abre el certificado; el cambio queda guardado y el certificado se conserva si no eliges otro.
   - Notas:
 
-- [ ] Abre Horas → bitácora de PRUEBA Piloto en el mes de la sesión.
-  - Esperado: La sesión tiene su propio renglón: fecha, «-» en Marca, Clase, Tipo, Matrícula, Marca motor, H.P. y Etapas, «Simulador estático IFR» en Observaciones y el tiempo en Simulador · Entrenador. Escuela, Copiloto, Autónomo y Tiempo total en blanco (no suma). En el Excel, igual.
+- [ ] Abre Horas → bitácora de PRUEBA Piloto en el mes de las sesiones.
+  - Esperado: Cada sesión tiene su propio renglón: fecha, «-» en Marca, Clase, Tipo, Matrícula, Marca motor y H.P.; «Simulador» en Observaciones, siempre; en Etapas, la descripción escrita («Simulador IFR estático») o «-» en la sesión sin descripción; el tiempo en Simulador · Entrenador. Escuela, Copiloto, Autónomo y Tiempo total en blanco (no suma). La columna Etapas es más ancha que las otras y una descripción larga pasa a dos líneas. En el Excel, igual (Etapas con ajuste de texto).
   - Notas:
 
 - [ ] Revisa el panel de horas, Control de horas y las alertas de ese piloto.
@@ -621,7 +625,7 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Notas:
 
 - [ ] Abre Dirección → Documentos y filtra por tipo «Simulador».
-  - Esperado: Sale el certificado de la sesión; su columna de detalle muestra solo el tipo de simulador (ej. «Simulador estático IFR»), sin anteponer «Simulador» otra vez.
+  - Esperado: El certificado de la sesión con descripción muestra esa descripción (ej. «Simulador IFR estático»); el de la sesión sin descripción muestra «Simulador».
   - Notas:
 
 - [ ] Entra como piloto, abre Vuelo → «Reportar simulador».

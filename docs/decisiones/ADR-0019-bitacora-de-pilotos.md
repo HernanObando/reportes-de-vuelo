@@ -68,13 +68,19 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
 8. **X TIEMPO TOTAL de cada renglón = suma de sus casillas de vuelo** (Escuela N–Q + Copiloto R–T +
    Autónomo U–W). El SIMULADOR (M) nunca suma en el tiempo total. Cada renglón es independiente.
 9. **SIMULADOR:** cada sesión de simulador va en **su propio renglón**, ordenado por fecha con los vuelos
-   (en la misma fecha, después de los vuelos): FECHA; **«-»** en MARCA, CLASE, TIPO, MATRÍCULA, MARCA MOTOR,
-   H.P. y ETAPAS; **OBSERVACIONES = el tipo de simulador** (ej. «Simulador estático IFR»); ENTRENADOR (M) =
-   tiempo; escuela, copiloto, autónomo y X en blanco: el simulador nunca suma (pedido de Darío,
-   12-dic-2026; antes el equipo iba en TIPO). En los renglones de vuelo ESCUELA (N a Q) y OBSERVACIONES
-   quedan en blanco; sus
-   totales salen de las horas de la última bitácora. Todo está en el mapa de celdas (`PLANTILLA_BITACORA` en
-   `src/domain/plantillas.ts`).
+   (en la misma fecha, después de los vuelos): FECHA; **«-»** en MARCA, CLASE, TIPO, MATRÍCULA, MARCA MOTOR
+   y H.P.; **OBSERVACIONES = «Simulador», siempre y automático**; **ETAPAS = la descripción que escribió
+   quien reportó la sesión** (ej. «Simulador IFR estático»), **opcional**: si no se escribió nada, ETAPAS
+   queda en **«-»**; ENTRENADOR (M) = tiempo; escuela, copiloto, autónomo y X en blanco: el simulador nunca
+   suma (decisión de Darío, 12-dic-2026: antes OBSERVACIONES llevaba la descripción y ETAPAS era siempre
+   «-»; ahora es al revés, y OBSERVACIONES ya no depende de lo escrito). En los renglones de vuelo ESCUELA
+   (N a Q) y OBSERVACIONES quedan en blanco; sus totales salen de las horas de la última bitácora. Todo
+   está en el mapa de celdas (`PLANTILLA_BITACORA` en `src/domain/plantillas.ts`) y en la función
+   `textosDelRenglon` (`src/domain/bitacora.ts`), compartida por el Excel y la tabla en pantalla.
+   - En el Excel, ETAPAS tiene **ajuste de texto** (varias líneas) para que una descripción larga no se
+     corte, y sus columnas (H:J, fusionadas) son un poco más anchas (14 caracteres; la plantilla no traía
+     anchos propios). En la tabla en pantalla, la columna Etapas es más ancha y el texto largo pasa a dos
+     líneas.
 
 Ejemplos de Darío (piloto):
 
@@ -140,14 +146,18 @@ El último es el primero reportado en UTC: da lo mismo.
     sesión. Si la subida falla, la app intenta borrar la sesión: el director y el administrador pueden; el
     piloto no (RLS), y entonces el mensaje dice que la sesión quedó sin certificado y que el director lo
     adjunte (la lista la muestra «Sin certificado»).
-    - En el formulario el campo se llama **«Tipo de simulador»** (ayuda «Ej.: Simulador estático IFR»). La
-      columna permite **100 caracteres** (migración `20261212180000_tipo_de_simulador_hasta_100.sql`,
-      aplicada el 12-dic-2026; amplió el check de 30 a 100, sin cambiar la columna ni sus datos).
+    - En el formulario el campo se llama **«Descripción (va en Etapas, opcional)»** (ayuda «Ej.: Simulador
+      IFR estático»), hasta **100 caracteres** (migración `20261212180000_tipo_de_simulador_hasta_100.sql`,
+      aplicada el 12-dic-2026; amplió el check de 30 a 100, sin cambiar la columna ni sus datos). Darío
+      pidió además que el campo sea **opcional**: mientras la migración que hace la columna `equipo`
+      opcional en la base (`20261212190000_descripcion_de_simulador_opcional.sql`, propuesta el 12-dic-2026,
+      **sin aplicar**: espera su aprobación) no esté aplicada, el formulario **sigue exigiendo** el campo,
+      para no fallar al guardar por la restricción que aún existe en la base.
 19. El simulador **solo va en la bitácora**: no cuenta en Horas, Control de horas, alertas, fatiga,
     indicadores ni certificados de horas. Sus certificados aparecen en **Documentos** con el tipo
-    **«Simulador»** y su detalle muestra solo el tipo de simulador (ej. «Simulador estático IFR»), sin
-    anteponer «Simulador» otra vez (decisión de Darío, 12-dic-2026). La tabla está en
-    `TABLAS_DEL_RESPALDO` y el bucket en la búsqueda de archivos huérfanos.
+    **«Simulador»** y su detalle muestra la descripción (ej. «Simulador IFR estático»); si está vacía,
+    muestra **«Simulador»** (decisión de Darío, 12-dic-2026). La tabla está en `TABLAS_DEL_RESPALDO` y el
+    bucket en la búsqueda de archivos huérfanos.
 
 #### Conservación de los certificados de simulador (decisión de Darío, 12-dic-2026)
 
@@ -171,10 +181,17 @@ El último es el primero reportado en UTC: da lo mismo.
 
 - Las **horas importadas** (`horas_importadas`, totales por día sin vuelo ni aeronave) no entran en la
   bitácora: no tienen etapas, aeronave ni despegue/aterrizaje. Si hacen falta, van en las horas previas.
-- No se agregó configuración de página ni anchos de columna a la plantilla (no se pidió).
+- No se agregó configuración de página a la plantilla (no tenía una propia, y no se pidió); el único ancho
+  de columna agregado es el de ETAPAS (ver punto 9). No se pudo verificar en este entorno cuántas páginas
+  ocupa al imprimir (no hay LibreOffice/soffice disponible aquí): Darío lo revisa con la vista previa de
+  impresión de Excel.
 
 ## Consecuencias
 
+- Migración `20261212190000_descripcion_de_simulador_opcional.sql` (propuesta el 12-dic-2026, **sin
+  aplicar**, espera aprobación de Darío): quita el `not null` de `sesiones_simulador.equipo` y cambia su
+  check para permitir vacío o nulo (o, si tiene texto, que no sea solo espacios y máximo 100 caracteres).
+  Mientras no se aplique, el formulario sigue exigiendo el campo.
 - Migración `20261212150000_bitacora_de_pilotos.sql`: agrega 5 columnas opcionales en `aeronaves`, la
   referencia horaria de `vuelos`, las tablas `horas_previas_tripulante` y `sesiones_simulador`, la columna
   `adjuntos.sesion_simulador_id` y el bucket `simulador-certificados`; reemplaza las tres restricciones de

@@ -14,8 +14,10 @@
  *   vuelo reportado en COL o en UTC da la misma bitácora.
  * - TIEMPO TOTAL (X) de un renglón = suma de sus casillas de vuelo (Escuela + Copiloto + Autónomo).
  *   El SIMULADOR (M) nunca suma en el tiempo total.
- * - Cada sesión de simulador va en su propio renglón (fecha, equipo en TIPO y su tiempo en
- *   ENTRENADOR); el resto queda en blanco. ESCUELA queda en 0 en los renglones.
+ * - Cada sesión de simulador va en su propio renglón: «-» en las columnas del avión, OBSERVACIONES
+ *   siempre dice «Simulador», ETAPAS lleva la descripción que escribió quien la reportó (o «-» si
+ *   no escribió nada) y el tiempo va en ENTRENADOR; el resto queda en blanco (decisión de Darío,
+ *   12-dic-2026).
  * - Vuelos «por verificar» (no se calculan): sin hora de encendido o de apagado, o con
  *   instrumentos mayores que el tiempo total. El director los corrige editando el vuelo.
  * - TOTAL ANTERIOR = horas de la última bitácora del piloto + vuelos y sesiones de la app DESPUÉS de
@@ -117,7 +119,10 @@ export interface SesionDeSimulador {
   id: string
   tripulanteId: string
   fecha: string
-  /** Tipo de simulador («Simulador estático IFR»): va en OBSERVACIONES. */
+  /**
+   * Descripción opcional de la sesión («Simulador IFR estático»): va en ETAPAS si no está vacía,
+   * si no «-». OBSERVACIONES siempre dice «Simulador» (decisión de Darío, 12-dic-2026).
+   */
   equipo: string
   tiempoMin: number
 }
@@ -505,7 +510,7 @@ export function encabezadoDeBitacora(piloto: string, periodo: PeriodoDeBitacora)
   return `Bitácora de horas — ${piloto} — ${textoDelPeriodo(periodo)}`
 }
 
-/** Lo que lleva un renglón de simulador en las columnas del avión y en ETAPAS (decisión de Darío). */
+/** Lo que lleva un renglón de simulador en las columnas del avión, y en ETAPAS sin descripción. */
 export const SIN_DATO_DE_SIMULADOR = '-'
 
 /** Columnas de texto de un renglón (B a H y OBSERVACIONES), tal como van en el Excel y en pantalla. */
@@ -520,10 +525,14 @@ export interface TextosDelRenglon {
   observaciones: string
 }
 
+/** Lo que escribe siempre OBSERVACIONES en un renglón de simulador. */
+export const OBSERVACIONES_DE_SIMULADOR = 'Simulador'
+
 /**
  * Textos de un renglón (vacío = celda en blanco). Vuelo: las características de su aeronave y las
- * etapas; OBSERVACIONES en blanco. Simulador: «-» en las columnas del avión y en ETAPAS, y el tipo
- * de simulador en OBSERVACIONES (pedido de Darío, 12-dic-2026).
+ * etapas; OBSERVACIONES en blanco. Simulador: «-» en las columnas del avión; ETAPAS lleva la
+ * descripción que escribió quien la reportó, o «-» si no escribió nada; OBSERVACIONES siempre dice
+ * «Simulador» (decisión de Darío, 12-dic-2026).
  */
 export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
   if (r.tipo === 'simulador') {
@@ -535,8 +544,8 @@ export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
       matricula: s,
       marcaMotor: s,
       hp: s,
-      etapas: s,
-      observaciones: r.equipo,
+      etapas: r.equipo.trim() === '' ? s : r.equipo,
+      observaciones: OBSERVACIONES_DE_SIMULADOR,
     }
   }
   const a = r.aeronave

@@ -94,7 +94,7 @@ function HojaEnPantalla({ hoja, etiqueta }: { hoja: HojaDeBitacora; etiqueta: st
             <th scope="colgroup" colSpan={COLUMNAS_DE_TEXTO.length}>
               Características del avión
             </th>
-            <th scope="col" rowSpan={2}>
+            <th scope="col" rowSpan={2} className={estilos.etapas}>
               Etapas
             </th>
             <th scope="col" rowSpan={2}>
@@ -141,7 +141,7 @@ function HojaEnPantalla({ hoja, etiqueta }: { hoja: HojaDeBitacora; etiqueta: st
                 {COLUMNAS_DE_TEXTO.map((c) => (
                   <td key={c.clave}>{textos[c.clave]}</td>
                 ))}
-                <td>{textos.etapas}</td>
+                <td className={estilos.etapas}>{textos.etapas}</td>
                 <td>{textos.observaciones}</td>
                 {COLUMNAS_DE_HORAS.map((c) => (
                   <td key={c} className={estilos.numero}>
@@ -337,11 +337,11 @@ export function BitacoraDelPiloto({
       </div>
       <p className={estilos.nota}>
         Igual que el Excel: hojas de 11 renglones, un renglón por fecha y aeronave y uno por sesión
-        de simulador (tipo de simulador en Observaciones; no suma en el tiempo total). Las horas
-        salen del tiempo total (encendido a apagado): NOCHE son los minutos entre 18:00 y 06:00 hora
-        Colombia; Instrum., los instrumentos reportados; Día, el resto. TOTAL ANTERIOR de la hoja 1:
-        horas de la última bitácora de la ficha más lo registrado después de su fecha y antes del
-        periodo.
+        de simulador (Observaciones dice «Simulador»; su descripción, si se escribió, va en Etapas;
+        no suma en el tiempo total). Las horas salen del tiempo total (encendido a apagado): NOCHE
+        son los minutos entre 18:00 y 06:00 hora Colombia; Instrum., los instrumentos reportados;
+        Día, el resto. TOTAL ANTERIOR de la hoja 1: horas de la última bitácora de la ficha más lo
+        registrado después de su fecha y antes del periodo.
       </p>
       {descargar.isError && (
         <p role="alert" className={estilos.nota}>

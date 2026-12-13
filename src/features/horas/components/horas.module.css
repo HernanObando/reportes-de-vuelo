@@ -208,6 +208,14 @@
   vertical-align: middle;
 }
 
+/* Etapas más ancha, con la descripción del simulador en dos líneas si no cabe (Darío, 12-dic-2026). */
+.etapas {
+  min-width: 160px;
+  max-width: 220px;
+  white-space: normal;
+  word-break: break-word;
+}
+
 .filaTotal th,
 .filaTotal td {
   font-weight: 600;

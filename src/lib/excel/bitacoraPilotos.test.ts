@@ -104,6 +104,9 @@ const sesiones: SesionDeSimulador[] = [
     equipo: 'Simulador estático IFR',
     tiempoMin: 120,
   },
+  // Sin descripción, después del último vuelo (no toca las filas 3-7 ya verificadas arriba):
+  // ETAPAS debe quedar en «-» y OBSERVACIONES en «Simulador» igual que la otra.
+  { id: 's-2', tripulanteId: YO, fecha: '2026-12-20', equipo: '', tiempoMin: 45 },
 ]
 // Horas de la última bitácora en papel (30-nov-2026), una por columna, con el tiempo total tal como
 // aparece en ella (la suma de las casillas de vuelo: 1275:00). El periodo empieza el día siguiente,
@@ -153,10 +156,10 @@ const minutosDe = (valor: Parameters<typeof numeroDe>[0]) =>
   Math.round((numeroDe(valor) ?? NaN) * 1440)
 
 describe('bitácora de horas de pilotos', () => {
-  it('con 15 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
+  it('con 16 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
     const { excel, avisos } = await generar()
     expect(avisos).toEqual([])
-    expect(bitacora.renglones).toHaveLength(15)
+    expect(bitacora.renglones).toHaveLength(16)
     expect(excel.worksheets.map((h) => h.name)).toEqual([
       'PRUEBA Piloto 2026-12',
       'PRUEBA Piloto 2026-12 (2)',
@@ -195,13 +198,15 @@ describe('bitácora de horas de pilotos', () => {
     expect(minutosDe(hoja.getCell('V6').value)).toBe(50)
     expect(minutosDe(hoja.getCell('W6').value)).toBe(20)
     expect(minutosDe(hoja.getCell('X6').value)).toBe(90)
-    // Simulador: su propio renglón con fecha, «-» en el avión y en ETAPAS, el tipo de simulador en
-    // OBSERVACIONES y el tiempo en ENTRENADOR; escuela, copiloto, autónomo y TIEMPO TOTAL en blanco.
+    // Simulador: su propio renglón con fecha, «-» en el avión, su descripción en ETAPAS, siempre
+    // «Simulador» en OBSERVACIONES y el tiempo en ENTRENADOR; escuela, copiloto, autónomo y TIEMPO
+    // TOTAL en blanco.
     expect(numeroDe(hoja.getCell('A7').value)).toBe(serialDeFecha('2026-12-03'))
-    expect(['B7', 'C7', 'D7', 'E7', 'F7', 'G7', 'H7'].map((r) => hoja.getCell(r).value)).toEqual(
-      Array(7).fill('-'),
+    expect(['B7', 'C7', 'D7', 'E7', 'F7', 'G7'].map((r) => hoja.getCell(r).value)).toEqual(
+      Array(6).fill('-'),
     )
-    expect(hoja.getCell('K7').value).toBe('Simulador estático IFR')
+    expect(hoja.getCell('H7').value).toBe('Simulador estático IFR')
+    expect(hoja.getCell('K7').value).toBe('Simulador')
     expect(minutosDe(hoja.getCell('M7').value)).toBe(120)
     for (const ref of ['N7', 'O7', 'P7', 'Q7', 'R7', 'S7', 'T7', 'U7', 'V7', 'W7', 'X7'])
       expect(hoja.getCell(ref).value).toBeNull()
@@ -227,9 +232,14 @@ describe('bitácora de horas de pilotos', () => {
     expect(minutosDe(segunda.getCell('X16').value)).toBe(h2.granTotal.tiempoTotal)
     // Las columnas sin horas se escriben 00:00 en los totales.
     expect(minutosDe(primera.getCell('N14').value)).toBe(0)
-    // La segunda hoja trae 4 renglones; el resto queda vacío.
-    expect(segunda.getCell('A7').value).toBeNull()
-    expect(segunda.getCell('X7').value).toBeNull()
+    // La segunda hoja trae 5 renglones (incluida la segunda sesión de simulador); el resto queda
+    // vacío.
+    expect(segunda.getCell('A8').value).toBeNull()
+    expect(segunda.getCell('X8').value).toBeNull()
+    // La segunda sesión, sin descripción: ETAPAS en «-», OBSERVACIONES en «Simulador».
+    expect(segunda.getCell('H7').value).toBe('-')
+    expect(segunda.getCell('K7').value).toBe('Simulador')
+    expect(minutosDe(segunda.getCell('M7').value)).toBe(45)
   })
 
   it('TOTAL ANTERIOR de la primera hoja = horas de la última bitácora, escritas en cada columna', async () => {
@@ -257,20 +267,32 @@ describe('bitácora de horas de pilotos', () => {
     expect(bitacora.hojas[0].totalAnterior).toEqual(previas.horas)
   })
 
-  it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla', async () => {
+  it('usa DD/MM/AAAA y [hh]:mm, y conserva la estructura de la plantilla (salvo el ancho de ETAPAS)', async () => {
     const { partes, excel } = await generar()
     const hoja = excel.getWorksheet('PRUEBA Piloto 2026-12')!
     expect(hoja.getCell('A3').numFmt).toBe(FORMATO_FECHA_BITACORA)
     expect(hoja.getCell('X16').numFmt).toBe(FORMATO_HORAS_BITACORA)
     const plantilla = await partesXml(leerPlantilla('bitacora-pilotos'))
-    const sinEncabezado = (xml: string) => {
+    const sinCabeceraNiAncho = (xml: string) => {
       const doc = parsearXml(estructuraDeHoja(xml), 'hoja')
       for (const el of elementos(doc, 'headerFooter')) el.remove()
+      for (const el of elementos(doc, 'cols')) el.remove()
       return new XMLSerializer().serializeToString(doc)
     }
-    const original = sinEncabezado(plantilla.get('xl/worksheets/sheet1.xml')!)
+    const original = sinCabeceraNiAncho(plantilla.get('xl/worksheets/sheet1.xml')!)
     for (const nombre of ['PRUEBA Piloto 2026-12', 'PRUEBA Piloto 2026-12 (2)']) {
-      expect(sinEncabezado(partes.get(rutaDeHoja(partes, nombre))!)).toBe(original)
+      expect(sinCabeceraNiAncho(partes.get(rutaDeHoja(partes, nombre))!)).toBe(original)
+    }
+    // Único cambio de estructura: ETAPAS (H:J) un poco más ancha, para el ajuste de texto de la
+    // descripción del simulador (pedido de Darío, 12-dic-2026; ADR-0019). La plantilla no traía
+    // anchos propios (<cols>); el resto de columnas sigue con el ancho por defecto de Excel.
+    for (const nombre of ['PRUEBA Piloto 2026-12', 'PRUEBA Piloto 2026-12 (2)']) {
+      const doc = parsearXml(partes.get(rutaDeHoja(partes, nombre))!, 'hoja')
+      expect(
+        elementos(doc, 'col').map((c) => new XMLSerializer().serializeToString(c)),
+      ).toEqual([
+        '<col xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" min="8" max="10" width="14" customWidth="1"/>',
+      ])
     }
   })
 

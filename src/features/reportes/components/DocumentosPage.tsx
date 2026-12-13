@@ -37,7 +37,7 @@ function textoDeDetalle({ detalle }: Documento): string {
     case 'certificado':
       return detalle.nombreCurso || etiquetaDeCertificado(detalle.tipo)
     case 'simulador':
-      return detalle.equipo
+      return detalle.equipo.trim() === '' ? 'Simulador' : detalle.equipo
   }
 }
 

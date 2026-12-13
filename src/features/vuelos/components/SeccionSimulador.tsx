@@ -138,10 +138,10 @@ function FormularioSimulador({ hoy, opciones, fijo, sesion, alTerminar }: Formul
           error={errores.tiempo}
         />
         <CampoTexto
-          etiqueta="Tipo de simulador"
+          etiqueta="Descripción (va en Etapas, opcional)"
           autoComplete="off"
           autoCapitalize="sentences"
-          ayuda="Ej.: Simulador estático IFR"
+          ayuda="Ej.: Simulador IFR estático"
           value={valores.equipo}
           onChange={(e) => cambiar('equipo', e.target.value)}
           error={errores.equipo}
@@ -250,7 +250,7 @@ export function SeccionSimulador({ hoy, tripulacion }: SeccionSimuladorProps) {
           <tr>
             <th scope="col">Fecha</th>
             <th scope="col">Tripulante</th>
-            <th scope="col">Tipo de simulador</th>
+            <th scope="col">Descripción</th>
             <th scope="col">Tiempo</th>
             <th scope="col">Certificado</th>
             {puedeEditar && <th scope="col">Acciones</th>}
@@ -343,8 +343,9 @@ export function SeccionSimulador({ hoy, tripulacion }: SeccionSimuladorProps) {
         {aEliminar && (
           <p>
             ¿Eliminar la sesión de simulador del {fechaParaMostrar(aEliminar.fecha)} de{' '}
-            {nombreDe(aEliminar.tripulanteId)} ({aEliminar.equipo}) y su certificado? No se puede
-            deshacer.
+            {nombreDe(aEliminar.tripulanteId)}
+            {aEliminar.equipo.trim() !== '' && ` (${aEliminar.equipo})`} y su certificado? No se
+            puede deshacer.
           </p>
         )}
       </DialogoConfirmacion>

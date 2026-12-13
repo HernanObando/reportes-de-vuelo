@@ -283,12 +283,13 @@ describe('Horas: bitácora del piloto', () => {
     ])
     // Simulador y escuela vacíos, copiloto vacío; autónomo: Día 80 + 20, Noche 50, Instrum 20.
     expect(dia10.slice(9)).toEqual([...vacias(8), '01:40', '00:50', '00:20', '02:50'])
-    // La sesión de simulador: «-» en el avión y en Etapas, el tipo en Observaciones, el tiempo en
-    // Entrenador y nada más (no suma en el tiempo total).
+    // La sesión de simulador: «-» en el avión, su descripción en Etapas, siempre «Simulador» en
+    // Observaciones y el tiempo en Entrenador y nada más (no suma en el tiempo total).
     expect(dia11).toEqual([
       '11/12/2026',
-      ...Array<string>(7).fill('-'),
+      ...Array<string>(6).fill('-'),
       'Simulador estático IFR',
+      'Simulador',
       '02:00',
       ...vacias(11),
     ])

@@ -89,6 +89,15 @@ it('reúne los documentos de vuelos, mantenimiento, certificados y simulador', a
   expect(filas()[3]).toHaveTextContent('—Certificado de tripulanteCertificado médico')
 })
 
+it('simulador sin descripción: muestra «Simulador» sola', async () => {
+  controlSimulado.sembrar('sesiones_simulador', [
+    { id: 'sim1', tripulante_id: 't-ana', fecha: '2026-03-15', equipo: '' },
+  ])
+  renderizar()
+  await screen.findByText('hoja-de-vuelo.pdf')
+  expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorSimulador—Ana Rojas')
+})
+
 it('filtra por tipo, aeronave, tripulante y mes', async () => {
   renderizar()
   await screen.findByText('hoja-de-vuelo.pdf')

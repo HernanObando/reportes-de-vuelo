@@ -18,6 +18,7 @@ import {
   motivoPorVerificar,
   nombreDeArchivoDeBitacora,
   nombreDeHojaDeBitacora,
+  OBSERVACIONES_DE_SIMULADOR,
   renglonesDeBitacora,
   RENGLONES_POR_HOJA,
   repartirTiempos,
@@ -575,9 +576,26 @@ describe('textosDelRenglon', () => {
     })
   })
 
-  it('simulador: «-» en el avión y en ETAPAS, y el tipo de simulador en OBSERVACIONES', () => {
+  it('simulador: «-» en el avión, su descripción en ETAPAS y «Simulador» siempre en OBSERVACIONES', () => {
     const [r] = renglonesDeBitacora([], YO, [sesion({ equipo: 'Simulador estático IFR' })])
     expect(SIN_DATO_DE_SIMULADOR).toBe('-')
+    expect(OBSERVACIONES_DE_SIMULADOR).toBe('Simulador')
+    expect(textosDelRenglon(r)).toEqual({
+      marca: '-',
+      clase: '-',
+      tipo: '-',
+      matricula: '-',
+      marcaMotor: '-',
+      hp: '-',
+      etapas: 'Simulador estático IFR',
+      observaciones: 'Simulador',
+    })
+    // Solo ENTRENADOR: nada en escuela, copiloto, autónomo ni tiempo total.
+    expect(r.horas).toEqual(horas({ simulador: r.horas.simulador }))
+  })
+
+  it('simulador sin descripción: ETAPAS queda en «-»', () => {
+    const [r] = renglonesDeBitacora([], YO, [sesion({ equipo: '' })])
     expect(textosDelRenglon(r)).toEqual({
       marca: '-',
       clase: '-',
@@ -586,10 +604,8 @@ describe('textosDelRenglon', () => {
       marcaMotor: '-',
       hp: '-',
       etapas: '-',
-      observaciones: 'Simulador estático IFR',
+      observaciones: 'Simulador',
     })
-    // Solo ENTRENADOR: nada en escuela, copiloto, autónomo ni tiempo total.
-    expect(r.horas).toEqual(horas({ simulador: r.horas.simulador }))
   })
 })
 

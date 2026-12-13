@@ -155,7 +155,7 @@ test.describe('director', () => {
     await f.getByLabel('Tripulante').selectOption({ label: ANA })
     await f.getByLabel('Fecha de la sesión').fill('2031-03-20')
     await llenarTiempo(f, 'Tiempo de simulador', '02:00')
-    await f.getByLabel('Tipo de simulador').fill(TIPO_DE_SIMULADOR)
+    await f.getByLabel('Descripción (va en Etapas, opcional)').fill(TIPO_DE_SIMULADOR)
     await f.getByLabel('Certificado del simulador').setInputFiles(await pdfDePrueba(CERTIFICADO))
     await f.getByRole('button', { name: 'Guardar sesión' }).click()
     await esperarAviso(page, 'Sesión de simulador registrada.')
@@ -192,7 +192,14 @@ test.describe('director', () => {
     expect(await renglones(tabla)).toEqual([
       ['02/03/2031', ...avion, 'QQEA - QQEB', '', ...vacias(8), '04:00', '', '01:00', '05:00'],
       ['05/03/2031', ...avion, 'QQEB - QQED', '', ...vacias(8), '', '01:30', '', '01:30'],
-      ['20/03/2031', ...Array<string>(7).fill('-'), TIPO_DE_SIMULADOR, '02:00', ...vacias(11)],
+      [
+        '20/03/2031',
+        ...Array<string>(6).fill('-'),
+        TIPO_DE_SIMULADOR,
+        'Simulador',
+        '02:00',
+        ...vacias(11),
+      ],
       ['25/03/2031', ...avion, 'QQEB - QQEA', '', ...vacias(8), '', '01:50', '', '01:50'],
     ])
     await expect(page.getByText(/Vuelos por verificar/)).toHaveCount(0)
@@ -216,7 +223,7 @@ test.describe('director', () => {
     const textos = hojas.get(`${ANA} ${MES_E2E}`) ?? []
     expect(textos).toEqual(expect.arrayContaining(['E2E-Beech', 'Bimo', TIPO, MATRICULA, MOTOR]))
     expect(textos).toEqual(
-      expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', '-', TIPO_DE_SIMULADOR]),
+      expect.arrayContaining(['QQEA - QQEB', 'QQEB - QQED', '-', TIPO_DE_SIMULADOR, 'Simulador']),
     )
     expect(textos).toEqual(expect.arrayContaining(['GRAN TOTAL']))
     // TOTAL ANTERIOR de la primera hoja = horas de su última bitácora (28/02/2031): el periodo

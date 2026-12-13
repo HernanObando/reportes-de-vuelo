@@ -53,9 +53,19 @@ function con(hoja: HojaExcel, ref: string, f: Formatos, numFmtId: number): numbe
   return f.estilos.variante(hoja.estilo(ref) ?? 0, { numFmtId })
 }
 
-function textoOVacio(hoja: HojaExcel, ref: string, valor: string | null | undefined): void {
-  if (valor) hoja.texto(ref, valor)
-  else hoja.vaciar(ref)
+/** ETAPAS con ajuste de texto (varias líneas): una descripción larga de simulador no se corta. */
+function conAjusteDeTexto(hoja: HojaExcel, ref: string, f: Formatos): number {
+  return f.estilos.variante(hoja.estilo(ref) ?? 0, { ajusteDeTexto: true })
+}
+
+function textoOVacio(
+  hoja: HojaExcel,
+  ref: string,
+  valor: string | null | undefined,
+  estilo?: number,
+): void {
+  if (valor) hoja.texto(ref, valor, estilo)
+  else hoja.vaciar(ref, estilo)
 }
 
 function llenarRenglon(
@@ -77,7 +87,8 @@ function llenarRenglon(
   // H.P. de un vuelo como número (como lo trae la plantilla); el «-» del simulador como texto.
   if (r?.tipo === 'vuelo' && r.aeronave.hp) hoja.numero(ref(c.hp), r.aeronave.hp)
   else textoOVacio(hoja, ref(c.hp), textos?.hp)
-  textoOVacio(hoja, ref(c.etapas), textos?.etapas)
+  const estiloEtapas = conAjusteDeTexto(hoja, ref(c.etapas), f)
+  textoOVacio(hoja, ref(c.etapas), textos?.etapas, estiloEtapas)
   textoOVacio(hoja, ref(c.observaciones), textos?.observaciones)
   for (const columna of COLUMNAS_DE_HORAS) {
     const celda = ref(MAPA.columnasDeHoras[columna])
@@ -122,6 +133,11 @@ export async function generarLibroBitacora(
     llenarTotales(hoja, MAPA.filaTotal, h.total, formatos)
     llenarTotales(hoja, MAPA.filaTotalAnterior, h.totalAnterior, formatos)
     llenarTotales(hoja, MAPA.filaGranTotal, h.granTotal, formatos)
+    // Ancho un poco mayor en ETAPAS (merge H:J) para que la descripción del simulador, con
+    // ajuste de texto activado, se lea en dos líneas sin agrandar demasiado la hoja impresa
+    // (pedido de Darío, 12-dic-2026; ADR-0019). La plantilla no tenía anchos propios (<cols>):
+    // el resto de columnas sigue con el ancho por defecto de Excel.
+    hoja.anchoDeColumna('H', 'J', 14)
     hoja.encabezadoDeImpresion(encabezado)
   }
   return { datos: await libro.generar(), avisos: [] }

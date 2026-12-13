@@ -262,11 +262,18 @@ export class EstilosExcel {
 
   /**
    * Copia del formato de celda `xf` (se reutiliza) con otro formato de número, relleno o color
-   * de letra, o con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla).
+   * de letra, con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla) o con
+   * «Ajustar texto» (el texto pasa a varias líneas dentro de la celda).
    */
   variante(
     xf: number,
-    cambios: { numFmtId?: number; fillId?: number; colorDeLetra?: string; ajustar?: boolean },
+    cambios: {
+      numFmtId?: number
+      fillId?: number
+      colorDeLetra?: string
+      ajustar?: boolean
+      ajusteDeTexto?: boolean
+    },
   ): number {
     const clave = [
       xf,
@@ -274,6 +281,7 @@ export class EstilosExcel {
       cambios.fillId ?? '',
       cambios.colorDeLetra ?? '',
       cambios.ajustar ? 'ajustar' : '',
+      cambios.ajusteDeTexto ? 'ajusteDeTexto' : '',
     ].join('|')
     const ya = this.variantes.get(clave)
     if (ya !== undefined) return ya
@@ -291,13 +299,14 @@ export class EstilosExcel {
       copia.setAttribute('fontId', String(this.fuenteConColor(fontId, cambios.colorDeLetra)))
       copia.setAttribute('applyFont', '1')
     }
-    if (cambios.ajustar) {
+    if (cambios.ajustar || cambios.ajusteDeTexto) {
       let alineacion = hijos(copia, 'alignment')[0]
       if (!alineacion) {
         alineacion = this.doc.createElementNS(NS.principal, 'alignment')
         copia.insertBefore(alineacion, copia.firstElementChild)
       }
-      alineacion.setAttribute('shrinkToFit', '1')
+      if (cambios.ajustar) alineacion.setAttribute('shrinkToFit', '1')
+      if (cambios.ajusteDeTexto) alineacion.setAttribute('wrapText', '1')
       copia.setAttribute('applyAlignment', '1')
     }
     const cellXfs = this.contenedor('cellXfs')
@@ -539,6 +548,25 @@ export class HojaExcel {
       }
       if (hijos(f, 'c').length === 0) this.sheetData.removeChild(f)
     }
+  }
+
+  /**
+   * Ancho (en caracteres, unidad de Excel) de las columnas entre `desde` y `hasta` ("H", "J").
+   * Crea `<cols>` si la hoja no lo tenía (la plantilla usa el ancho por defecto): va después de
+   * `<sheetFormatPr>` y antes de `<sheetData>`, como pide el esquema de Excel.
+   */
+  anchoDeColumna(desde: string, hasta: string, caracteres: number): void {
+    let cols = elementos(this.doc, 'cols')[0]
+    if (!cols) {
+      cols = this.doc.createElementNS(NS.principal, 'cols')
+      this.doc.documentElement.insertBefore(cols, this.sheetData)
+    }
+    const col = this.doc.createElementNS(NS.principal, 'col')
+    col.setAttribute('min', String(numeroDeColumna(desde)))
+    col.setAttribute('max', String(numeroDeColumna(hasta)))
+    col.setAttribute('width', String(caracteres))
+    col.setAttribute('customWidth', '1')
+    cols.appendChild(col)
   }
 
   /** Ajusta la última fila de <dimension> a la última fila con datos. */
