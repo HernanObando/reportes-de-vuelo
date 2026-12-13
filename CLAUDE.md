@@ -64,9 +64,10 @@ El proyecto se trabaja en **Windows desde la consola de VS Code**.
 **Regla de Darío (10-dic-2026, actualizada el 12-dic-2026):** la app que usa Darío (PC, iPhone, iPad) se
 compila y se corre desde `main`, o desde una rama **solo si la migración de esa rama ya está aplicada en la
 base** (`git branch --show-current` antes de `npm run build` o de `scripts/iniciar-app-red-local.bat`). Una rama
-con migración sin aplicar consulta tablas que aún no existen y rompe pantallas. Hoy: `fase-9.3a-bitacora` sí
-puede correr (su migración `20261212150000` se aplicó el 12-dic-2026); `fase-9.2d-retencion` **no** (la
-migración de retención, ADR-0018, no está aplicada).
+con migración sin aplicar consulta tablas que aún no existen y rompe pantallas. **Fase 9.3a
+(bitácora de pilotos) cerrada y unida a `main` el 12-dic-2026** (sus migraciones, hasta
+`20261212190000`, están aplicadas). Hoy: `fase-9.2d-retencion` **no** puede correr (la migración de
+retención, ADR-0018, no está aplicada y sigue pendiente de la prueba de Duvan).
 
 ## Datos durante el desarrollo (criterio de Darío)
 

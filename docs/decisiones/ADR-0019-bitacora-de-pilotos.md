@@ -1,6 +1,7 @@
 # ADR-0019: Bitácora de horas de pilotos (Fase 9.3a)
 
-- **Estado:** Aceptada (decisiones de Darío, 2026-12-12; correcciones del mismo día: tiempos desde el tiempo
+- **Estado:** **Fase 9.3a cerrada y unida a `main` el 12-dic-2026** (aprobada por Darío; migraciones
+  aplicadas). Aceptada (decisiones de Darío, 2026-12-12; correcciones del mismo día: tiempos desde el tiempo
   total, simulador, «Motor» y «Horas de la última bitácora»). Migración aplicada a la base el 12-dic-2026 con su aprobación.
 - **Fecha:** 2026-12-12
 - **Fase:** 9.3a

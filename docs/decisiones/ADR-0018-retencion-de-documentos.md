@@ -152,3 +152,15 @@ pudo cargar la tripulación». Pasó el 10-dic-2026 al correr la app desde esa r
 Cómo aplicarlo: antes de compilar para probar en el iPhone o el iPad, comprobar con `git branch --show-current`
 que la rama es `main`. La rama de retención se prueba solo en el entorno de prueba que decida Duvan (ver
 «Antes de aplicar»). Esta regla se quita cuando la migración esté aplicada y la rama unida a `main`.
+
+## Estado al 12-dic-2026: la rama sigue pendiente
+
+La rama `fase-9.2d-retencion` **sigue pendiente de la prueba de Duvan** y no se ha unido a `main`. Al cerrarse
+la Fase 9.3a (ADR-0019, unida a `main` el 12-dic-2026) quedan dos ajustes antes de aplicarla:
+
+1. **Fecha nueva para su migración:** la de retención (`20261210120000`) quedó con fecha anterior a las
+   migraciones ya aplicadas de la bitácora (hasta `20261212190000`). Hay que renombrarla con una fecha
+   posterior (o aplicarla con `--include-all`) cuando se decida.
+2. **Cuarto dueño de los adjuntos:** `adjuntos` tiene ahora `sesion_simulador_id` (certificados de
+   simulador). `adjuntos_archivados` solo acepta vuelo, servicio y certificado (`num_nonnulls(...) = 1`): hay
+   que agregarle `sesion_simulador_id`. Los certificados de simulador no se archivan con la alerta (ADR-0019).
