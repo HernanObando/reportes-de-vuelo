@@ -116,6 +116,22 @@ migración aplicada). Contenido: tablas `paquetes_de_documentos` y `adjuntos_arc
 `meses_de_conservacion`, `documentos_archivables`, `archivar_documentos` y `uso_de_almacenamiento`. Las dos
 tablas nuevas deberán entrar al respaldo (`TABLAS_DEL_RESPALDO`).
 
+### Cuarto dueño de adjuntos: el simulador (Fase 9.3a, 12-dic-2026)
+
+La migración de la bitácora (`20261212150000_bitacora_de_pilotos.sql`, ADR-0019, todavía sin aplicar) agrega a
+`adjuntos` la columna `sesion_simulador_id` (certificado de una sesión de simulador) y el bucket privado
+`simulador-certificados`, y amplía sus tres restricciones (`adjuntos_bucket_check`, `adjuntos_un_dueno` y
+`adjuntos_bucket_y_ruta_coherentes`) para aceptar ese cuarto dueño. Para la retención significa:
+
+- `adjuntos_archivados` de esta propuesta solo acepta vuelo, servicio y certificado
+  (`num_nonnulls(vuelo_id, servicio_id, certificado_id) = 1`). Si se aplica después de la bitácora, hay que
+  agregarle `sesion_simulador_id` (y el bucket nuevo en su check) antes de aplicarla; si no, un certificado de
+  simulador no se podría archivar.
+- `documentos_archivables` y `archivar_documentos` tendrán que incluir (o excluir a propósito) los certificados de
+  simulador. **Decisión pendiente de Darío:** ¿los certificados de simulador se archivan con el mismo plazo que los
+  documentos de vuelo?
+- Mientras tanto, la limpieza de huérfanos ya revisa el bucket `simulador-certificados` (`BUCKETS_A_REVISAR`).
+
 ## Límites
 
 - «Solo el admin» aplica a **archivar**. El director ya puede hoy quitar adjuntos uno por uno desde el vuelo, el

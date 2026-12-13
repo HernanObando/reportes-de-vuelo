@@ -85,6 +85,7 @@ async function llenarVuelo() {
   escribirTiempo('Hora apagado', '0100')
   escribirTiempo('Hora despegue', '2335')
   escribirTiempo('Hora aterrizaje', '0055')
+  escribir('Horas reportadas en', 'COL')
 }
 
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar reporte' }))
@@ -465,6 +466,7 @@ describe('Registrar vuelo: según el rol', () => {
     escribirTiempo('Hora apagado', '0900')
     escribirTiempo('Hora despegue', '0805')
     escribirTiempo('Hora aterrizaje', '0855')
+    escribir('Horas reportadas en', 'COL')
     guardar()
     await screen.findByText('Vuelo registrado correctamente.')
     expect(controlSimulado.filas('vuelos')[0]).toMatchObject({ piloto_id: 't-piloto' })
@@ -509,5 +511,67 @@ describe('Registrar vuelo: carga', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+})
+
+describe('Registrar vuelo: referencia horaria (COL o UTC)', () => {
+  const referencia = () => screen.getByLabelText('Horas reportadas en')
+  // La marca va a la derecha de la casilla y forma parte de la descripción de la hora.
+  const marcaDe = (etiqueta: string) =>
+    screen.getByRole('group', { name: etiqueta }).parentElement as HTMLElement
+  const HORAS = ['Hora encendido', 'Hora apagado', 'Hora despegue', 'Hora aterrizaje']
+
+  it('es obligatoria y sin opción preseleccionada: sin escoger no guarda y lo explica', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Horas reportadas en', '')
+    expect(referencia()).toHaveValue('')
+    expect(
+      within(referencia())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['(Elige)', 'Hora local Colombia (COL)', 'UTC (Z)'])
+    for (const h of HORAS) expect(marcaDe(h)).not.toHaveTextContent(/COL|UTC/)
+
+    guardar()
+    expect(
+      await screen.findByText('Escoge si las horas son locales (COL) o UTC'),
+    ).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')).toHaveLength(0)
+
+    escribir('Horas reportadas en', 'UTC')
+    for (const h of HORAS) expect(marcaDe(h)).toHaveTextContent('UTC')
+    expect(screen.getByLabelText('Hora encendido, horas')).toHaveAccessibleDescription(/UTC/)
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    // Las horas se guardan tal como se escribieron, con su referencia.
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      origen: 'SKAR',
+      hora_encendido: '23:30',
+      hora_aterrizaje: '00:55',
+      referencia_horaria: 'UTC',
+      tiempo_total_min: 90,
+    })
+    // El formulario limpio vuelve a quedar sin escoger.
+    await waitFor(() => expect(referencia()).toHaveValue(''))
+  })
+
+  it('no se sugiere nada por los aeropuertos: se guarda lo que se escogió', async () => {
+    renderizar()
+    await llenarVuelo()
+    escribir('Horas reportadas en', '')
+    elegirAeropuerto('Destino', 'KMIA')
+    elegirAeropuerto('Origen', 'MPTO')
+    expect(referencia()).toHaveValue('')
+    expect(screen.queryByText(/fuera de Colombia|internacionales/)).not.toBeInTheDocument()
+    escribir('Horas reportadas en', 'COL')
+    for (const h of HORAS) expect(marcaDe(h)).toHaveTextContent('COL')
+    guardar()
+    expect(await screen.findByText('Vuelo registrado correctamente.')).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      origen: 'MPTO',
+      destino: 'KMIA',
+      referencia_horaria: 'COL',
+    })
   })
 })

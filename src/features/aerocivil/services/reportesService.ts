@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
 import type { HojaDeAeronave, ResultadoLibro } from '@/lib/excel'
 import type { FormatoPagina, FuentesPdf, TrabajoDeHoja } from '@/lib/pdf'
+import { referenciaDe } from '@/domain/referenciaHoraria'
 import type { EstadoProgramacion } from '@/domain/programacion'
 import {
   aeronavesDelControl,
@@ -72,7 +73,7 @@ const COLUMNAS_COMPANIA =
   'nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion'
 
 const COLUMNAS_VUELO =
-  'fecha, numero_hoja, aeronave_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, piloto_id, copiloto_id, operador, observaciones'
+  'fecha, numero_hoja, aeronave_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, referencia_horaria, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, piloto_id, copiloto_id, operador, observaciones'
 
 interface FilaVuelo {
   fecha: string
@@ -84,6 +85,7 @@ interface FilaVuelo {
   hora_apagado: string | null
   hora_despegue: string | null
   hora_aterrizaje: string | null
+  referencia_horaria: string
   tiempo_total_min: number
   tiempo_vuelo_min: number
   tiempo_visual_min: number | null
@@ -185,6 +187,7 @@ export async function consultarDatosDeReportes(anio: number): Promise<DatosDeRep
       horaApagado: v.hora_apagado,
       horaDespegue: v.hora_despegue,
       horaAterrizaje: v.hora_aterrizaje,
+      referenciaHoraria: referenciaDe(v.referencia_horaria),
       tiempoTotalMin: v.tiempo_total_min,
       tiempoVueloMin: v.tiempo_vuelo_min,
       pilotoId: v.piloto_id,

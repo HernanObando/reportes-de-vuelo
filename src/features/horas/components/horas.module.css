@@ -193,3 +193,45 @@
   color: var(--color-marino);
   font-size: 1rem;
 }
+
+/* Bitácora en pantalla como la planilla del Excel (Fase 9.3a): bordes en todas las celdas, encabezado
+   de dos filas centrado y filas de totales resaltadas. Se desplaza de lado dentro de su recuadro. */
+.planilla th,
+.planilla td {
+  padding: 6px 8px;
+  border: 1px solid var(--color-borde);
+  white-space: nowrap;
+}
+
+.planilla thead th {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Etapas y Observaciones más anchas, con texto largo en dos líneas si no cabe (Darío, 12-dic-2026:
+   la descripción del simulador en Etapas, los tipos de vuelo en Observaciones). */
+.etapas,
+.observaciones {
+  min-width: 160px;
+  max-width: 220px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.filaTotal th,
+.filaTotal td {
+  font-weight: 600;
+  background: var(--color-fondo);
+}
+
+.filaTotal th {
+  text-align: right;
+}
+
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+  margin: var(--espacio-3) 0 var(--espacio-2);
+}

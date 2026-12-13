@@ -257,7 +257,7 @@ Usa los tripulantes PRUEBA y la aeronave HK900.
   - Notas:
 
 - [ ] Como piloto, abre Mis vuelos.
-  - Esperado: Solo ve sus vuelos y no puede editar ni eliminar.
+  - Esperado: Solo ve sus vuelos y no puede editar ni eliminar. No hay «Exportar a Excel»: el texto de arriba dice que su bitácora está en «Horas».
   - Notas:
 
 ### 8. Horas y Control de horas
@@ -527,11 +527,181 @@ Con los datos de prueba (tripulantes PRUEBA y HK900/HK901), en un mes de prueba.
   - Notas:
 
 - [ ] Entra como piloto.
-  - Esperado: No tiene Dirección ni Documentos. En «Mis vuelos», «Exportar a Excel» descarga solo sus vuelos, con los filtros elegidos.
+  - Esperado: No tiene Dirección ni Documentos. En «Mis vuelos» ya no hay «Exportar a Excel» (desde la Fase 9.3a la bitácora está en «Horas», paso 19).
   - Notas:
 
 - [ ] iPad o iPhone: revisa el Tablero y Documentos.
   - Esperado: Se pueden usar (las tablas se desplazan de lado dentro de su recuadro).
+  - Notas:
+
+### 19. Bitácora de horas de pilotos (Fase 9.3a)
+
+Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en ADR-0019.
+
+- [ ] Como director, abre Mantenimiento y edita una aeronave de prueba (HK900).
+  - Esperado: Hay campos Marca, Clase (Bimo/Mono), Tipo, Motor (por ejemplo PT6A) y H.P. Los H.P. solo aceptan un número entero. Al guardar y volver a abrir, se ven los datos.
+  - Notas:
+
+- [ ] Abre la ficha de PRUEBA Piloto (Dirección → Tablero de operaciones → su nombre).
+  - Esperado: Sale la tarjeta «Horas de la última bitácora» con «Fecha de la última bitácora» y 12 campos HH:MM en el orden del formato: Simulador, Escuela (Doble comando día, Solo, Noche, Instrum. sim.), Copiloto (Día, Noche, Instrum.), Autónomo (Día, Noche, Instrum.) y Tiempo total. En un operador no sale.
+  - Notas:
+
+- [ ] Escribe la fecha de la última bitácora y algunas horas (por ejemplo Autónomo · Día 100:00 y Tiempo total 120:00, tal como aparece en la bitácora en papel) y guarda.
+  - Esperado: «Horas de la última bitácora guardadas.» y al recargar siguen ahí. Una hora mal escrita (10:75) no deja guardar.
+  - Notas:
+
+- [ ] Abre Horas, elige a PRUEBA Piloto y un mes con vuelos suyos después de la fecha de la última bitácora.
+  - Esperado: Debajo del panel de horas sale «Bitácora de horas» con una tabla igual al Excel: encabezado de dos filas (FECHA · CARACTERÍSTICAS DEL AVIÓN: Marca, Clase, Tipo, Matrícula, Marca motor, H.P. · ETAPAS · OBSERVACIONES · SIMULADOR: Entrenador · ESCUELA DE ENTRENAMIENTO: Doble com. día, Solo, Noche, Instrum. sim · COPILOTO y AUTÓNOMO: Día, Noche, Instrum · TIEMPO TOTAL), bordes de planilla, un renglón por fecha y aeronave con las etapas encadenadas (SKAR - SKBO - SKAR) y las horas en su columna (Copiloto o Autónomo, según su papel en cada vuelo). El tiempo total del renglón es la suma de sus casillas. En iPhone/iPad la tabla se desplaza de lado dentro de su recuadro.
+  - Notas:
+
+- [ ] Revisa un renglón con un solo vuelo que tenga «Tipo de vuelo» escogido (por ejemplo Ferry), uno con dos
+      vuelos del mismo día y aeronave con tipos distintos (por ejemplo Comercial y Traslado) y uno con un
+      vuelo sin tipo.
+  - Esperado: OBSERVACIONES muestra el tipo del vuelo; con dos vuelos, los dos tipos sin repetir, en el
+    orden en que se volaron, separados por « / » (ej. «Comercial / Traslado»); el vuelo sin tipo no agrega
+    nada, y si ninguno de los vuelos del renglón tiene tipo, OBSERVACIONES = «-». Un texto largo (varios
+    tipos) pasa a dos líneas en pantalla y en el Excel (igual que Etapas). El renglón de Simulador sigue
+    diciendo «Simulador».
+  - Notas:
+
+- [ ] Registra un vuelo con «Tipo de vuelo» = Entrenamiento (encendido 17:20, apagado 18:50, instrumentos
+      00:20) y, el mismo día y en la misma aeronave, un vuelo normal (por ejemplo Ferry). Mira la bitácora
+      del piloto y luego la del copiloto.
+  - Esperado: Las horas del vuelo de entrenamiento van en ESCUELA DE ENTRENAMIENTO, sea piloto o copiloto:
+    Doble com. día 00:20, Noche 00:50, Instrum. sim 00:20; Solo vacío; nada en Copiloto ni Autónomo por ese
+    vuelo. El vuelo normal sigue en su columna (Autónomo o Copiloto). El tiempo total del renglón suma los
+    dos y OBSERVACIONES dice «Ferry / Entrenamiento». En el Excel, igual. En el panel de Horas, control de
+    horas, alertas y fatiga el vuelo de entrenamiento cuenta como siempre.
+  - Notas:
+
+- [ ] Revisa un vuelo con encendido 17:20, apagado 18:50 e instrumentos 00:20 (tiempo total 01:30).
+  - Esperado: Noche 00:50, Instrum. 00:20 y Día 00:20 (las horas salen del tiempo total, de encendido a apagado).
+  - Notas:
+
+- [ ] Revisa un vuelo con encendido 05:10 y apagado 06:40, sin instrumentos.
+  - Esperado: Noche 00:50 y Día 00:40.
+  - Notas:
+
+- [ ] Revisa un vuelo con encendido 19:00, apagado 20:00 e instrumentos 00:30.
+  - Esperado: Noche 01:00; Día e Instrum. vacíos (la noche se descuenta primero de Día y luego de Instrum.).
+  - Notas:
+
+- [ ] Mira las filas del final de la tabla.
+  - Esperado: TOTAL = suma de la hoja; TOTAL ANTERIOR = horas de la última bitácora + vuelos y simulador después de su fecha y antes del mes; GRAN TOTAL = la suma de los dos, columna por columna, con 00:00 donde no hay horas. Son los mismos valores que la hoja del Excel.
+  - Notas:
+
+- [ ] Toca «Descargar bitácora (Excel)» y abre el archivo.
+  - Esperado: Se llama BITACORA_HORAS_PRUEBA_Piloto_<mes>.xlsx, la hoja lleva el nombre y el mes, tiene el formato de la compañía, las fechas en DD/MM/AAAA y los tiempos en HH:MM. El motor sale en MARCA MOTOR. La vista previa de impresión muestra arriba «Bitácora de horas — PRUEBA Piloto — <mes>».
+  - Notas:
+
+- [ ] Elige «Rango de fechas» con más de 11 renglones (si hay datos).
+  - Esperado: La tabla muestra «Hoja 1 de N» con 11 renglones y sus totales; «Siguiente» y «Anterior» cambian de hoja. En la hoja 2, TOTAL ANTERIOR es el GRAN TOTAL de la hoja 1. El Excel trae las mismas hojas con los mismos totales.
+  - Notas:
+
+- [ ] Si hay un vuelo importado sin hora de encendido o de apagado, o con instrumentos mayores que el tiempo total, en el periodo.
+  - Esperado: Sale «Vuelos por verificar» con su fecha, aeronave, ruta y el motivo; el enlace abre el vuelo para corregirlo. Ese vuelo no se suma en la bitácora hasta corregirlo.
+  - Notas:
+
+- [ ] Entra como piloto y abre Horas (también en el iPhone).
+  - Esperado: Lo primero es su «Bitácora de horas», con «Descargar bitácora (Excel)» arriba de la tabla, sin tener que bajar; el panel de horas va debajo. Ve y descarga solo su bitácora (mes o rango de fechas), sin selector de tripulante. En Mis Datos ve sus horas de la última bitácora sin poder cambiarlas.
+  - Notas:
+
+- [ ] Como piloto, en Horas elige «Rango de fechas» desde el día siguiente a la fecha de su última bitácora y descarga el Excel.
+  - Esperado: En la primera hoja, la fila TOTAL ANTERIOR trae exactamente las horas de su última bitácora en cada columna (simulador, escuela, copiloto, autónomo y tiempo total), en formato de horas (por ejemplo 1275:00).
+  - Notas:
+
+- [ ] Entra con un piloto que no tenga horas de la última bitácora y abre Horas.
+  - Esperado: Sale «No hay horas de la última bitácora registradas; pídele al director de operaciones que las ingrese.» y el TOTAL ANTERIOR parte de 00:00.
+  - Notas:
+
+#### Simulador
+
+- [ ] Como director, abre Vuelo y baja hasta «Simulador». Toca «Reportar simulador».
+  - Esperado: Sale el formulario con Tripulante (solo pilotos y copilotos), Fecha de la sesión, Tiempo de simulador (HH:MM), Descripción (va en Etapas, opcional) (ayuda «Ej.: Simulador IFR estático», hasta 100 caracteres) y Certificado del simulador (obligatorio).
+  - Notas:
+
+- [ ] Toca «Guardar sesión» sin llenar nada.
+  - Esperado: No guarda y dice qué falta, también «Adjunta el certificado de la sesión (PDF, JPG o PNG).»
+  - Notas:
+
+- [ ] Reporta una sesión de PRUEBA Piloto (por ejemplo «Simulador IFR estático», 02:00) con un PDF de certificado.
+  - Esperado: «Sesión de simulador registrada.» y sale en la lista «Sesiones de simulador» con su botón «Ver».
+  - Notas:
+
+- [ ] Reporta otra sesión sin escribir nada en Descripción (deja el campo vacío).
+  - Esperado: Guarda sin error (el campo es opcional); en su renglón de la bitácora, Etapas queda en «-».
+  - Notas:
+
+- [ ] Toca «Ver», luego «Editar» (cambia el tiempo) y guarda.
+  - Esperado: Abre el certificado; el cambio queda guardado y el certificado se conserva si no eliges otro.
+  - Notas:
+
+- [ ] Abre Horas → bitácora de PRUEBA Piloto en el mes de las sesiones.
+  - Esperado: Cada sesión tiene su propio renglón: fecha, «-» en Marca, Clase, Tipo, Matrícula, Marca motor y H.P.; «Simulador» en Observaciones, siempre; en Etapas, la descripción escrita («Simulador IFR estático») o «-» en la sesión sin descripción; el tiempo en Simulador · Entrenador. Escuela, Copiloto, Autónomo y Tiempo total en blanco (no suma). La columna Etapas es más ancha que las otras y una descripción larga pasa a dos líneas. En el Excel, igual (Etapas con ajuste de texto).
+  - Notas:
+
+- [ ] Revisa el panel de horas, Control de horas y las alertas de ese piloto.
+  - Esperado: El simulador no cambia nada ahí (solo cuenta en la bitácora).
+  - Notas:
+
+- [ ] Abre Dirección → Documentos y filtra por tipo «Simulador».
+  - Esperado: El certificado de la sesión con descripción muestra esa descripción (ej. «Simulador IFR estático»); el de la sesión sin descripción muestra «Simulador».
+  - Notas:
+
+- [ ] Entra como piloto, abre Vuelo → «Reportar simulador».
+  - Esperado: El tripulante es él mismo y no se puede cambiar. En la lista ve solo sus sesiones y no tiene «Editar» ni «Eliminar».
+  - Notas:
+
+- [ ] Como director, elimina la sesión de prueba (si Darío lo pide; los datos de prueba se conservan).
+  - Esperado: Pide confirmación y la borra con su certificado.
+  - Notas:
+
+### 20. Referencia horaria de los vuelos: COL o UTC (Fase 9.3a)
+
+Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en ADR-0020.
+
+- [ ] Abre Vuelo (registrar).
+  - Esperado: «Horas reportadas en» no tiene nada escogido («(Elige)») y las horas no muestran COL ni UTC.
+  - Notas:
+
+- [ ] Llena el vuelo sin escoger la referencia y toca «Guardar reporte».
+  - Esperado: No guarda y muestra «Escoge si las horas son locales (COL) o UTC».
+  - Notas:
+
+- [ ] Pon un destino fuera de Colombia (por ejemplo KMIA).
+  - Esperado: No cambia nada solo: la referencia sigue sin escoger y no sale ningún texto sobre UTC.
+  - Notas:
+
+- [ ] Escoge «UTC (Z)» y registra un vuelo de prueba (HK900, encendido 23:20, apagado 01:10, despegue 23:30 y aterrizaje 01:00).
+  - Esperado: Cada hora muestra «UTC». Se guarda con la fecha que escribiste (no la cambia) y las horas tal como las escribiste. Después de guardar, el formulario vuelve a quedar sin escoger.
+  - Notas:
+
+- [ ] Abre ese vuelo en el Historial.
+  - Esperado: El detalle dice «Horas reportadas en: UTC (Z)» y cada hora lleva «UTC» (por ejemplo «23:30 UTC»).
+  - Notas:
+
+- [ ] Edita ese vuelo y cambia solo el número de hoja.
+  - Esperado: La referencia sigue en UTC al abrir y al guardar.
+  - Notas:
+
+- [ ] En el Historial, mira un día con un vuelo COL y uno UTC.
+  - Esperado: Dentro del día se ordenan por la hora en Colombia (12:00 UTC = 07:00 COL va después de uno de las 08:00 COL, porque la lista muestra primero lo más reciente).
+  - Notas:
+
+- [ ] Exporta el Historial a Excel y Reportes → «Bases de datos».
+  - Esperado: Después de «Aterrizaje» hay una columna «Referencia» con COL o UTC en cada vuelo.
+  - Notas:
+
+- [ ] Genera el reporte de control de vuelos de la Aerocivil del mes de ese vuelo.
+  - Esperado: Las horas salen tal como se reportaron, sin convertir y sin ninguna nota de UTC en Observaciones. Solo el orden de los vuelos del día sigue la hora Colombia.
+  - Notas:
+
+- [ ] Abre Horas → bitácora del piloto de ese vuelo.
+  - Esperado: 23:20–01:10 UTC es 18:20–20:10 en Colombia: Noche 01:50 y Día vacío, igual que si se hubiera reportado en COL.
+  - Notas:
+
+- [ ] Abre un vuelo viejo (registrado antes de este cambio) o uno importado.
+  - Esperado: Sale como «Hora local Colombia (COL)».
   - Notas:
 
 ## Al terminar

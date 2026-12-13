@@ -14,6 +14,7 @@ import {
   formatearDuracion,
   minutosDeDuracion,
 } from '@/domain/tiempos'
+import { CLASES_DE_AERONAVE } from '@/domain/bitacora'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { useHoy } from '@/shared/hooks/useHoy'
 import { Boton, CampoSeleccion, CampoTexto, CampoTiempo, Casilla, Dialogo } from '@/shared/ui'
@@ -23,6 +24,12 @@ import { useTieneServicios } from '../hooks/useServicios'
 import type { Aeronave } from '../types'
 import { OPCIONES_INTERVALO } from './formato'
 import estilos from './mantenimiento.module.css'
+
+/** Clase del avión en la bitácora: bimotor o monomotor (CHECK de aeronaves.clase). */
+const OPCIONES_CLASE = [
+  { valor: '', etiqueta: 'Sin indicar' },
+  ...CLASES_DE_AERONAVE.map((c) => ({ valor: c, etiqueta: c })),
+]
 
 const errorDeHoras = (texto: string) =>
   errorDeTiempo(texto, 'duracion') ?? ERROR_DE_FORMATO_DE_TIEMPO
@@ -55,6 +62,11 @@ function esquemaPara(minutosVuelo: number) {
     .object({
       matricula: z.string().trim(),
       modelo: z.string().trim(),
+      marca: z.string().trim(),
+      clase: z.string(),
+      tipo: z.string().trim(),
+      marcaMotor: z.string().trim(),
+      hp: z.string().trim(),
       intervalo: z.string(),
       horasIniciales: z.string(),
       servicioBase: z.string(),
@@ -65,6 +77,9 @@ function esquemaPara(minutosVuelo: number) {
       const error = (path: string, message: string) =>
         ctx.addIssue({ code: 'custom', path: [path], message })
       if (v.matricula === '') error('matricula', 'Escribe la matrícula.')
+      if (v.hp !== '' && !/^[1-9]\d{0,4}$/.test(v.hp)) {
+        error('hp', 'Escribe los H.P. como un número entero, por ejemplo 350.')
+      }
       if (!OPCIONES_INTERVALO.some((o) => o.valor !== '' && o.valor === v.intervalo)) {
         error('intervalo', 'Elige cada cuántas horas es el servicio.')
       }
@@ -124,6 +139,11 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
     defaultValues: {
       matricula: aeronave?.matricula ?? '',
       modelo: aeronave?.modelo ?? '',
+      marca: aeronave?.marca ?? '',
+      clase: aeronave?.clase ?? '',
+      tipo: aeronave?.tipo ?? '',
+      marcaMotor: aeronave?.marcaMotor ?? '',
+      hp: aeronave?.hp ? String(aeronave.hp) : '',
       intervalo: aeronave ? String(aeronave.intervaloServicioMin) : '',
       horasIniciales: formatearDuracion(aeronave?.horasInicialesMin ?? 0),
       servicioBase: formatearDuracion(aeronave?.servicioBaseMin ?? 0),
@@ -165,6 +185,11 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
         datos: {
           matricula: v.matricula,
           modelo: v.modelo || null,
+          marca: v.marca || null,
+          clase: CLASES_DE_AERONAVE.find((c) => c === v.clase) ?? null,
+          tipo: v.tipo || null,
+          marcaMotor: v.marcaMotor || null,
+          hp: v.hp === '' ? null : Number(v.hp),
           intervaloServicioMin: Number(v.intervalo),
           horasInicialesMin: minutosDeDuracion(v.horasIniciales) ?? 0,
           servicioBaseMin: minutosDeDuracion(v.servicioBase) ?? 0,
@@ -240,6 +265,35 @@ export function DialogoAeronave({ aeronave, alCerrar }: DialogoAeronaveProps) {
             {...register('matricula')}
           />
           <CampoTexto etiqueta="Modelo" autoComplete="off" {...register('modelo')} />
+          <CampoTexto
+            etiqueta="Marca"
+            autoComplete="off"
+            ayuda="Para la bitácora de pilotos. Ej. Piper"
+            {...register('marca')}
+          />
+          <CampoSeleccion etiqueta="Clase" opciones={OPCIONES_CLASE} {...register('clase')} />
+          <CampoTexto
+            etiqueta="Tipo"
+            autoComplete="off"
+            autoCapitalize="characters"
+            ayuda="Ej. PA31 o C208"
+            {...register('tipo')}
+          />
+          <CampoTexto
+            etiqueta="Motor"
+            autoComplete="off"
+            autoCapitalize="characters"
+            ayuda="Ej. PT6A (opcional)"
+            {...register('marcaMotor')}
+          />
+          <CampoTexto
+            etiqueta="H.P."
+            autoComplete="off"
+            inputMode="numeric"
+            ayuda="Opcional"
+            error={errors.hp?.message}
+            {...register('hp')}
+          />
           <CampoSeleccion
             etiqueta="Servicio cada"
             opciones={OPCIONES_INTERVALO}

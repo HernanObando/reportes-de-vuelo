@@ -249,8 +249,8 @@ function borrarArchivos(rutas: readonly string[]): Promise<ResultadoEliminacion>
 
 /**
  * Elimina el tripulante. La base borra en cascada sus licencias, certificados, adjuntos
- * (filas), programación y horas importadas; no lo deja borrar si tiene vuelos o un
- * usuario vinculado (on delete restrict). Después se borran sus archivos de Storage.
+ * (filas), programación y horas importadas; no lo deja borrar si tiene vuelos, sesiones de
+ * simulador o un usuario vinculado (on delete restrict). Después se borran sus archivos de Storage.
  */
 export async function eliminarTripulante(id: string): Promise<ResultadoEliminacion> {
   const { data: certificados, error: errorCertificados } = await supabase
@@ -264,7 +264,8 @@ export async function eliminarTripulante(id: string): Promise<ResultadoEliminaci
   if (error) {
     throw aErrorDeDatos(error, {
       relacionado:
-        'No se puede eliminar porque tiene vuelos registrados o un usuario vinculado. ' +
+        'No se puede eliminar porque tiene vuelos o sesiones de simulador registrados o un ' +
+        'usuario vinculado. ' +
         'Puedes desactivarlo para que no aparezca como activo.',
       sin_permiso: 'No tienes permiso para eliminar tripulantes.',
     })

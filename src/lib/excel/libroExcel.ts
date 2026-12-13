@@ -262,11 +262,18 @@ export class EstilosExcel {
 
   /**
    * Copia del formato de celda `xf` (se reutiliza) con otro formato de número, relleno o color
-   * de letra, o con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla).
+   * de letra, con «Reducir hasta ajustar» (el texto se achica solo si no cabe en la casilla) o con
+   * «Ajustar texto» (el texto pasa a varias líneas dentro de la celda).
    */
   variante(
     xf: number,
-    cambios: { numFmtId?: number; fillId?: number; colorDeLetra?: string; ajustar?: boolean },
+    cambios: {
+      numFmtId?: number
+      fillId?: number
+      colorDeLetra?: string
+      ajustar?: boolean
+      ajusteDeTexto?: boolean
+    },
   ): number {
     const clave = [
       xf,
@@ -274,6 +281,7 @@ export class EstilosExcel {
       cambios.fillId ?? '',
       cambios.colorDeLetra ?? '',
       cambios.ajustar ? 'ajustar' : '',
+      cambios.ajusteDeTexto ? 'ajusteDeTexto' : '',
     ].join('|')
     const ya = this.variantes.get(clave)
     if (ya !== undefined) return ya
@@ -291,13 +299,14 @@ export class EstilosExcel {
       copia.setAttribute('fontId', String(this.fuenteConColor(fontId, cambios.colorDeLetra)))
       copia.setAttribute('applyFont', '1')
     }
-    if (cambios.ajustar) {
+    if (cambios.ajustar || cambios.ajusteDeTexto) {
       let alineacion = hijos(copia, 'alignment')[0]
       if (!alineacion) {
         alineacion = this.doc.createElementNS(NS.principal, 'alignment')
         copia.insertBefore(alineacion, copia.firstElementChild)
       }
-      alineacion.setAttribute('shrinkToFit', '1')
+      if (cambios.ajustar) alineacion.setAttribute('shrinkToFit', '1')
+      if (cambios.ajusteDeTexto) alineacion.setAttribute('wrapText', '1')
       copia.setAttribute('applyAlignment', '1')
     }
     const cellXfs = this.contenedor('cellXfs')
@@ -541,6 +550,25 @@ export class HojaExcel {
     }
   }
 
+  /**
+   * Ancho (en caracteres, unidad de Excel) de las columnas entre `desde` y `hasta` ("H", "J").
+   * Crea `<cols>` si la hoja no lo tenía (la plantilla usa el ancho por defecto): va después de
+   * `<sheetFormatPr>` y antes de `<sheetData>`, como pide el esquema de Excel.
+   */
+  anchoDeColumna(desde: string, hasta: string, caracteres: number): void {
+    let cols = elementos(this.doc, 'cols')[0]
+    if (!cols) {
+      cols = this.doc.createElementNS(NS.principal, 'cols')
+      this.doc.documentElement.insertBefore(cols, this.sheetData)
+    }
+    const col = this.doc.createElementNS(NS.principal, 'col')
+    col.setAttribute('min', String(numeroDeColumna(desde)))
+    col.setAttribute('max', String(numeroDeColumna(hasta)))
+    col.setAttribute('width', String(caracteres))
+    col.setAttribute('customWidth', '1')
+    cols.appendChild(col)
+  }
+
   /** Ajusta la última fila de <dimension> a la última fila con datos. */
   ajustarDimension(): void {
     const dimension = elementos(this.doc, 'dimension')[0]
@@ -553,7 +581,45 @@ export class HojaExcel {
   quitarSeleccion(): void {
     for (const v of elementos(this.doc, 'sheetView')) v.removeAttribute('tabSelected')
   }
+
+  /**
+   * Encabezado de impresión centrado (bitácora, Fase 9.3a): no cambia ninguna celda. Reemplaza el
+   * que hubiera. En el código de Excel «&» es especial: se escribe «&&».
+   */
+  encabezadoDeImpresion(texto: string): void {
+    for (const viejo of elementos(this.doc, 'headerFooter')) viejo.remove()
+    const raiz = this.doc.documentElement
+    const headerFooter = this.doc.createElementNS(NS.principal, 'headerFooter')
+    const oddHeader = this.doc.createElementNS(NS.principal, 'oddHeader')
+    oddHeader.textContent = `&C${texto.replace(/&/g, '&&')}`
+    headerFooter.appendChild(oddHeader)
+    // Va después de pageMargins/pageSetup y antes de lo que sigue en el esquema de la hoja.
+    const siguiente = Array.from(raiz.children).find((el) =>
+      DESPUES_DEL_ENCABEZADO.includes(el.localName),
+    )
+    raiz.insertBefore(headerFooter, siguiente ?? null)
+  }
 }
+
+/** Elementos de la hoja que el esquema de Excel pone después de <headerFooter>. */
+const DESPUES_DEL_ENCABEZADO = [
+  'rowBreaks',
+  'colBreaks',
+  'customProperties',
+  'cellWatches',
+  'ignoredErrors',
+  'smartTags',
+  'drawing',
+  'legacyDrawing',
+  'legacyDrawingHF',
+  'drawingHF',
+  'picture',
+  'oleObjects',
+  'controls',
+  'webPublishItems',
+  'tableParts',
+  'extLst',
+]
 
 // --- Libro --------------------------------------------------------------------------------
 
@@ -647,6 +713,15 @@ export class LibroExcel {
     const destino = rel?.getAttribute('Target')
     if (!destino) throw new ErrorDePlantilla(`No se encontró el archivo de la hoja «${nombre}».`)
     return resolverDestino('xl/', destino)
+  }
+
+  /**
+   * Cambia el nombre de una hoja (bitácora: «Hoja1» → «<piloto> <periodo>»). Solo para hojas que
+   * ninguna fórmula ni nombre definido mencione: esas referencias no se reescriben.
+   */
+  renombrarHoja(nombre: string, nuevoNombre: string): void {
+    this.editar('xl/workbook.xml')
+    this.elementoDeHoja(nombre).setAttribute('name', nuevoNombre)
   }
 
   async hoja(nombre: string): Promise<HojaExcel> {

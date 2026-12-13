@@ -94,6 +94,8 @@ Resumen de roles (la matriz completa está en el diseño):
   - Días de calendario (fecha de vuelo, expedición de un certificado): `date`, interpretado en hora de
     Colombia.
   - Horas del vuelo (encendido, apagado, despegue, aterrizaje): `time`, hora local de Colombia en 24 h.
+    Desde ADR-0020 cada vuelo indica su referencia (`referencia_horaria`: COL o UTC) y las horas se guardan
+    tal como se reportan.
   - Momentos exactos (creación, generación de un reporte): `timestamptz`.
 - **Listas cerradas** (cargo, tipo de vuelo, estado de programación, unidad y tipo de combustible): `text`
   con `CHECK (... in (...))` en minúsculas. Se prefirió a `enum` porque agregar o quitar un valor es un

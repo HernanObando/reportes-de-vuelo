@@ -26,6 +26,7 @@ const adjunto = (id: string, nombre: string, dueno: Record<string, string>) => (
   vuelo_id: null,
   servicio_id: null,
   certificado_id: null,
+  sesion_simulador_id: null,
   bucket: 'vuelos-adjuntos',
   ruta: `x/${id}`,
   nombre_archivo: nombre,
@@ -58,10 +59,17 @@ beforeEach(() => {
   controlSimulado.sembrar('tripulante_certificados', [
     { id: 'c1', tripulante_id: 't-ana', tipo: 'medico', fecha: null, nombre_curso: null },
   ])
+  controlSimulado.sembrar('sesiones_simulador', [
+    { id: 'sim1', tripulante_id: 't-ana', fecha: '2026-03-15', equipo: 'C208' },
+  ])
   controlSimulado.sembrar('adjuntos', [
     adjunto('a1', 'hoja-de-vuelo.pdf', { vuelo_id: 'v1' }),
     adjunto('a2', 'orden-de-trabajo.pdf', { servicio_id: 's1' }),
     adjunto('a3', 'medico.pdf', { certificado_id: 'c1', bucket: 'tripulacion-certificados' }),
+    adjunto('a4', 'simulador.pdf', {
+      sesion_simulador_id: 'sim1',
+      bucket: 'simulador-certificados',
+    }),
   ])
   controlSimulado.sembrarArchivos('tripulacion-certificados', ['x/a3'])
 })
@@ -71,13 +79,23 @@ const filas = () =>
     .getAllByRole('row')
     .slice(1)
 
-it('reúne los documentos de vuelos, mantenimiento y certificados', async () => {
+it('reúne los documentos de vuelos, mantenimiento, certificados y simulador', async () => {
   renderizar()
   await screen.findByText('hoja-de-vuelo.pdf')
-  expect(filas()).toHaveLength(3)
+  expect(filas()).toHaveLength(4)
   expect(filas()[0]).toHaveTextContent('02/05/2026VueloSKAR → SKBOHK900Ana Rojas')
   expect(filas()[1]).toHaveTextContent('Servicio realizadoHK901')
-  expect(filas()[2]).toHaveTextContent('—Certificado de tripulanteCertificado médico')
+  expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorC208—Ana Rojas')
+  expect(filas()[3]).toHaveTextContent('—Certificado de tripulanteCertificado médico')
+})
+
+it('simulador sin descripción: muestra «Simulador» sola', async () => {
+  controlSimulado.sembrar('sesiones_simulador', [
+    { id: 'sim1', tripulante_id: 't-ana', fecha: '2026-03-15', equipo: '' },
+  ])
+  renderizar()
+  await screen.findByText('hoja-de-vuelo.pdf')
+  expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorSimulador—Ana Rojas')
 })
 
 it('filtra por tipo, aeronave, tripulante y mes', async () => {
@@ -89,8 +107,12 @@ it('filtra por tipo, aeronave, tripulante y mes', async () => {
   elegir('Tipo de documento', 'mantenimiento')
   expect(filas()).toHaveLength(1)
   elegir('Tipo de documento', '')
+  elegir('Tipo de documento', 'simulador')
+  expect(filas()).toHaveLength(1)
+  expect(filas()[0]).toHaveTextContent('simulador.pdf')
+  elegir('Tipo de documento', '')
   elegir('Tripulante', 't-ana')
-  expect(filas()).toHaveLength(2)
+  expect(filas()).toHaveLength(3)
   elegir('Aeronave', 'av-901')
   expect(screen.getByText('No hay documentos con estos filtros.')).toBeInTheDocument()
   elegir('Aeronave', '')

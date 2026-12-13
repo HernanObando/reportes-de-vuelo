@@ -48,6 +48,7 @@ beforeEach(() => {
       destino: 'SKAR',
       hora_encendido: '08:00:00',
       hora_apagado: '09:30:00',
+      referencia_horaria: 'UTC',
       tiempo_total_min: 90,
       tiempo_vuelo_min: 80,
     },
@@ -86,6 +87,10 @@ describe('consultarBases', () => {
     expect(vuelos.filas[0][c('Copiloto')]).toBe('PRUEBA Copiloto')
     expect(vuelos.filas[0][c('Encendido')]).toBe('08:00')
     expect(vuelos.filas[0][c('Apagado')]).toBe('09:30')
+    // La referencia de las horas; sin columna (vuelo anterior) cuenta como COL.
+    expect(c('Referencia')).toBe(c('Aterrizaje') + 1)
+    expect(vuelos.filas[0][c('Referencia')]).toBe('UTC')
+    expect(vuelos.filas[1][c('Referencia')]).toBe('COL')
     expect(vuelos.filas[0][c('Tiempo total')]).toEqual({ duracionMin: 90 })
     expect(vuelos.filas[0][c('Visual')]).toBeNull()
     // Sin copiloto ni horas: celdas vacías; matrícula desconocida: el id.

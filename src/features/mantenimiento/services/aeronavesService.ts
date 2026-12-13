@@ -7,6 +7,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
 import { aErrorDeDatos, exigirFila } from '@/lib/errores'
+import { CLASES_DE_AERONAVE, type ClaseDeAeronave } from '@/domain/bitacora'
 import type { Aeronave, DatosAeronave } from '../types'
 
 type FilaAeronave = Pick<
@@ -14,6 +15,11 @@ type FilaAeronave = Pick<
   | 'id'
   | 'matricula'
   | 'modelo'
+  | 'marca'
+  | 'clase'
+  | 'tipo'
+  | 'marca_motor'
+  | 'hp'
   | 'intervalo_servicio_min'
   | 'horas_iniciales_min'
   | 'servicio_base_min'
@@ -23,7 +29,12 @@ type FilaAeronave = Pick<
 type FilaMinutosVuelo = Pick<Tables<'aeronaves_minutos_vuelo'>, 'aeronave_id' | 'minutos_vuelo'>
 
 const COLUMNAS_AERONAVE =
-  'id, matricula, modelo, intervalo_servicio_min, horas_iniciales_min, servicio_base_min, servicio_base_inicial_min, activa'
+  'id, matricula, modelo, marca, clase, tipo, marca_motor, hp, intervalo_servicio_min, horas_iniciales_min, servicio_base_min, servicio_base_inicial_min, activa'
+
+/** La base solo acepta «Bimo» o «Mono» (CHECK); cualquier otro valor se trata como vacío. */
+function claseDe(valor: string | null | undefined): ClaseDeAeronave | null {
+  return CLASES_DE_AERONAVE.find((c) => c === valor) ?? null
+}
 
 /** Une cada aeronave con sus minutos de vuelo (0 si la vista no la trae). */
 export function armarAeronaves(
@@ -38,6 +49,11 @@ export function armarAeronaves(
     id: a.id,
     matricula: a.matricula,
     modelo: a.modelo,
+    marca: a.marca ?? null,
+    clase: claseDe(a.clase),
+    tipo: a.tipo ?? null,
+    marcaMotor: a.marca_motor ?? null,
+    hp: a.hp ?? null,
     intervaloServicioMin: a.intervalo_servicio_min,
     horasInicialesMin: a.horas_iniciales_min,
     servicioBaseMin: a.servicio_base_min,
@@ -72,6 +88,11 @@ function aFilaAeronave(datos: DatosAeronave) {
   return {
     matricula: normalizarMatricula(datos.matricula),
     modelo: textoONulo(datos.modelo),
+    marca: textoONulo(datos.marca),
+    clase: datos.clase,
+    tipo: textoONulo(datos.tipo),
+    marca_motor: textoONulo(datos.marcaMotor),
+    hp: datos.hp,
     intervalo_servicio_min: datos.intervaloServicioMin,
     horas_iniciales_min: datos.horasInicialesMin,
     servicio_base_min: datos.servicioBaseMin,

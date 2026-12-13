@@ -45,6 +45,7 @@ const vuelo = (cambios: Partial<VueloParaReporte>): VueloParaReporte => ({
   horaApagado: '16:54:00',
   horaDespegue: '15:24:00',
   horaAterrizaje: '16:49:00',
+  referenciaHoraria: 'COL',
   tiempoTotalMin: 104,
   tiempoVueloMin: 85,
   pilotoId: 'p1',
@@ -233,6 +234,21 @@ describe('CONTROL DE VUELOS', () => {
       '2026-12',
     )
     expect(filas.map((f) => f.observaciones)).toEqual(['SIN HORA', 'OTRA', 'CON HORA'])
+  })
+
+  it('ordena el día por hora Colombia (ADR-0020) e imprime las horas tal como se reportaron', () => {
+    const filas = filasDeControl(
+      [
+        vuelo({ observaciones: 'COL 08:00', horaEncendido: '08:00:00' }),
+        // 12:00 UTC = 07:00 COL: va antes, aunque «12:00» sea mayor.
+        vuelo({ observaciones: 'UTC 12:00', horaEncendido: '12:00:00', referenciaHoraria: 'UTC' }),
+      ],
+      aeronaves,
+      tripulantes,
+      '2026-12',
+    )
+    expect(filas.map((f) => f.observaciones)).toEqual(['UTC 12:00', 'COL 08:00'])
+    expect(filas[0].taxiIn).toBeCloseTo(12 / 24)
   })
 
   it('el mes elegido corta el periodo (noviembre no incluye diciembre)', () => {

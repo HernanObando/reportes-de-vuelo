@@ -47,6 +47,7 @@ const vuelos: VueloParaReporte[] = ['2026-03-10', '2026-12-04', '2026-12-05'].ma
   horaApagado: '16:54:00',
   horaDespegue: '15:24:00',
   horaAterrizaje: '16:49:00',
+  referenciaHoraria: 'COL',
   tiempoTotalMin: 104,
   tiempoVueloMin: 85,
   pilotoId: 'p1',

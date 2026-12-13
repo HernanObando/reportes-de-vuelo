@@ -2,6 +2,7 @@
 // readCond, cbRead y TIPOS del prototipo (docs/legacy/reportes_vuelo.html). ADR-0006.
 import type { VueloOriginal } from '@/domain/avisosVuelo'
 import type { DatosCombustible } from '@/domain/combustible'
+import type { ReferenciaHoraria } from '@/domain/referenciaHoraria'
 
 /** Valores de vuelos.tipo_vuelo (CHECK de la tabla). */
 export type TipoVuelo = 'ferry' | 'survey' | 'test_flight' | 'entrenamiento' | 'otro'
@@ -43,11 +44,13 @@ export interface DatosVuelo {
   operador: string | null
   origen: string
   destino: string
-  /** "HH:MM" de 24 h. */
+  /** "HH:MM" de 24 h, tal como se reportaron, en `referenciaHoraria`. */
   horaEncendido: string
   horaApagado: string
   horaDespegue: string
   horaAterrizaje: string
+  /** COL (hora local Colombia) o UTC (ADR-0020). */
+  referenciaHoraria: ReferenciaHoraria
   tiempoTotalMin: number
   tiempoVueloMin: number
   tiempoVisualMin: number | null
@@ -104,3 +107,38 @@ export interface ResultadoEliminacionVuelo {
 
 /** Máximo de filas que devuelve la API por consulta (límite por defecto de Supabase). */
 export const MAXIMO_FILAS_API = 1000
+
+// --- Sesiones de simulador (Fase 9.3a, ADR-0019) ---
+// Solo van en la bitácora (columna SIMULADOR): no cuentan en horas, control de horas, alertas,
+// fatiga, indicadores ni certificados de horas.
+
+/** Bucket privado de Storage con los certificados de las sesiones de simulador. */
+export const BUCKET_SIMULADOR = 'simulador-certificados'
+
+/** CHECK de sesiones_simulador.equipo (migración 20261212180000, aplicada el 12-dic-2026). */
+export const MAX_EQUIPO_SIMULADO = 100
+
+/** Sesión lista para guardar. */
+export interface DatosSesionSimulador {
+  tripulanteId: string
+  /** "AAAA-MM-DD". */
+  fecha: string
+  tiempoMin: number
+  /**
+   * Descripción opcional (va en ETAPAS de la bitácora, ej. «Simulador IFR estático»); `null` si no
+   * se escribió nada (migración 20261212190000, aplicada el 12-dic-2026).
+   */
+  equipo: string | null
+}
+
+/** Certificado de una sesión (fila de adjuntos). */
+export interface CertificadoDeSesion {
+  id: string
+  ruta: string
+  nombreArchivo: string
+}
+
+export interface SesionSimulador extends DatosSesionSimulador {
+  id: string
+  certificados: CertificadoDeSesion[]
+}

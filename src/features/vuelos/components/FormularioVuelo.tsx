@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { limitesCercanosConVuelo, horasPreviasSinVuelo } from '@/domain/avisosVuelo'
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form'
 import { calcularCombustible } from '@/domain/combustible'
+import { NOMBRE_DE_REFERENCIA, REFERENCIAS_HORARIAS } from '@/domain/referenciaHoraria'
 import { diferenciaMinutos, formatearDuracion, formatearTiempoEscrito } from '@/domain/tiempos'
 import type { Aeropuerto } from '@/features/direccion'
 import type { Aeronave } from '@/features/mantenimiento'
@@ -61,6 +62,12 @@ const UNIDADES = [
 ]
 
 const SIN_ELEGIR = { valor: '', etiqueta: '(Elige)' }
+
+/** Sin opción preseleccionada al registrar: quien registra escoge (Darío, 12-dic-2026). */
+const OPCIONES_REFERENCIA = [
+  SIN_ELEGIR,
+  ...REFERENCIAS_HORARIAS.map((r) => ({ valor: r, etiqueta: NOMBRE_DE_REFERENCIA[r] })),
+]
 
 /** Formulario "Registrar vuelo": todos los campos del prototipo, con avisos antes de guardar. */
 export function FormularioVuelo({
@@ -137,6 +144,12 @@ export function FormularioVuelo({
     tiempoTotalMin: vuelo.tiempoTotalMin,
     tripulantes: vuelo.copilotoId ? [vuelo.pilotoId, vuelo.copilotoId] : [vuelo.pilotoId],
   }
+
+  const cambiarAeropuerto = (campo: 'origen' | 'destino', codigo: string) =>
+    setValue(campo, codigo, { shouldValidate: formState.isSubmitted })
+  // Junto a cada hora, la referencia escogida (nada mientras no se escoja).
+  const sufijoHora =
+    v.referenciaHoraria === 'COL' || v.referenciaHoraria === 'UTC' ? v.referenciaHoraria : undefined
 
   const nombreDe = (id: string) => tripulacion.find((t) => t.id === id)?.nombre ?? 'Tripulante'
 
@@ -316,14 +329,14 @@ export function FormularioVuelo({
           <CampoAeropuerto
             etiqueta="Origen"
             valor={v.origen}
-            alCambiar={(c) => setValue('origen', c, { shouldValidate: formState.isSubmitted })}
+            alCambiar={(c) => cambiarAeropuerto('origen', c)}
             aeropuertos={aeropuertosActivos}
             error={errores.origen}
           />
           <CampoAeropuerto
             etiqueta="Destino"
             valor={v.destino}
-            alCambiar={(c) => setValue('destino', c, { shouldValidate: formState.isSubmitted })}
+            alCambiar={(c) => cambiarAeropuerto('destino', c)}
             aeropuertos={aeropuertosActivos}
             error={errores.destino}
           />
@@ -376,6 +389,14 @@ export function FormularioVuelo({
 
       <Tarjeta titulo="Horas del vuelo (24 h)">
         <div className={estilos.rejilla}>
+          <CampoSeleccion
+            etiqueta="Horas reportadas en"
+            opciones={OPCIONES_REFERENCIA}
+            error={errores.referenciaHoraria}
+            {...register('referenciaHoraria')}
+          />
+        </div>
+        <div className={estilos.rejilla}>
           <Controller
             control={control}
             name="horaEncendido"
@@ -384,6 +405,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora encendido"
+                sufijo={sufijoHora}
                 error={errores.horaEncendido}
               />
             )}
@@ -396,6 +418,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora apagado"
+                sufijo={sufijoHora}
                 error={errores.horaApagado}
               />
             )}
@@ -408,6 +431,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora despegue"
+                sufijo={sufijoHora}
                 error={errores.horaDespegue}
               />
             )}
@@ -420,6 +444,7 @@ export function FormularioVuelo({
                 {...field}
                 tipo="hora"
                 etiqueta="Hora aterrizaje"
+                sufijo={sufijoHora}
                 error={errores.horaAterrizaje}
               />
             )}

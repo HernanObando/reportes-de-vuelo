@@ -1,4 +1,5 @@
 import { calcularCombustible, type DatosCombustible } from '@/domain/combustible'
+import type { ReferenciaHoraria } from '@/domain/referenciaHoraria'
 import { formatearDuracion } from '@/domain/tiempos'
 import { TIPOS_VUELO, type DatosVuelo } from '../types'
 import type { EvaluacionLimite, PeriodoLimite } from '@/domain/limites'
@@ -9,6 +10,11 @@ const ETIQUETA_PERIODO: Record<PeriodoLimite, string> = {
   mes: 'del mes',
   trimestre: 'del trimestre',
   anio: 'del año',
+}
+
+/** "08:10 UTC" (la hora con su referencia, ADR-0020) o "—" si el vuelo no la tiene. */
+export function horaConReferencia(hora: string, referencia: ReferenciaHoraria): string {
+  return hora === '' ? '—' : `${hora} ${referencia}`
 }
 
 /** "alcanzaría el límite de la quincena: 50:00 de 50:00 h (100 %)". */

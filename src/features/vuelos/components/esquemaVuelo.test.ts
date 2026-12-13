@@ -14,6 +14,7 @@ const valido: ValoresVuelo = {
   horaApagado: '01:00',
   horaDespegue: '23:35',
   horaAterrizaje: '00:55',
+  referenciaHoraria: 'COL',
 }
 
 function errores(cambios: Partial<ValoresVuelo>) {
@@ -34,6 +35,22 @@ describe('validarVuelo', () => {
     }
   })
 
+  it('la referencia horaria es obligatoria (COL o UTC) y se guarda la escogida', () => {
+    expect(errores({ referenciaHoraria: '' })).toEqual({
+      referenciaHoraria: 'Escoge si las horas son locales (COL) o UTC',
+    })
+    expect(errores({ referenciaHoraria: 'GMT' }).referenciaHoraria).toBe(
+      'Escoge si las horas son locales (COL) o UTC',
+    )
+    const r = validarVuelo({ ...valido, referenciaHoraria: 'UTC' }, contexto)
+    expect(r.ok && r.datos.referenciaHoraria).toBe('UTC')
+  })
+
+  it('sin hora de encendido o de apagado no guarda (son obligatorias)', () => {
+    expect(errores({ horaEncendido: '' }).horaEncendido).toBeTruthy()
+    expect(errores({ horaApagado: '' }).horaApagado).toBeTruthy()
+  })
+
   it('campos obligatorios vacíos', () => {
     const r = validarVuelo(VALORES_VUELO_VACIOS, contexto)
     expect(r.ok).toBe(false)
@@ -50,6 +67,7 @@ describe('validarVuelo', () => {
           'horaApagado',
           'horaDespegue',
           'horaAterrizaje',
+          'referenciaHoraria',
         ]),
       )
     }

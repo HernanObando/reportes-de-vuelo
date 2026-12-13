@@ -10,7 +10,8 @@ import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { elementos, parsearXml } from './libroExcel'
 
-export type NombrePlantilla = 'control-vuelos' | 'horas-pilotos' | 'programacion-pilotos'
+export type NombrePlantilla =
+  'control-vuelos' | 'horas-pilotos' | 'programacion-pilotos' | 'bitacora-pilotos'
 
 export function leerPlantilla(nombre: NombrePlantilla): Uint8Array {
   return new Uint8Array(

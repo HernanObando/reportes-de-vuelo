@@ -18,6 +18,7 @@
  *
  * Funciones puras: sin React, sin E/S. Las fechas son "AAAA-MM-DD" de Colombia.
  */
+import { minutosEnColombiaDesdeLaFecha, type ReferenciaHoraria } from './referenciaHoraria'
 import { PLANTILLA_HORAS, PLANTILLA_PROGRAMACION } from './plantillas'
 import {
   acumularHoras,
@@ -212,6 +213,8 @@ export interface VueloParaReporte {
   horaApagado: string | null
   horaDespegue: string | null
   horaAterrizaje: string | null
+  /** Solo para ordenar los vuelos del día por hora Colombia (ADR-0020); no se imprime. */
+  referenciaHoraria: ReferenciaHoraria
   tiempoTotalMin: number
   tiempoVueloMin: number
   pilotoId: string
@@ -267,8 +270,18 @@ function finTrasInicio(inicio: number | null, fin: number | null): number | null
 }
 
 /**
+ * Minuto del día del encendido en hora Colombia, para ordenar los vuelos de una fecha; un vuelo
+ * sin hora de encendido va primero, como antes de la referencia horaria.
+ */
+function minutoDelDia(v: VueloParaReporte): number {
+  const minutos = minutosEnColombiaDesdeLaFecha(v.horaEncendido?.slice(0, 5), v.referenciaHoraria)
+  return minutos ?? Number.NEGATIVE_INFINITY
+}
+
+/**
  * Filas de CONTROL DE VUELOS: los vuelos del año hasta el fin del mes elegido (decisión de
- * Darío: como el prototipo), ordenados por fecha y hora de encendido.
+ * Darío: como el prototipo), ordenados por fecha y, dentro del día, por hora de encendido en
+ * Colombia (ADR-0020). Las horas se imprimen tal como se reportaron.
  */
 export function filasDeControl(
   vuelos: readonly VueloParaReporte[],
@@ -284,11 +297,7 @@ export function filasDeControl(
   const nombre = (id: string | null): string => (id === null ? '' : (nombrePorId.get(id) ?? ''))
   const delPeriodo = vuelos
     .filter((v) => v.fecha >= desde && v.fecha <= hasta)
-    .sort(
-      (a, b) =>
-        a.fecha.localeCompare(b.fecha) ||
-        (a.horaEncendido ?? '').localeCompare(b.horaEncendido ?? ''),
-    )
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || minutoDelDia(a) - minutoDelDia(b))
   const porAeronave = new Map<string, number>()
   return delPeriodo.map((v) => {
     const aeronave = aeronavePorId.get(v.aeronaveId)

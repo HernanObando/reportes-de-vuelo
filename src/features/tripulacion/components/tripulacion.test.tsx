@@ -8,6 +8,7 @@ import { ProveedorAvisos } from '@/shared/ui'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { TAMANO_MAXIMO_ARCHIVO_BYTES } from '@/shared/utils/archivos'
+import { escribirTiempo, valorDelTiempo } from '@/test/tiempo'
 import { BUCKET_CERTIFICADOS } from '../types'
 import { FichaTripulantePage } from './FichaTripulantePage'
 import { MiFichaPage } from './MiFichaPage'
@@ -542,5 +543,145 @@ describe('Mis Datos (piloto)', () => {
   it('sin ficha vinculada: mensaje claro', async () => {
     renderizar('/mis-datos', 'piloto', { tripulante_id: 't-no-existe' })
     expect(await screen.findByText('No se encontró tu ficha de tripulante.')).toBeInTheDocument()
+  })
+})
+
+describe('Horas de la última bitácora', () => {
+  const filaPrevias = {
+    id: 'hp-ana',
+    tripulante_id: 't-ana',
+    fecha_corte: '2026-11-30',
+    copiloto_dia_min: 0,
+    copiloto_noche_min: 0,
+    copiloto_instrumentos_min: 0,
+    autonomo_dia_min: 75030,
+    autonomo_noche_min: 90,
+    autonomo_instrumentos_min: 0,
+    simulador_min: 0,
+    escuela_doble_comando_min: 0,
+    escuela_solo_min: 0,
+    escuela_noche_min: 0,
+    escuela_instrumentos_sim_min: 0,
+    tiempo_total_min: 75200,
+  }
+  const tarjeta = () => screen.getByRole('region', { name: 'Horas de la última bitácora' })
+
+  it('el director las registra: fecha de la última bitácora y horas por columna', async () => {
+    sembrarTripulacion()
+    renderizar('/direccion/tripulantes/t-beto')
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
+    const seccion = tarjeta()
+    fireEvent.change(within(seccion).getByLabelText('Fecha de la última bitácora'), {
+      target: { value: '2026-11-30' },
+    })
+    escribirTiempo('Copiloto · Noche (HH:MM)', '12:30', seccion)
+    escribirTiempo('Tiempo total (HH:MM)', '1250:05', seccion)
+    fireEvent.click(
+      within(seccion).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
+
+    expect(await screen.findByText('Horas de la última bitácora guardadas.')).toBeInTheDocument()
+    const [fila] = controlSimulado.filas('horas_previas_tripulante')
+    expect(fila).toMatchObject({
+      tripulante_id: 't-beto',
+      fecha_corte: '2026-11-30',
+      copiloto_noche_min: 750,
+      copiloto_dia_min: 0,
+      tiempo_total_min: 75005,
+    })
+    expect(valorDelTiempo('Copiloto · Noche (HH:MM)', tarjeta())).toBe('12:30')
+  })
+
+  it('al volver a guardar actualiza la misma fila; la fecha vacía queda sin corte', async () => {
+    sembrarTripulacion()
+    controlSimulado.sembrar('horas_previas_tripulante', [filaPrevias])
+    renderizar('/direccion/tripulantes/t-ana')
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
+    expect(valorDelTiempo('Autónomo · Día (HH:MM)', tarjeta())).toBe('1250:30')
+    fireEvent.change(within(tarjeta()).getByLabelText('Fecha de la última bitácora'), {
+      target: { value: '' },
+    })
+    escribirTiempo('Autónomo · Noche (HH:MM)', '', tarjeta())
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
+
+    expect(await screen.findByText('Horas de la última bitácora guardadas.')).toBeInTheDocument()
+    const filas = controlSimulado.filas('horas_previas_tripulante')
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toMatchObject({
+      tripulante_id: 't-ana',
+      fecha_corte: null,
+      autonomo_dia_min: 75030,
+      autonomo_noche_min: 0,
+    })
+  })
+
+  it('valida las horas antes de guardar', async () => {
+    sembrarTripulacion()
+    renderizar('/direccion/tripulantes/t-ana')
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
+    escribirTiempo('Simulador · Entrenador (HH:MM)', '10:75', tarjeta())
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
+    expect(await within(tarjeta()).findByText('Los minutos van de 00 a 59')).toBeInTheDocument()
+    expect(controlSimulado.filas('horas_previas_tripulante')).toHaveLength(0)
+  })
+
+  it('sin permiso: mensaje en español y no se guarda nada', async () => {
+    sembrarTripulacion()
+    controlSimulado.fallar('horas_previas_tripulante', 'upsert', errorPostgrest('42501'))
+    renderizar('/direccion/tripulantes/t-ana')
+    await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' })
+    fireEvent.click(
+      within(tarjeta()).getByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    )
+    expect(await within(tarjeta()).findByRole('alert')).toHaveTextContent(
+      'Solo el director de operaciones o el administrador pueden cambiar las horas de la última bitácora.',
+    )
+    expect(controlSimulado.filas('horas_previas_tripulante')).toHaveLength(0)
+  })
+
+  it('error al cargarlas: mensaje y Reintentar', async () => {
+    sembrarTripulacion()
+    controlSimulado.fallar('horas_previas_tripulante', 'select', errorPostgrest('08006'))
+    renderizar('/direccion/tripulantes/t-ana')
+    expect(
+      await screen.findByText('No se pudieron cargar las horas de la última bitácora'),
+    ).toBeInTheDocument()
+    fireEvent.click(within(tarjeta()).getByRole('button', { name: 'Reintentar' }))
+    expect(
+      await screen.findByRole('button', { name: 'Guardar horas de la última bitácora' }),
+    ).toBeInTheDocument()
+  })
+
+  it('no aparecen en la ficha de un operador', async () => {
+    sembrarTripulacion()
+    renderizar('/direccion/tripulantes/t-carla')
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Carla Gómez' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Horas de la última bitácora')).not.toBeInTheDocument()
+  })
+
+  it('el piloto las ve en «Mis Datos» sin poder cambiarlas', async () => {
+    sembrarTripulacion()
+    controlSimulado.sembrar('horas_previas_tripulante', [filaPrevias])
+    renderizar('/mis-datos', 'piloto', { tripulante_id: 't-ana' })
+    expect(await screen.findByText('1250:30')).toBeInTheDocument()
+    const seccion = tarjeta()
+    expect(within(seccion).getByText('30/11/2026')).toBeInTheDocument()
+    expect(within(seccion).getByText('1253:20')).toBeInTheDocument()
+    expect(within(seccion).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(seccion).queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('el piloto sin horas de la última bitácora ve que cuentan como 00:00', async () => {
+    sembrarTripulacion()
+    renderizar('/mis-datos', 'piloto', { tripulante_id: 't-ana' })
+    expect(
+      await screen.findByText('Sin horas de la última bitácora registradas (cuentan como 00:00).'),
+    ).toBeInTheDocument()
   })
 })

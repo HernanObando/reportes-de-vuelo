@@ -37,6 +37,18 @@ Nunca se edita ni se borra una fila que exista antes de la corrida. Pero cuatro 
    **solo** `CERTIFICACION_HORAS_PRUEBA_PILOTO_2031-03-01_2031-03-31.pdf` cuando lo pidió un tripulante (la fila y su
    archivo). Aprobado por Darío el 7 de diciembre de 2026.
 
+La bitácora de pilotos (15-bitacora, Fase 9.3a) **solo lee** la de PRUEBA Piloto y la descarga; no crea ni cambia
+las horas de la última bitácora de tus tripulantes. PRUEBA Piloto abre el formulario «Reportar simulador» y lo cancela:
+no guarda nada. Solo escribe en datos marcados:
+
+- marca, clase, tipo y motor de `HKE2E1`;
+- las horas de la última bitácora de `E2E-Ana Piloto` (se borran con su ficha, en cascada);
+- un vuelo de Ana reportado en UTC, escogido a mano (V7, 25 de marzo de 2031, en `HKE2E1`), que la limpieza borra con
+  los demás vuelos de la prueba;
+- una sesión de simulador de Ana (S1, 20 de marzo de 2031, C208, 02:00) con su certificado `e2e-simulador.pdf` en el
+  bucket `simulador-certificados`. La limpieza borra primero el archivo y la sesión (la sesión no deja borrar a su
+  tripulante) y después la ficha de Ana.
+
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
 dura la corrida.
@@ -47,8 +59,8 @@ dura la corrida.
   importadas y reportes; si quedaron restos marcados de una corrida anterior, los borra primero.
 - **Al terminar** (cierre global de Playwright, que corre **aunque fallen pruebas**): borra en este orden, como admin:
   archivos de Storage de esos datos → adjuntos → vuelos de `HKE2E*`/`HK0E2E*` o de tripulantes `E2E-` → programación y horas
-  importadas de 2031-03 → servicios (se van con su aeronave) → aeronaves `HKE2E*` y `HK0E2E*` → licencias y certificados (se van
-  con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → reporte de 2031-03 y sus PDF → certificaciones y
+  importadas de 2031-03 → servicios (se van con su aeronave) → aeronaves `HKE2E*` y `HK0E2E*` → licencias, certificados y horas previas
+  (se van con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → reporte de 2031-03 y sus PDF → certificaciones y
   respaldos creados en la corrida.
 - **Lista de protección**: la limpieza se niega a borrar cualquier fila de HK900, HK901, SKAR o de un tripulante cuyo
   nombre empiece por `PRUEBA`, salvo filas de programación de **2031-03** (punto 3) y la certificación del punto 4.

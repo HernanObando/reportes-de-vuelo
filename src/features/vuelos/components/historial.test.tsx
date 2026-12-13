@@ -550,3 +550,38 @@ describe('Editar vuelo', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('Referencia horaria en el detalle y al editar', () => {
+  it('el detalle muestra la referencia junto a cada hora; sin columna, cuenta como COL', async () => {
+    renderizar('/historial/v-utc', 'director', {
+      vuelos: [vuelo('v-utc', { destino: 'KMIA', referencia_horaria: 'UTC' })],
+    })
+    expect(await screen.findByText('UTC (Z)')).toBeInTheDocument()
+    expect(screen.getByText('08:00 UTC')).toBeInTheDocument()
+    expect(screen.getByText('09:25 UTC')).toBeInTheDocument()
+  })
+
+  it('un vuelo anterior a la columna se ve en COL', async () => {
+    renderizar('/historial/v-1', 'director', { vuelos: [vuelo('v-1')] })
+    expect(await screen.findByText('Hora local Colombia (COL)')).toBeInTheDocument()
+    expect(screen.getByText('08:05 COL')).toBeInTheDocument()
+  })
+
+  it('al editar se conserva la referencia guardada aunque cambie la ruta, y se puede cambiar', async () => {
+    renderizar('/historial/v-utc/editar', 'director', {
+      vuelos: [vuelo('v-utc', { referencia_horaria: 'UTC' })],
+    })
+    const referencia = await screen.findByLabelText('Horas reportadas en')
+    expect(referencia).toHaveValue('UTC')
+    fireEvent.change(screen.getByLabelText('Destino'), { target: { value: 'SKRG' } })
+    expect(referencia).toHaveValue('UTC')
+    fireEvent.change(screen.getByLabelText('Hoja N°'), { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('Vuelo actualizado correctamente.')).toBeInTheDocument()
+    expect(controlSimulado.filas('vuelos')[0]).toMatchObject({
+      destino: 'SKRG',
+      referencia_horaria: 'UTC',
+      hora_encendido: '08:00',
+    })
+  })
+})

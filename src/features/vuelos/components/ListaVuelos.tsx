@@ -37,8 +37,11 @@ interface ListaVuelosProps {
   /** El piloto ve solo sus vuelos (RLS): no necesita filtrar por tripulante. */
   conFiltroTripulante: boolean
   nombreDeLaLista: string
-  /** Nombre inicial del archivo de «Exportar a Excel», que respeta los filtros elegidos. */
-  archivoDeExportacion: ArchivoDeExportacion
+  /**
+   * Nombre inicial del archivo de «Exportar a Excel», que respeta los filtros elegidos. Sin él no
+   * hay botón: en «Mis vuelos» el piloto descarga su bitácora desde Horas (Fase 9.3a).
+   */
+  archivoDeExportacion?: ArchivoDeExportacion
 }
 
 /** Lista de vuelos con filtros (mes, aeronave, tripulante, tipo) y totales del filtro. */
@@ -126,7 +129,7 @@ export function ListaVuelos({
               Se muestran los primeros {MAXIMO_FILAS_API} vuelos. Elige un mes para ver el resto.
             </p>
           )}
-          {vuelos.length > 0 && (
+          {archivoDeExportacion && vuelos.length > 0 && (
             <p>
               <Boton
                 variante="secundario"

@@ -1,5 +1,5 @@
 /**
- * Registrar vuelo (marzo de 2031, aeronave HKE2E1). Quedan registrados estos vuelos, que usan las
+ * Registrar vuelo (marzo de 2031, aeronave HKE2E1), todos en hora Colombia (COL). Quedan registrados estos vuelos, que usan las
  * pruebas siguientes (historial, horas, programación, reportes y cartas):
  *   V1  02/03  Ana + Carla  08:00–13:00 (05:00; vuelo 04:40)  QQEA→QQEB  Survey, combustible y PDF
  *   V2  05/03  Ana          23:30–01:00 (01:30; vuelo 01:10)  QQEB→QQED  cruza la medianoche; QQED se crea solo
@@ -39,6 +39,11 @@ async function llenar(page: Page, v: Vuelo) {
   await page.getByLabel('Hoja N°').fill(v.hoja)
   await page.getByLabel('Origen').fill(v.origen)
   await page.getByLabel('Destino').fill(v.destino)
+  // La referencia horaria es obligatoria y no viene escogida (ADR-0020): estos vuelos de la
+  // prueba se reportan en hora Colombia.
+  const referencia = page.getByLabel('Horas reportadas en')
+  await expect(referencia).toHaveValue('')
+  await referencia.selectOption('COL')
   if (v.piloto) await page.getByLabel('Piloto', { exact: true }).selectOption({ label: v.piloto })
   if (v.copiloto) await page.getByLabel('Copiloto').selectOption({ label: v.copiloto })
   if (v.operador) await page.getByLabel('Operador').selectOption({ label: v.operador })
@@ -69,6 +74,7 @@ test.describe('director registra vuelos', () => {
     await expect(page.getByText('Elige la aeronave.')).toBeVisible()
     await expect(page.getByText('Elige el tipo de vuelo.')).toBeVisible()
     await expect(page.getByText('Elige el piloto.')).toBeVisible()
+    await expect(page.getByText('Escoge si las horas son locales (COL) o UTC')).toBeVisible()
     await expect(
       page.getByText('Escribe el código OACI de origen (4 letras, ej. SKAR).'),
     ).toBeVisible()

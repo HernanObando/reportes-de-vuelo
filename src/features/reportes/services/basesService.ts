@@ -9,6 +9,7 @@ import {
   type TablaDeDatos,
   type ValorDeCelda,
 } from '@/domain/exportacion'
+import { referenciaDe } from '@/domain/referenciaHoraria'
 import { fechaEnBogota } from '@/domain/tiempos'
 import { supabase } from '@/lib/supabase'
 import { leerTodas } from './lecturas'
@@ -34,7 +35,7 @@ const celda = (v: unknown): ValorDeCelda =>
   v === undefined || v === null ? null : (v as ValorDeCelda)
 
 const COLUMNAS_VUELOS =
-  'fecha, numero_hoja, aeronave_id, piloto_id, copiloto_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, operador, combustible_tipo, combustible_tanqueado, combustible_tanqueado_unidad, combustible_total, combustible_total_unidad, combustible_remanente, combustible_remanente_unidad, observaciones, fuente_importacion'
+  'fecha, numero_hoja, aeronave_id, piloto_id, copiloto_id, origen, destino, hora_encendido, hora_apagado, hora_despegue, hora_aterrizaje, referencia_horaria, tiempo_total_min, tiempo_vuelo_min, tiempo_visual_min, tiempo_instrumentos_min, tipo_vuelo, tipo_vuelo_otro, operador, combustible_tipo, combustible_tanqueado, combustible_tanqueado_unidad, combustible_total, combustible_total_unidad, combustible_remanente, combustible_remanente_unidad, observaciones, fuente_importacion'
 
 /** Las seis tablas de «Bases de datos», con nombres legibles en lugar de ids. */
 export async function consultarBases(): Promise<TablaDeDatos[]> {
@@ -80,6 +81,8 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
         'Apagado',
         'Despegue',
         'Aterrizaje',
+        // Referencia horaria de las cuatro horas (COL o UTC, ADR-0020).
+        'Referencia',
         'Tiempo total',
         'Tiempo de vuelo',
         'Visual',
@@ -109,6 +112,7 @@ export async function consultarBases(): Promise<TablaDeDatos[]> {
         hora(v.hora_apagado),
         hora(v.hora_despegue),
         hora(v.hora_aterrizaje),
+        referenciaDe(v.referencia_horaria as string | null),
         duracion(v.tiempo_total_min as number),
         duracion(v.tiempo_vuelo_min as number),
         duracion(v.tiempo_visual_min as number | null),
