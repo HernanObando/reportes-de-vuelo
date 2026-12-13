@@ -5,7 +5,8 @@
  * (V1, V2 y V6, ver 07-vuelos):
  *   V1  02/03  Ana piloto  encendido 08:00–13:00  instrumentos 01:00  total 05:00
  *       → Día 04:00, Instrum 01:00
- *   V2  05/03  Ana piloto  encendido 23:30–01:00  sin instrumentos  total 01:30  → Noche 01:30
+ *   V2  05/03  Ana piloto  encendido 23:30–01:00  sin instrumentos  total 01:30, tipo
+ *       «Entrenamiento» → ESCUELA · Noche 01:30 (no Autónomo)
  *   V6  12/03  PRUEBA Piloto  encendido 09:00–10:00  total 01:00  → Día 01:00
  * y lo que registra esta prueba:
  *   V7  25/03  Ana piloto  reportado en UTC (escogido a mano, ADR-0020): encendido 23:20–01:10 Z
@@ -218,8 +219,28 @@ test.describe('director', () => {
     // V1 (02/03) es «Survey», V2 (05/03) es «Entrenamiento» y V7 (25/03) es «Ferry» (07-vuelos):
     // sus tipos de vuelo van en OBSERVACIONES (decisión de Darío, 12-dic-2026).
     expect(await renglones(tabla)).toEqual([
-      ['02/03/2031', ...avion, 'QQEA - QQEB', 'Survey', ...vacias(8), '04:00', '', '01:00', '05:00'],
-      ['05/03/2031', ...avion, 'QQEB - QQED', 'Entrenamiento', ...vacias(8), '', '01:30', '', '01:30'],
+      [
+        '02/03/2031',
+        ...avion,
+        'QQEA - QQEB',
+        'Survey',
+        ...vacias(8),
+        '04:00',
+        '',
+        '01:00',
+        '05:00',
+      ],
+      // V2 es de entrenamiento: su noche va en ESCUELA · Noche, no en AUTÓNOMO (Darío, 12-dic-2026).
+      [
+        '05/03/2031',
+        ...avion,
+        'QQEB - QQED',
+        'Entrenamiento',
+        ...vacias(3),
+        '01:30',
+        ...vacias(7),
+        '01:30',
+      ],
       [
         '20/03/2031',
         ...Array<string>(6).fill('-'),
@@ -232,14 +253,15 @@ test.describe('director', () => {
     ])
     await expect(page.getByText(/Vuelos por verificar/)).toHaveCount(0)
 
-    // Al final de la hoja, como en el Excel (0 Simulador, 8–10 Autónomo, 11 Tiempo total). El
-    // simulador no suma en el tiempo total: 05:00 + 01:30 + 01:50.
+    // Al final de la hoja, como en el Excel (0 Simulador, 3 Escuela · Noche, 8–10 Autónomo, 11
+    // Tiempo total). El simulador no suma en el tiempo total: 05:00 + 01:30 + 01:50; el
+    // entrenamiento (V2) sí suma.
     expect(await filaDeTotal(tabla, 'TOTAL')).toEqual(
-      horas({ 0: '02:00', 8: '04:00', 9: '03:20', 10: '01:00', 11: '08:20' }),
+      horas({ 0: '02:00', 3: '01:30', 8: '04:00', 9: '01:50', 10: '01:00', 11: '08:20' }),
     )
     expect(await filaDeTotal(tabla, 'TOTAL ANTERIOR')).toEqual(horas({ 8: '100:00', 11: '120:00' }))
     expect(await filaDeTotal(tabla, 'GRAN TOTAL')).toEqual(
-      horas({ 0: '02:00', 8: '104:00', 9: '03:20', 10: '01:00', 11: '128:20' }),
+      horas({ 0: '02:00', 3: '01:30', 8: '104:00', 9: '01:50', 10: '01:00', 11: '128:20' }),
     )
 
     const { descarga, datos } = await descargar(page, () =>

@@ -31,6 +31,8 @@ const hora = (texto: string | null) => (texto ? horaDeLaBase(texto) : null)
 const VALORES_TIPO_VUELO: readonly string[] = TIPOS_VUELO.map((t) => t.valor)
 const tipoVueloValido = (t: string | null): t is TipoVuelo =>
   t !== null && VALORES_TIPO_VUELO.includes(t)
+/** Sus horas van en ESCUELA DE ENTRENAMIENTO de la bitácora (decisión de Darío, 12-dic-2026). */
+const TIPO_VUELO_ENTRENAMIENTO: TipoVuelo = 'entrenamiento'
 
 async function vuelosComo(
   columna: 'piloto_id' | 'copiloto_id',
@@ -63,6 +65,7 @@ async function vuelosComo(
     tipoVueloEtiqueta: tipoVueloValido(v.tipo_vuelo)
       ? etiquetaTipoVuelo({ tipoVuelo: v.tipo_vuelo, tipoVueloOtro: v.tipo_vuelo_otro })
       : null,
+    esEntrenamiento: v.tipo_vuelo === TIPO_VUELO_ENTRENAMIENTO,
   }))
 }
 

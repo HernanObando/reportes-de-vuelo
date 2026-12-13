@@ -4,7 +4,9 @@
  * - Un renglón por FECHA (la reportada en el vuelo) y AERONAVE. Los vuelos del renglón van por hora
  *   Colombia y las ETAPAS se encadenan («SKGY - SKPE - SKGY»); si un vuelo no sale de donde llegó
  *   el anterior, se separa con « / » («SKGY - SKPE / SKAR - SKGY»).
- * - Columna según el cargo en ese vuelo: copiloto → COPILOTO; piloto → AUTÓNOMO.
+ * - Columna según el cargo en ese vuelo: copiloto → COPILOTO; piloto → AUTÓNOMO. Un vuelo de tipo
+ *   «Entrenamiento» va en ESCUELA DE ENTRENAMIENTO sin importar el cargo: Día → DOBLE COM Día,
+ *   Noche → NOCHE, Instrum → INSTRUM. SIM; SOLO no se usa (decisión de Darío, 12-dic-2026).
  * - Todo sale del TIEMPO TOTAL del reporte (encendido a apagado), no del tiempo de vuelo:
  *   Instrum = instrumentos reportados; Día = tiempo total − instrumentos; NOCHE = minutos entre
  *   ENCENDIDO y APAGADO que caen entre 18:00 y 06:00 hora Colombia (también al cruzar la
@@ -118,6 +120,8 @@ export interface VueloDeBitacora {
   tiempoInstrumentosMin: number | null
   /** Etiqueta del tipo de vuelo escogido al registrarlo (ej. «Ferry», «Otro: traslado»), o null. */
   tipoVueloEtiqueta: string | null
+  /** Vuelo de tipo «Entrenamiento»: sus horas van en ESCUELA DE ENTRENAMIENTO, sin importar el cargo. */
+  esEntrenamiento: boolean
 }
 
 /** Sesión de simulador del tripulante (tabla sesiones_simulador). */
@@ -266,7 +270,9 @@ export function motivoPorVerificar(v: VueloDeBitacora): string | null {
 
 /**
  * Horas de un vuelo (que se puede calcular) en las columnas del cargo que tuvo el tripulante;
- * TIEMPO TOTAL = suma de esas casillas.
+ * un vuelo de entrenamiento va en ESCUELA (Día → DOBLE COM, Noche → NOCHE, Instrum → INSTRUM. SIM;
+ * SOLO no se usa) sin importar el cargo (decisión de Darío, 12-dic-2026). TIEMPO TOTAL = suma de
+ * esas casillas.
  */
 export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): HorasDeBitacora {
   const horas = horasEnCero()
@@ -275,7 +281,11 @@ export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): Hor
     vuelo.tiempoInstrumentosMin ?? 0,
     nocheDelVuelo(vuelo) ?? 0,
   )
-  if (vuelo.pilotoId === tripulanteId) {
+  if (vuelo.esEntrenamiento) {
+    horas.escuelaDobleComando = r.dia
+    horas.escuelaNoche = r.noche
+    horas.escuelaInstrumentosSim = r.instrumentos
+  } else if (vuelo.pilotoId === tripulanteId) {
     horas.autonomoDia = r.dia
     horas.autonomoNoche = r.noche
     horas.autonomoInstrumentos = r.instrumentos

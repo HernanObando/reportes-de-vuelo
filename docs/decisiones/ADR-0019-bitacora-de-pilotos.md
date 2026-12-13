@@ -51,6 +51,15 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
    la bitácora no tiene marca, clase o tipo, la pantalla lo avisa.
 6. **La columna depende del papel del piloto en ese vuelo:** como copiloto → R Día, S Noche, T Instrum.; como
    piloto → AUTÓNOMO U Día, V Noche, W Instrum.
+6b. **Vuelos de entrenamiento** (tipo de vuelo «Entrenamiento», valor `entrenamiento`, el que ya existía
+    en la lista; decisión de Darío, 12-dic-2026): sus horas van en **ESCUELA DE ENTRENAMIENTO** en lugar de
+    COPILOTO o AUTÓNOMO, **sin importar el cargo**: Día → **N «DOBLE COM Día»**, Noche (la misma regla del
+    punto 7) → **P «NOCHE»**, Instrum. → **Q «INSTRUM. SIM»**; **O «SOLO» no se usa**. Suman en TIEMPO
+    TOTAL (X) como cualquier vuelo y OBSERVACIONES lleva su tipo como los demás. Si en el mismo renglón hay
+    un vuelo de entrenamiento y otro normal, cada uno suma en sus columnas. Lo hace `horasDelVuelo` en
+    `src/domain/bitacora.ts` (campo `esEntrenamiento` de `VueloDeBitacora`, que llena el service a partir de
+    `vuelos.tipo_vuelo`), la misma función para el Excel y la pantalla. Solo cambia la bitácora: Horas,
+    control de horas, alertas y fatiga cuentan esas horas igual que antes. Sin cambios en la base.
 7. **Día, noche e instrumentos: todo sale del TIEMPO TOTAL del reporte (encendido a apagado)**, no del
    tiempo de vuelo (corrección de Darío, 12-dic-2026). Por vuelo:
    - **Instrum.** = instrumentos reportados.
@@ -84,7 +93,8 @@ GRAN TOTAL (16). La plantilla no tiene celda para el nombre del piloto ni para e
    queda en **«-»**; ENTRENADOR (M) = tiempo; escuela, copiloto, autónomo y X en blanco: el simulador nunca
    suma (decisión de Darío, 12-dic-2026: antes OBSERVACIONES llevaba la descripción y ETAPAS era siempre
    «-»; ahora es al revés, y OBSERVACIONES ya no depende de lo escrito). En los renglones de vuelo ESCUELA
-   (N a Q) queda en blanco; sus totales salen de las horas de la última bitácora. Todo está en el mapa de
+   (N a Q) queda en blanco salvo en los vuelos de entrenamiento (punto 6b); sus totales suman además las
+   horas de la última bitácora. Todo está en el mapa de
    celdas (`PLANTILLA_BITACORA` en `src/domain/plantillas.ts`) y en la función `textosDelRenglon`
    (`src/domain/bitacora.ts`), compartida por el Excel y la tabla en pantalla.
    - En el Excel, ETAPAS y OBSERVACIONES tienen **ajuste de texto** (varias líneas) para que una
@@ -216,8 +226,6 @@ El último es el primero reportado en UTC: da lo mismo.
   simulador» y ADR-0018).
 - La pantalla lee todos los vuelos del piloto hasta el fin del periodo para calcular TOTAL ANTERIOR. Con
   muchos años de datos convendrá sumar en la base.
-- **Pendiente de decisión (Darío, 12-dic-2026):** los tipos de vuelo que existen hoy en la app son Ferry,
-  Survey, Test flight, Entrenamiento y Otro (`TIPOS_VUELO` en `src/features/vuelos/types.ts`).
-  «Entrenamiento» es de instrucción; por pedido explícito de Darío, las columnas de ESCUELA DE
-  ENTRENAMIENTO (N a Q) no se tocaron en este cambio — solo se avisa aquí para que Darío decida si un
-  vuelo «Entrenamiento» debe seguir contando únicamente en OBSERVACIONES o también afectar esas columnas.
+- Tipos de vuelo que existen en la app: Ferry, Survey, Test flight, Entrenamiento y Otro (`TIPOS_VUELO` en
+  `src/features/vuelos/types.ts`). «Entrenamiento» va en ESCUELA DE ENTRENAMIENTO (punto 6b, decidido por
+  Darío el 12-dic-2026).

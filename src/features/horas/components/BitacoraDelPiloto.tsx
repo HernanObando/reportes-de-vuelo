@@ -340,8 +340,10 @@ export function BitacoraDelPiloto({
         lleva sus tipos de vuelo) y uno por sesión de simulador (Observaciones dice «Simulador»; su
         descripción, si se escribió, va en Etapas; no suma en el tiempo total). Las horas salen del
         tiempo total (encendido a apagado): NOCHE son los minutos entre 18:00 y 06:00 hora Colombia;
-        Instrum., los instrumentos reportados; Día, el resto. TOTAL ANTERIOR de la hoja 1: horas de
-        la última bitácora de la ficha más lo registrado después de su fecha y antes del periodo.
+        Instrum., los instrumentos reportados; Día, el resto. Un vuelo de entrenamiento va en
+        Escuela de entrenamiento (Día en Doble com. día, Noche en Noche, Instrum. en Instrum. sim.)
+        sin importar el cargo. TOTAL ANTERIOR de la hoja 1: horas de la última bitácora de la ficha
+        más lo registrado después de su fecha y antes del periodo.
       </p>
       {descargar.isError && (
         <p role="alert" className={estilos.nota}>

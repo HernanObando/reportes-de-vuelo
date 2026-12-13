@@ -60,6 +60,7 @@ function vuelo(i: number, datos: Partial<VueloDeBitacora>): VueloDeBitacora {
     tiempoTotalMin: 80,
     tiempoInstrumentosMin: 0,
     tipoVueloEtiqueta: null,
+    esEntrenamiento: false,
     ...datos,
   }
 }
@@ -99,8 +100,18 @@ const vuelos: VueloDeBitacora[] = [
     tiempoTotalMin: 90,
     tiempoInstrumentosMin: 20,
   }),
-  ...Array.from({ length: 10 }, (_, i) =>
-    vuelo(10 + i, { fecha: `2026-12-${String(10 + i).padStart(2, '0')}` }),
+  // El 10: vuelo de entrenamiento 17:30–18:50 COL con 00:20 de instrumentos (01:20): va en ESCUELA
+  // (Día 00:10 → DOBLE COM, Noche 00:50 → NOCHE, Instrum 00:20 → INSTRUM. SIM), no en AUTÓNOMO.
+  vuelo(10, {
+    fecha: '2026-12-10',
+    horaEncendido: '17:30',
+    horaApagado: '18:50',
+    tiempoInstrumentosMin: 20,
+    tipoVueloEtiqueta: 'Entrenamiento',
+    esEntrenamiento: true,
+  }),
+  ...Array.from({ length: 9 }, (_, i) =>
+    vuelo(11 + i, { fecha: `2026-12-${String(11 + i).padStart(2, '0')}` }),
   ),
 ]
 const sesiones: SesionDeSimulador[] = [
@@ -223,6 +234,16 @@ describe('bitácora de horas de pilotos', () => {
       expect(hoja.getCell(ref).value).toBeNull()
     // SIMULADOR y ESCUELA quedan en blanco.
     for (const ref of ['M3', 'N3', 'O3', 'P3', 'Q3']) expect(hoja.getCell(ref).value).toBeNull()
+    // Vuelo de entrenamiento (como piloto): todo en ESCUELA, SOLO en blanco, nada en AUTÓNOMO;
+    // suma en TIEMPO TOTAL y OBSERVACIONES lleva su tipo.
+    expect(hoja.getCell('K8').value).toBe('Entrenamiento')
+    expect(minutosDe(hoja.getCell('N8').value)).toBe(10)
+    expect(hoja.getCell('O8').value).toBeNull()
+    expect(minutosDe(hoja.getCell('P8').value)).toBe(50)
+    expect(minutosDe(hoja.getCell('Q8').value)).toBe(20)
+    for (const ref of ['R8', 'S8', 'T8', 'U8', 'V8', 'W8'])
+      expect(hoja.getCell(ref).value).toBeNull()
+    expect(minutosDe(hoja.getCell('X8').value)).toBe(80)
   })
 
   it('TOTAL de la hoja, TOTAL ANTERIOR y GRAN TOTAL, con totales de más de 24 h', async () => {
@@ -240,8 +261,12 @@ describe('bitácora de horas de pilotos', () => {
     expect(h1.total.tiempoTotal).toBe(80 + 80 + 80 + 110 + 90 + 6 * 80)
     expect(minutosDe(segunda.getCell('X15').value)).toBe(h1.granTotal.tiempoTotal)
     expect(minutosDe(segunda.getCell('X16').value)).toBe(h2.granTotal.tiempoTotal)
-    // Las columnas sin horas se escriben 00:00 en los totales.
-    expect(minutosDe(primera.getCell('N14').value)).toBe(0)
+    // Las columnas sin horas se escriben 00:00 en los totales (SOLO no se usa).
+    expect(minutosDe(primera.getCell('O14').value)).toBe(0)
+    // ESCUELA: el vuelo de entrenamiento del 10.
+    expect(['N14', 'P14', 'Q14'].map((r) => minutosDe(primera.getCell(r).value))).toEqual([
+      10, 50, 20,
+    ])
     // La segunda hoja trae 5 renglones (incluida la segunda sesión de simulador); el resto queda
     // vacío.
     expect(segunda.getCell('A8').value).toBeNull()
@@ -299,9 +324,7 @@ describe('bitácora de horas de pilotos', () => {
     // sigue con el ancho por defecto de Excel.
     for (const nombre of ['PRUEBA Piloto 2026-12', 'PRUEBA Piloto 2026-12 (2)']) {
       const doc = parsearXml(partes.get(rutaDeHoja(partes, nombre))!, 'hoja')
-      expect(
-        elementos(doc, 'col').map((c) => new XMLSerializer().serializeToString(c)),
-      ).toEqual([
+      expect(elementos(doc, 'col').map((c) => new XMLSerializer().serializeToString(c))).toEqual([
         '<col xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" min="8" max="10" width="14" customWidth="1"/>',
         '<col xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" min="11" max="12" width="14" customWidth="1"/>',
       ])

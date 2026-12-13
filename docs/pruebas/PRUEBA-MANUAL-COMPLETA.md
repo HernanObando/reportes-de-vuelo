@@ -564,6 +564,16 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
     diciendo «Simulador».
   - Notas:
 
+- [ ] Registra un vuelo con «Tipo de vuelo» = Entrenamiento (encendido 17:20, apagado 18:50, instrumentos
+      00:20) y, el mismo día y en la misma aeronave, un vuelo normal (por ejemplo Ferry). Mira la bitácora
+      del piloto y luego la del copiloto.
+  - Esperado: Las horas del vuelo de entrenamiento van en ESCUELA DE ENTRENAMIENTO, sea piloto o copiloto:
+    Doble com. día 00:20, Noche 00:50, Instrum. sim 00:20; Solo vacío; nada en Copiloto ni Autónomo por ese
+    vuelo. El vuelo normal sigue en su columna (Autónomo o Copiloto). El tiempo total del renglón suma los
+    dos y OBSERVACIONES dice «Ferry / Entrenamiento». En el Excel, igual. En el panel de Horas, control de
+    horas, alertas y fatiga el vuelo de entrenamiento cuenta como siempre.
+  - Notas:
+
 - [ ] Revisa un vuelo con encendido 17:20, apagado 18:50 e instrumentos 00:20 (tiempo total 01:30).
   - Esperado: Noche 00:50, Instrum. 00:20 y Día 00:20 (las horas salen del tiempo total, de encendido a apagado).
   - Notas:

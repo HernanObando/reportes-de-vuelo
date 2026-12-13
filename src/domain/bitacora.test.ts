@@ -78,6 +78,7 @@ function vuelo(datos: Partial<VueloDeBitacora> = {}): VueloDeBitacora {
     tiempoTotalMin: 80,
     tiempoInstrumentosMin: 0,
     tipoVueloEtiqueta: null,
+    esEntrenamiento: false,
     ...datos,
   }
 }
@@ -204,6 +205,78 @@ describe('horasDelVuelo', () => {
   it('el tiempo total de un renglón es la suma de sus casillas', () => {
     const h = horas({ escuelaSolo: 5, copilotoDia: 10, autonomoNoche: 20, simulador: 999 })
     expect(tiempoTotalDeCasillas(h)).toBe(35)
+  })
+})
+
+describe('horasDelVuelo: vuelos de entrenamiento van en ESCUELA (Darío, 12-dic-2026)', () => {
+  const entrenamiento = (datos: Partial<VueloDeBitacora> = {}) =>
+    vuelo({ esEntrenamiento: true, tipoVueloEtiqueta: 'Entrenamiento', ...datos })
+
+  it('diurno: todo en DOBLE COM Día, como piloto o como copiloto; SOLO nunca', () => {
+    const esperado = horas({ escuelaDobleComando: 80, tiempoTotal: 80 })
+    expect(horasDelVuelo(entrenamiento(), YO)).toEqual(esperado)
+    expect(horasDelVuelo(entrenamiento(), OTRO)).toEqual(esperado)
+  })
+
+  it('con instrumentos: los instrumentos en INSTRUM. SIM y el resto en DOBLE COM Día', () => {
+    expect(horasDelVuelo(entrenamiento({ tiempoInstrumentosMin: 30 }), YO)).toEqual(
+      horas({ escuelaDobleComando: 50, escuelaInstrumentosSim: 30, tiempoTotal: 80 }),
+    )
+  })
+
+  it('nocturno: la noche va en NOCHE de Escuela, descontada primero de Día y luego de Instrum', () => {
+    // 17:20–18:50 COL, 01:30 con 00:20 de instrumentos: Noche 00:50, Instrum 00:20, Día 00:20.
+    const v = entrenamiento({
+      horaEncendido: '17:20',
+      horaApagado: '18:50',
+      tiempoTotalMin: 90,
+      tiempoInstrumentosMin: 20,
+    })
+    expect(horasDelVuelo(v, OTRO)).toEqual(
+      horas({
+        escuelaDobleComando: 20,
+        escuelaNoche: 50,
+        escuelaInstrumentosSim: 20,
+        tiempoTotal: 90,
+      }),
+    )
+    // 19:00–20:00 con 00:30 de instrumentos: la noche se come Día y luego Instrum.
+    const noche = entrenamiento({
+      horaEncendido: '19:00',
+      horaApagado: '20:00',
+      tiempoTotalMin: 60,
+      tiempoInstrumentosMin: 30,
+    })
+    expect(horasDelVuelo(noche, YO)).toEqual(horas({ escuelaNoche: 60, tiempoTotal: 60 }))
+  })
+
+  it('mezclado con un vuelo normal en el mismo renglón: cada uno suma en sus columnas', () => {
+    const [renglon, ...resto] = renglonesDeBitacora(
+      [
+        vuelo({ tipoVueloEtiqueta: 'Ferry', tiempoInstrumentosMin: 10 }),
+        entrenamiento({
+          origen: 'SKPE',
+          destino: 'SKGY',
+          horaEncendido: '17:20',
+          horaApagado: '18:50',
+          tiempoTotalMin: 90,
+          tiempoInstrumentosMin: 20,
+        }),
+      ],
+      YO,
+    )
+    expect(resto).toEqual([])
+    expect(deVuelo(renglon).observaciones).toBe('Ferry / Entrenamiento')
+    expect(renglon.horas).toEqual(
+      horas({
+        autonomoDia: 70,
+        autonomoInstrumentos: 10,
+        escuelaDobleComando: 20,
+        escuelaNoche: 50,
+        escuelaInstrumentosSim: 20,
+        tiempoTotal: 170,
+      }),
+    )
   })
 })
 
