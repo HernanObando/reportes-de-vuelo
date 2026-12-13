@@ -847,6 +847,56 @@ describe('referencia horaria (COL o UTC, ADR-0020)', () => {
     expect(renglon.fecha).toBe('2026-12-10')
   })
 
+  describe('orden de un renglón con vuelos COL y UTC: Etapas, Observaciones e ids siguen la hora real', () => {
+    // 13:00 UTC = 08:00 COL (Ferry internacional) y 10:00 COL (entrenamiento): el Ferry fue antes.
+    const ferryUtc = () =>
+      vuelo({
+        id: 'ferry',
+        origen: 'MKJS',
+        destino: 'KFLL',
+        horaEncendido: '13:00',
+        horaApagado: '16:30',
+        referencia: 'UTC',
+        tiempoTotalMin: 210,
+        tipoVueloEtiqueta: 'Ferry',
+      })
+    const entrenamientoCol = (encendido: string, apagado: string) =>
+      vuelo({
+        id: 'entrenamiento',
+        origen: 'SKGY',
+        destino: 'SKGY',
+        horaEncendido: encendido,
+        horaApagado: apagado,
+        tiempoTotalMin: 60,
+        tipoVueloEtiqueta: 'Entrenamiento',
+        esEntrenamiento: true,
+      })
+
+    it('UTC antes que COL: 13:00 UTC (08:00 COL) va antes que 10:00 COL', () => {
+      const [r] = renglonesDeBitacora([entrenamientoCol('10:00', '11:00'), ferryUtc()], YO).map(
+        deVuelo,
+      )
+      expect(r.vueloIds).toEqual(['ferry', 'entrenamiento'])
+      expect(r.etapas).toBe('MKJS - KFLL / SKGY - SKGY')
+      expect(r.observaciones).toBe('Ferry / Entrenamiento')
+    })
+
+    it('COL antes que UTC: 06:00 COL va antes que 13:00 UTC (08:00 COL)', () => {
+      const [r] = renglonesDeBitacora([ferryUtc(), entrenamientoCol('06:00', '07:00')], YO).map(
+        deVuelo,
+      )
+      expect(r.vueloIds).toEqual(['entrenamiento', 'ferry'])
+      expect(r.etapas).toBe('SKGY - SKGY / MKJS - KFLL')
+      expect(r.observaciones).toBe('Entrenamiento / Ferry')
+    })
+
+    it('el orden no depende de cómo llegan los vuelos', () => {
+      const a = renglonesDeBitacora([ferryUtc(), entrenamientoCol('10:00', '11:00')], YO)
+      const b = renglonesDeBitacora([entrenamientoCol('10:00', '11:00'), ferryUtc()], YO)
+      expect(a.map(deVuelo)[0].vueloIds).toEqual(b.map(deVuelo)[0].vueloIds)
+    })
+  })
+
   it('un vuelo UTC sin apagado también queda por verificar', () => {
     const v = vuelo({ horaApagado: null, referencia: 'UTC' })
     const b = bitacoraDelPiloto({
