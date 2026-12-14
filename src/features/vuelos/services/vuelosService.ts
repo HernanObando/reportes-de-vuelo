@@ -198,7 +198,8 @@ export async function consultarHorasPrevias(
     tripulanteId: h.tripulante_id,
     fecha: h.fecha,
     minutos: h.minutos,
-    origen: h.origen === 'importada' ? 'importada' : 'vuelo',
+    // 'externo': vuelos externos (Fase 9.3b, migración 20261214120000).
+    origen: h.origen === 'importada' || h.origen === 'externo' ? h.origen : 'vuelo',
   }))
 }
 

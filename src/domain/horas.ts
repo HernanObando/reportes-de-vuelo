@@ -13,6 +13,12 @@ export interface VueloParaHoras {
   copilotoId: string | null
   /** Tiempo total (encendido → apagado): base de horas confirmada (ADR-0002, decisión 1). */
   tiempoTotalMin: number
+  /**
+   * Vuelo externo (Fase 9.3b, ADR-0021): cuenta en las horas y la fatiga del tripulante, pero no
+   * hace que su mes cuente como «mes con vuelos» para la regla de las horas importadas (decisión
+   * de Darío, 14-dic-2026: las importadas vienen del Excel de la compañía y no lo incluyen).
+   */
+  externo?: boolean
 }
 
 /** Minutos de un día importados de Excel (tabla horas_importadas). */
@@ -75,7 +81,8 @@ function indiceDeMes({ anio, mes }: PartesFecha): number {
 /**
  * Registros de horas de un tripulante (como piloto o como copiloto): sus vuelos con el
  * tiempo total, más las horas importadas de Excel SOLO de los meses en que no tiene
- * ningún vuelo registrado. Prototipo: `fh()` + `hAgg()`.
+ * ningún vuelo de la compañía registrado (los vuelos externos suman, pero no cuentan para
+ * esta regla). Prototipo: `fh()` + `hAgg()`.
  */
 export function registrosDeHoras(
   tripulanteId: string,
@@ -83,7 +90,7 @@ export function registrosDeHoras(
   importadas: readonly HorasImportadasDia[],
 ): RegistroHoras[] {
   const propios = vuelos.filter((v) => v.pilotoId === tripulanteId || v.copilotoId === tripulanteId)
-  const mesesConVuelos = new Set(propios.map((v) => v.fecha.slice(0, 7)))
+  const mesesConVuelos = new Set(propios.filter((v) => !v.externo).map((v) => v.fecha.slice(0, 7)))
   const registros: RegistroHoras[] = propios.map((v) => ({
     fecha: v.fecha,
     minutos: v.tiempoTotalMin,

@@ -7,10 +7,12 @@ import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import { useDirectorioTripulacion } from '../hooks/useDirectorioTripulacion'
 import { FormularioVuelo } from './FormularioVuelo'
 import { SeccionSimulador } from './SeccionSimulador'
+import { SeccionVuelosExternos } from './SeccionVuelosExternos'
 
 /**
  * Registrar vuelo (/vuelo). Carga lo que el formulario elige y lo muestra cuando está listo.
- * Debajo, «Reportar simulador» y las sesiones de simulador (Fase 9.3a).
+ * Debajo, «Registrar vuelo externo» y los vuelos externos (Fase 9.3b), y «Reportar simulador» y
+ * las sesiones de simulador (Fase 9.3a).
  */
 export function VueloPage() {
   const hoy = useHoy()
@@ -42,6 +44,7 @@ export function VueloPage() {
             aeropuertos={aeropuertos.data}
             tripulacion={tripulacion.data}
           />
+          <SeccionVuelosExternos hoy={hoy} tripulacion={tripulacion.data} />
           <SeccionSimulador hoy={hoy} tripulacion={tripulacion.data} />
         </>
       )}

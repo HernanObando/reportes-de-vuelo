@@ -27,6 +27,7 @@ import {
   type NivelFatiga,
   type PeriodoLimite,
 } from './limites'
+import type { VueloExternoParaHoras } from './vuelosExternos'
 
 /** Vuelo con lo necesario para el panel: horas y aeronave. */
 export interface VueloParaPanel extends VueloParaHoras {
@@ -175,10 +176,12 @@ export function calcularPanelHoras(
 }
 
 export interface TiempoDeAeronave {
-  /** null: horas importadas de Excel, que no traen aeronave. */
+  /** null: horas importadas de Excel o vuelos externos, que no son de una aeronave de la flota. */
   aeronaveId: string | null
+  /** Matrícula escrita a mano de los vuelos externos (Fase 9.3b); null en las demás filas. */
+  matriculaExterna: string | null
   totalMin: number
-  /** Tiempo de vuelo (despegue → aterrizaje); null en las horas importadas. */
+  /** Tiempo de vuelo (despegue → aterrizaje); null en las horas importadas y en los externos. */
   vueloMin: number | null
 }
 
@@ -191,7 +194,9 @@ export interface TiempoPorAeronave {
 /**
  * Tiempo volado por el tripulante en cada aeronave dentro de un periodo de la referencia:
  * tiempo total y tiempo de vuelo. Las horas importadas (con la regla de `fh()`) van en una
- * fila aparte, sin aeronave y sin tiempo de vuelo. Orden: más tiempo total primero.
+ * fila aparte, sin aeronave y sin tiempo de vuelo. Orden: más tiempo total primero. Los vuelos
+ * externos (Fase 9.3b), si se pasan, van después en una fila por matrícula, sin tiempo de vuelo
+ * (no se reporta despegue ni aterrizaje): así el total coincide con el de sus horas.
  */
 export function tiempoPorAeronave(
   tripulanteId: string,
@@ -199,6 +204,7 @@ export function tiempoPorAeronave(
   importadas: readonly HorasImportadasDia[],
   periodo: PeriodoLimite,
   referencia: string,
+  externos: readonly VueloExternoParaHoras[] = [],
 ): TiempoPorAeronave {
   const porAeronave = new Map<string, { aeronaveId: string; totalMin: number; vueloMin: number }>()
   for (const v of vuelos) {
@@ -213,16 +219,37 @@ export function tiempoPorAeronave(
     fila.vueloMin += v.tiempoVueloMin
     porAeronave.set(v.aeronaveId, fila)
   }
-  const filas: TiempoDeAeronave[] = [...porAeronave.values()].sort(
-    (a, b) => b.totalMin - a.totalMin || a.aeronaveId.localeCompare(b.aeronaveId),
-  )
+  const filas: TiempoDeAeronave[] = [...porAeronave.values()]
+    .sort((a, b) => b.totalMin - a.totalMin || a.aeronaveId.localeCompare(b.aeronaveId))
+    .map((f) => ({ ...f, matriculaExterna: null }))
 
   const minutosImportados = registrosDeHoras(tripulanteId, vuelos, importadas)
     .filter((r) => r.origen === 'importada' && perteneceAlPeriodo(r.fecha, periodo, referencia))
     .reduce((suma, r) => suma + r.minutos, 0)
   if (minutosImportados > 0) {
-    filas.push({ aeronaveId: null, totalMin: minutosImportados, vueloMin: null })
+    filas.push({
+      aeronaveId: null,
+      matriculaExterna: null,
+      totalMin: minutosImportados,
+      vueloMin: null,
+    })
   }
+
+  const porMatricula = new Map<string, number>()
+  for (const e of externos) {
+    if (e.tripulanteId !== tripulanteId) continue
+    if (!perteneceAlPeriodo(e.fecha, periodo, referencia)) continue
+    porMatricula.set(e.matricula, (porMatricula.get(e.matricula) ?? 0) + e.tiempoTotalMin)
+  }
+  const deExternos = [...porMatricula.entries()]
+    .sort(([ma, a], [mb, b]) => b - a || ma.localeCompare(mb))
+    .map(([matricula, totalMin]) => ({
+      aeronaveId: null,
+      matriculaExterna: matricula,
+      totalMin,
+      vueloMin: null,
+    }))
+  filas.push(...deExternos)
 
   return {
     filas,
@@ -295,6 +322,7 @@ export function pilotosPorAeronave(
     if (tiempos.totalMin === 0) continue
     const porAeronave: Record<string, number> = {}
     let importadoMin = 0
+    // Sin vuelos externos: esta tabla es de la flota (Fase 9.3b, decisión de Darío, 14-dic-2026).
     for (const f of tiempos.filas) {
       if (f.aeronaveId === null) importadoMin = f.totalMin
       else porAeronave[f.aeronaveId] = f.totalMin

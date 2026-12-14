@@ -49,6 +49,13 @@ no guarda nada. Solo escribe en datos marcados:
   bucket `simulador-certificados`. La limpieza borra primero el archivo y la sesión (la sesión no deja borrar a su
   tripulante) y después la ficha de Ana.
 
+Los vuelos externos (16-vuelos-externos, Fase 9.3b, ADR-0021) solo escriben en datos marcados: dos vuelos externos de
+`E2E-Ana Piloto` (25 y 26 de marzo de 2031, compañía `E2E-Aerotaxi`, matrícula escrita a mano `NE2E77`, origen y
+destino `QQEX` - `QQEY`, que no se crean como aeropuertos) y el soporte `e2e-vuelo-externo.pdf` del primero en el bucket
+`vuelos-externos-soportes`. La prueba corrige y elimina el segundo; la limpieza borra el primero con su soporte (primero
+el archivo y el adjunto, después el vuelo externo, que no deja borrar a su tripulante) antes que la ficha de Ana.
+PRUEBA Piloto solo abre el formulario «Registrar vuelo externo» y lo cancela: no guarda nada.
+
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
 dura la corrida.

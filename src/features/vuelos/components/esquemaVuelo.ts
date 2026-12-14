@@ -90,8 +90,9 @@ export type ResultadoValidacion =
   { ok: true; datos: DatosVuelo } | { ok: false; errores: ErroresVuelo }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
-const OACI = new RegExp('^[A-Z]{4}$')
-const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
+/** Código OACI: 4 letras de la A a la Z. También lo usa «Registrar vuelo externo» (Fase 9.3b). */
+export const OACI = new RegExp('^[A-Z]{4}$')
+export const MENSAJE_OACI = 'El código OACI son 4 letras de la A a la Z (ej. SKAR).'
 export const MENSAJE_REFERENCIA = 'Escoge si las horas son locales (COL) o UTC'
 
 function esFechaReal(fecha: string): boolean {

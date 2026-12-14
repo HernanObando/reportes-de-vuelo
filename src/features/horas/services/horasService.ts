@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos } from '@/lib/errores'
 import type { HorasImportadasDia } from '@/domain/horas'
 import type { VueloParaPanel } from '@/domain/panelHoras'
+import type { VueloExternoParaHoras } from '@/domain/vuelosExternos'
 import { TAMANO_PAGINA_API, type DatosDeHoras } from '../types'
 
 interface RespuestaPagina<T> {
@@ -51,6 +52,26 @@ async function leerVuelos(desde: string, hasta: string): Promise<VueloParaPanel[
   }))
 }
 
+/** Vuelos externos (Fase 9.3b): cuentan en las horas y la fatiga del tripulante. */
+async function leerExternos(desde: string, hasta: string): Promise<VueloExternoParaHoras[]> {
+  const filas = await leerTodas((primera, ultima) =>
+    supabase
+      .from('vuelos_externos')
+      .select('tripulante_id, fecha, tiempo_total_min, matricula')
+      .gte('fecha', desde)
+      .lte('fecha', hasta)
+      .order('fecha')
+      .order('id')
+      .range(primera, ultima),
+  )
+  return filas.map((e) => ({
+    tripulanteId: e.tripulante_id,
+    fecha: e.fecha,
+    tiempoTotalMin: e.tiempo_total_min,
+    matricula: e.matricula,
+  }))
+}
+
 async function leerImportadas(desde: string, hasta: string): Promise<HorasImportadasDia[]> {
   const filas = await leerTodas((primera, ultima) =>
     supabase
@@ -65,11 +86,12 @@ async function leerImportadas(desde: string, hasta: string): Promise<HorasImport
   return filas.map((h) => ({ tripulanteId: h.tripulante_id, fecha: h.fecha, minutos: h.minutos }))
 }
 
-/** Vuelos y horas importadas entre dos fechas "AAAA-MM-DD" (incluidas). */
+/** Vuelos, vuelos externos y horas importadas entre dos fechas "AAAA-MM-DD" (incluidas). */
 export async function consultarDatosDeHoras(desde: string, hasta: string): Promise<DatosDeHoras> {
-  const [vuelos, importadas] = await Promise.all([
+  const [vuelos, externos, importadas] = await Promise.all([
     leerVuelos(desde, hasta),
+    leerExternos(desde, hasta),
     leerImportadas(desde, hasta),
   ])
-  return { vuelos, importadas }
+  return { vuelos, externos, importadas }
 }

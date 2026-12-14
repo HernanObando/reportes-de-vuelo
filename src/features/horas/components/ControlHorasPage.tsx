@@ -46,7 +46,7 @@ export function ControlHorasPage() {
   const tripulantes = useTripulantesDeHoras()
   const datos = useDatosDeHoras(referencia)
   const filas = useControlDeHoras(
-    datos.data ?? { vuelos: [], importadas: [] },
+    datos.data ?? { vuelos: [], externos: [], importadas: [] },
     tripulantes.lista ?? SIN_TRIPULANTES,
     referencia ?? hoy,
   )

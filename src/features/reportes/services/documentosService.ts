@@ -1,6 +1,7 @@
 /**
  * Documentos de Dirección (Fase 9.2b): la tabla adjuntos con el vuelo, el servicio, el
- * certificado o la sesión de simulador de cada archivo. Solo lectura; qué filas y archivos se ven lo decide la base (RLS).
+ * certificado, la sesión de simulador o el vuelo externo (Fase 9.3b) de cada archivo. Solo
+ * lectura; qué filas y archivos se ven lo decide la base (RLS).
  */
 import type { OrigenDeDocumento } from '@/domain/documentos'
 import { supabase } from '@/lib/supabase'
@@ -13,6 +14,7 @@ interface FilaAdjunto {
   servicio_id: string | null
   certificado_id: string | null
   sesion_simulador_id: string | null
+  vuelo_externo_id: string | null
   bucket: string
   ruta: string
   nombre_archivo: string
@@ -22,7 +24,7 @@ interface FilaAdjunto {
 type Duenos = Pick<Documento, 'origen' | 'fecha' | 'aeronaveId' | 'tripulanteIds' | 'detalle'>
 
 async function leerDuenos(): Promise<Record<OrigenDeDocumento, Map<string, Duenos>>> {
-  const [vuelos, servicios, certificados, sesiones] = await Promise.all([
+  const [vuelos, servicios, certificados, sesiones, externos] = await Promise.all([
     leerTodas((desde, hasta) =>
       supabase
         .from('vuelos')
@@ -48,6 +50,13 @@ async function leerDuenos(): Promise<Record<OrigenDeDocumento, Map<string, Dueno
       supabase
         .from('sesiones_simulador')
         .select('id, tripulante_id, fecha, equipo')
+        .order('id')
+        .range(desde, hasta),
+    ),
+    leerTodas((desde, hasta) =>
+      supabase
+        .from('vuelos_externos')
+        .select('id, tripulante_id, fecha, matricula, origen, destino, compania')
         .order('id')
         .range(desde, hasta),
     ),
@@ -101,6 +110,24 @@ async function leerDuenos(): Promise<Record<OrigenDeDocumento, Map<string, Dueno
         },
       ]),
     ),
+    externo: new Map(
+      externos.map((e) => [
+        e.id,
+        {
+          origen: 'externo',
+          fecha: e.fecha,
+          aeronaveId: null,
+          tripulanteIds: [e.tripulante_id],
+          detalle: {
+            clase: 'externo',
+            origen: e.origen,
+            destino: e.destino,
+            matricula: e.matricula,
+            compania: e.compania,
+          },
+        },
+      ]),
+    ),
   }
 }
 
@@ -112,6 +139,7 @@ function duenoDe(
   if (a.servicio_id) return duenos.mantenimiento.get(a.servicio_id)
   if (a.certificado_id) return duenos.certificado.get(a.certificado_id)
   if (a.sesion_simulador_id) return duenos.simulador.get(a.sesion_simulador_id)
+  if (a.vuelo_externo_id) return duenos.externo.get(a.vuelo_externo_id)
   return undefined
 }
 
@@ -121,7 +149,7 @@ export async function consultarDocumentos(): Promise<DatosDeDocumentos> {
       supabase
         .from('adjuntos')
         .select(
-          'id, vuelo_id, servicio_id, certificado_id, sesion_simulador_id, bucket, ruta, nombre_archivo, tamano_bytes',
+          'id, vuelo_id, servicio_id, certificado_id, sesion_simulador_id, vuelo_externo_id, bucket, ruta, nombre_archivo, tamano_bytes',
         )
         .order('id')
         .range(desde, hasta),

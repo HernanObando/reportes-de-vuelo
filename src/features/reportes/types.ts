@@ -97,6 +97,7 @@ export interface Documento extends DocumentoFiltrable {
     | { clase: 'mantenimiento'; tipo: string }
     | { clase: 'certificado'; tipo: string; nombreCurso: string | null }
     | { clase: 'simulador'; equipo: string | null }
+    | { clase: 'externo'; origen: string; destino: string; matricula: string; compania: string }
 }
 
 export interface DatosDeDocumentos {

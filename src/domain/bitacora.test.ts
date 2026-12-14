@@ -436,6 +436,7 @@ describe('hojasDeBitacora', () => {
     aeronave: NAVAJO,
     etapas: 'SKGY - SKPE',
     observaciones: '-',
+    externo: false,
     vueloIds: [],
     horas: horas({ autonomoDia: minutos, tiempoTotal: minutos }),
   })
@@ -586,6 +587,7 @@ describe('bitacoraDelPiloto', () => {
         matricula: 'HK5000',
         etapa: 'SKGY - SKPE',
         motivo: 'Instrumentos (01:21) mayor que el tiempo total (01:20).',
+        externo: false,
       },
       {
         id: sinApagado.id,
@@ -593,6 +595,7 @@ describe('bitacoraDelPiloto', () => {
         matricula: 'HK5000',
         etapa: 'SKGY - SKPE',
         motivo: falta,
+        externo: false,
       },
       {
         id: sinEncendidoTemprano.id,
@@ -600,6 +603,7 @@ describe('bitacoraDelPiloto', () => {
         matricula: 'HK6000',
         etapa: 'SKAR - SKPE',
         motivo: falta,
+        externo: false,
       },
     ])
     expect(b.total).toEqual(horas({ autonomoDia: 80, tiempoTotal: 80 }))

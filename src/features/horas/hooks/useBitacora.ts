@@ -11,6 +11,7 @@ import {
 import { useHorasPrevias } from '@/features/tripulacion'
 import { descargarArchivo, TIPO_XLSX } from '@/shared/utils/descargas'
 import {
+  consultarExternosDeBitacora,
   consultarSesionesDeBitacora,
   consultarVuelosDeBitacora,
   generarExcelDeBitacora,
@@ -19,8 +20,8 @@ import {
 import { CLAVES } from './claves'
 
 /**
- * Bitácora del tripulante para el periodo: sus vuelos y sesiones de simulador hasta el último día
- * del periodo, las horas de su última bitácora y la flota. Con un periodo inválido no consulta nada (`bitacora` queda en null).
+ * Bitácora del tripulante para el periodo: sus vuelos, vuelos externos y sesiones de simulador
+ * hasta el último día del periodo, las horas de su última bitácora y la flota. Con un periodo inválido no consulta nada (`bitacora` queda en null).
  * `sinHorasPrevias`: el tripulante no tiene horas de la última bitácora registradas (TOTAL ANTERIOR
  * parte de 0).
  */
@@ -35,11 +36,12 @@ export function useBitacora(
   const vuelos = useQuery({
     queryKey: CLAVES.bitacora(tripulanteId, hasta ?? ''),
     queryFn: async () => {
-      const [deVuelos, sesiones] = await Promise.all([
+      const [deVuelos, sesiones, externos] = await Promise.all([
         consultarVuelosDeBitacora(tripulanteId, hasta ?? ''),
         consultarSesionesDeBitacora(tripulanteId, hasta ?? ''),
+        consultarExternosDeBitacora(tripulanteId, hasta ?? ''),
       ])
-      return { vuelos: deVuelos, sesiones }
+      return { vuelos: deVuelos, sesiones, externos }
     },
     enabled: hasta !== null,
   })
@@ -50,6 +52,7 @@ export function useBitacora(
       tripulanteId,
       vuelos: unirConAeronaves(vuelos.data.vuelos, aeronaves),
       sesiones: vuelos.data.sesiones,
+      externos: vuelos.data.externos,
       previas: previas.data,
       desde,
       hasta,

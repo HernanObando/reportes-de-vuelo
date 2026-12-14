@@ -132,6 +132,22 @@ La migración de la bitácora (`20261212150000_bitacora_de_pilotos.sql`, ADR-001
   documentos de vuelo?
 - Mientras tanto, la limpieza de huérfanos ya revisa el bucket `simulador-certificados` (`BUCKETS_A_REVISAR`).
 
+### Quinto dueño de adjuntos: el vuelo externo (Fase 9.3b, 14-dic-2026)
+
+La migración de vuelos externos (`20261214120000_vuelos_externos.sql`, ADR-0021, **todavía sin aplicar**)
+agrega a `adjuntos` la columna `vuelo_externo_id` (soporte opcional de un vuelo externo) y el bucket privado
+`vuelos-externos-soportes`, y amplía otra vez sus tres restricciones para aceptar ese quinto dueño (aprobado
+por Darío el 14-dic-2026). Para la retención significa:
+
+- `adjuntos_archivados` tendrá que aceptar también `vuelo_externo_id` (y el bucket nuevo en su check) antes de
+  aplicar la migración de retención; si no, un soporte de vuelo externo no se podría archivar.
+- `documentos_archivables` y `archivar_documentos` tendrán que incluirlos o excluirlos a propósito. La fecha
+  sería la del vuelo externo y la carpeta del ZIP podría ser `vuelos-externos/fecha/matrícula`.
+  **Decisión pendiente de Darío:** ¿los soportes de vuelos externos se archivan con el mismo plazo que los
+  documentos de vuelo o se conservan como los certificados de simulador?
+- La limpieza de huérfanos ya revisa el bucket `vuelos-externos-soportes` (`BUCKETS_A_REVISAR`).
+- No se tocó la rama `fase-9.2d-retencion`.
+
 ## Límites
 
 - «Solo el admin» aplica a **archivar**. El director ya puede hoy quitar adjuntos uno por uno desde el vuelo, el

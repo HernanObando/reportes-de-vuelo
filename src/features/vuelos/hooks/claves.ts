@@ -7,6 +7,7 @@ export const CLAVES = {
   uno: (vueloId: string) => [...CLAVE_VUELOS, 'uno', vueloId] as const,
   adjuntos: (vueloId: string) => [...CLAVE_VUELOS, 'adjuntos', vueloId] as const,
   simulador: [...CLAVE_VUELOS, 'simulador'] as const,
+  externos: [...CLAVE_VUELOS, 'externos'] as const,
   horasPrevias: (fecha: string, tripulantes: readonly string[]) =>
     [...CLAVE_VUELOS, 'horas-previas', fecha, ...tripulantes] as const,
 }

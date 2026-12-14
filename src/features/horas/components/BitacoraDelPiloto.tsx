@@ -251,8 +251,9 @@ export function BitacoraDelPiloto({
             <ul className={estilos.alertas}>
               {bitacora.porVerificar.map((v) => (
                 <li key={v.id} className={estilos.alerta}>
-                  <Link to={`${rutaDeVuelos}/${v.id}`}>
-                    {`${fechaParaMostrar(v.fecha)} · ${v.matricula} · ${v.etapa}`}
+                  {/* Un vuelo externo se corrige en la página Vuelo (sección Vuelos externos). */}
+                  <Link to={v.externo ? '/vuelo' : `${rutaDeVuelos}/${v.id}`}>
+                    {`${fechaParaMostrar(v.fecha)} · ${v.matricula}${v.externo ? ' (externo)' : ''} · ${v.etapa}`}
                   </Link>
                   {` — ${v.motivo}`}
                 </li>

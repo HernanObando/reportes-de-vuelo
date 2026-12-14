@@ -1,8 +1,10 @@
 // Tipos del módulo vuelos (Fase 4.1): registro de vuelo. Referencia: views.vuelo, guardar,
 // readCond, cbRead y TIPOS del prototipo (docs/legacy/reportes_vuelo.html). ADR-0006.
 import type { VueloOriginal } from '@/domain/avisosVuelo'
+import type { ClaseDeAeronave } from '@/domain/bitacora'
 import type { DatosCombustible } from '@/domain/combustible'
 import type { ReferenciaHoraria } from '@/domain/referenciaHoraria'
+import type { CargoExterno } from '@/domain/vuelosExternos'
 
 /** Valores de vuelos.tipo_vuelo (CHECK de la tabla). */
 export type TipoVuelo = 'ferry' | 'survey' | 'test_flight' | 'entrenamiento' | 'otro'
@@ -141,4 +143,57 @@ export interface CertificadoDeSesion {
 export interface SesionSimulador extends DatosSesionSimulador {
   id: string
   certificados: CertificadoDeSesion[]
+}
+
+// --- Vuelos externos (Fase 9.3b, ADR-0021) ---
+// Van en la bitácora del piloto (renglón propio) y cuentan en sus horas, alertas y fatiga; NO
+// entran en reportes de la Aerocivil, Historial, horas de la flota, indicadores, estadísticas ni
+// cartas y certificados de horas de la compañía.
+
+/** Bucket privado de Storage con los soportes (opcionales) de los vuelos externos. */
+export const BUCKET_VUELOS_EXTERNOS = 'vuelos-externos-soportes'
+
+/** CHECK de vuelos_externos (migración 20261214120000). */
+export const MAX_MARCA_EXTERNA = 60
+export const MAX_TIPO_EXTERNO = 30
+export const MAX_MATRICULA_EXTERNA = 20
+export const MAX_MOTOR_EXTERNO = 60
+export const MAX_COMPANIA_EXTERNA = 100
+
+/** Vuelo externo listo para guardar. Horas "HH:MM" tal como se reportaron. */
+export interface DatosVueloExterno {
+  tripulanteId: string
+  /** "AAAA-MM-DD". */
+  fecha: string
+  marca: string
+  clase: ClaseDeAeronave
+  tipo: string
+  matricula: string
+  /** Motor (MARCA MOTOR de la bitácora), opcional. */
+  motor: string | null
+  /** H.P., opcional. */
+  hp: number | null
+  origen: string
+  destino: string
+  /** Compañía u operador: va en OBSERVACIONES («Vuelo externo – <compañía>»). */
+  compania: string
+  cargo: CargoExterno
+  referenciaHoraria: ReferenciaHoraria
+  horaEncendido: string
+  horaApagado: string
+  /** Encendido → apagado (con cruce de medianoche). */
+  tiempoTotalMin: number
+  tiempoInstrumentosMin: number | null
+}
+
+/** Soporte de un vuelo externo (fila de adjuntos). */
+export interface SoporteDeVueloExterno {
+  id: string
+  ruta: string
+  nombreArchivo: string
+}
+
+export interface VueloExterno extends DatosVueloExterno {
+  id: string
+  soportes: SoporteDeVueloExterno[]
 }

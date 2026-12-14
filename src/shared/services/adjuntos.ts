@@ -1,7 +1,7 @@
 /**
  * Documentos adjuntos en Storage + tabla adjuntos, compartidos por tripulación (soportes de
- * certificados), vuelos (documentos del vuelo), sesiones de simulador (su certificado, Fase 9.3a)
- * y servicios de mantenimiento. Decisión de Darío (Fase 4.1, ADR-0006): la
+ * certificados), vuelos (documentos del vuelo), sesiones de simulador (su certificado, Fase 9.3a),
+ * vuelos externos (su soporte, Fase 9.3b) y servicios de mantenimiento. Decisión de Darío (Fase 4.1, ADR-0006): la
  * lógica de subida vive aquí y no se copia en cada módulo. Funciones de datos: las usan los
  * services de los módulos, nunca los componentes. Lanzan ErrorDeDatos con mensaje en español.
  */
@@ -16,7 +16,8 @@ import {
 
 /** Dueño del adjunto: la columna de adjuntos que lo enlaza y el id de su fila. */
 export interface DuenoDeAdjunto {
-  columna: 'certificado_id' | 'vuelo_id' | 'servicio_id' | 'sesion_simulador_id'
+  columna:
+    'certificado_id' | 'vuelo_id' | 'servicio_id' | 'sesion_simulador_id' | 'vuelo_externo_id'
   id: string
 }
 
@@ -74,6 +75,7 @@ export async function subirAdjunto(
     servicio_id: dueno.columna === 'servicio_id' ? dueno.id : null,
     certificado_id: dueno.columna === 'certificado_id' ? dueno.id : null,
     sesion_simulador_id: dueno.columna === 'sesion_simulador_id' ? dueno.id : null,
+    vuelo_externo_id: dueno.columna === 'vuelo_externo_id' ? dueno.id : null,
     ruta,
     nombre_archivo: archivo.name,
     tipo_mime: archivo.type || null,

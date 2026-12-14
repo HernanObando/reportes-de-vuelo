@@ -52,12 +52,15 @@ export function avisosDeProgramacion(
   return avisos
 }
 
-/** Tiempo total ya registrado de un tripulante en un día (suma de sus vuelos o horas importadas). */
+/**
+ * Tiempo total ya registrado de un tripulante en un día: suma de sus vuelos de la compañía, de sus
+ * vuelos externos (Fase 9.3b, ADR-0021) o horas importadas.
+ */
 export interface HorasPrevias {
   tripulanteId: string
   fecha: string
   minutos: number
-  origen: 'vuelo' | 'importada'
+  origen: 'vuelo' | 'externo' | 'importada'
 }
 
 export interface LimiteAlcanzado {
@@ -78,7 +81,8 @@ export interface EntradaLimitesConVuelo {
 /**
  * Límites que cada tripulante alcanza o supera (estado rojo: 100 % o más) al sumar el vuelo
  * nuevo a sus horas previas. Las horas importadas de un mes solo cuentan si ese mes no tiene
- * vuelos, regla de `registrosDeHoras`; el vuelo nuevo cuenta como vuelo de su mes.
+ * vuelos de la compañía, regla de `registrosDeHoras`; el vuelo nuevo cuenta como vuelo de su mes y
+ * los vuelos externos suman sin contar para esa regla.
  */
 function limitesConVuelo(
   entrada: EntradaLimitesConVuelo,
@@ -88,12 +92,13 @@ function limitesConVuelo(
   for (const tripulanteId of entrada.tripulantes) {
     const propias = entrada.horasPrevias.filter((h) => h.tripulanteId === tripulanteId)
     const vuelos: VueloParaHoras[] = propias
-      .filter((h) => h.origen === 'vuelo')
+      .filter((h) => h.origen !== 'importada')
       .map((h) => ({
         fecha: h.fecha,
         pilotoId: tripulanteId,
         copilotoId: null,
         tiempoTotalMin: h.minutos,
+        externo: h.origen === 'externo',
       }))
     vuelos.push({
       fecha: entrada.fecha,
