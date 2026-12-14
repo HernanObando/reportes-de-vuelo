@@ -515,3 +515,58 @@ describe('Horas: bitácora del piloto', () => {
     expect(await screen.findByText(AVISO_SIN_HORAS_PREVIAS_DIRECCION)).toBeInTheDocument()
   })
 })
+
+describe('Horas: bitácora con vuelos externos (Fase 9.3b)', () => {
+  it('cada vuelo externo en su propio renglón, en orden con los de la compañía', async () => {
+    // Ana, 10 de diciembre: un vuelo externo de entrenamiento de 05:00 a 06:30 COL, antes del
+    // renglón del HK900 (que empieza a las 08:00).
+    controlSimulado.sembrar('vuelos_externos', [
+      {
+        id: 'ext-1',
+        tripulante_id: 't-ana',
+        fecha: '2026-12-10',
+        aeronave_marca: 'Cessna',
+        aeronave_clase: 'Mono',
+        aeronave_tipo: 'C208',
+        matricula: 'N123AB',
+        aeronave_motor: 'PT6A',
+        aeronave_hp: 675,
+        origen: 'SKBO',
+        destino: 'SKRG',
+        compania: 'Aerotaxi del Sur',
+        cargo: 'entrenamiento',
+        referencia_horaria: 'COL',
+        hora_encendido: '05:00:00',
+        hora_apagado: '06:30:00',
+        tiempo_total_min: 90,
+        tiempo_instrumentos_min: null,
+      },
+    ])
+    renderizar('/horas?tripulante=t-ana&fecha=2026-12-20')
+    const tabla = await elegirDiciembre()
+    const [externo, dia10] = filas(tabla).map(textos)
+    const vacias = (n: number) => Array<string>(n).fill('')
+    // Entrenamiento → ESCUELA: Día 00:30 en Doble com. día y Noche 01:00 (05:00–06:00).
+    expect(externo).toEqual([
+      '10/12/2026',
+      'Cessna',
+      'Mono',
+      'C208',
+      'N123AB',
+      'PT6A',
+      '675',
+      'SKBO - SKRG',
+      'Vuelo externo – Aerotaxi del Sur',
+      '',
+      '00:30',
+      '',
+      '01:00',
+      ...vacias(7),
+      '01:30',
+    ])
+    // El renglón del HK900 no cambia: el externo no se une con él.
+    expect(dia10.slice(4, 9)).toEqual(['HK900', '', '350', 'SKGY - SKPE - SKGY', 'Ferry / Survey'])
+    // Tiempo total del mes: 01:30 (externo) + 02:50 (HK900) + 01:20 (HK901); el simulador no suma.
+    expect(textos(filaDeTotal(tabla, 'TOTAL')).at(-1)).toBe('05:40')
+  })
+})

@@ -179,9 +179,9 @@ describe('tiempoPorAeronave', () => {
   it('agrupa por aeronave en el mes, de más a menos tiempo y desempata por aeronave', () => {
     const r = tiempoPorAeronave('ana', vuelos, [], 'mes', '2026-05-20')
     expect(r.filas).toEqual([
-      { aeronaveId: 'av-800', totalMin: 300, vueloMin: 250 },
-      { aeronaveId: 'av-901', totalMin: 300, vueloMin: 280 },
-      { aeronaveId: 'av-900', totalMin: 150, vueloMin: 120 },
+      { aeronaveId: 'av-800', matriculaExterna: null, totalMin: 300, vueloMin: 250 },
+      { aeronaveId: 'av-901', matriculaExterna: null, totalMin: 300, vueloMin: 280 },
+      { aeronaveId: 'av-900', matriculaExterna: null, totalMin: 150, vueloMin: 120 },
     ])
     expect(r.totalMin).toBe(750)
     expect(r.vueloMin).toBe(650)
@@ -196,7 +196,12 @@ describe('tiempoPorAeronave', () => {
   it('añade las horas importadas sin aeronave solo si el mes no tiene vuelos', () => {
     const importadas = [importada('ana', '2026-03-10', 200), importada('ana', '2026-05-10', 500)]
     const r = tiempoPorAeronave('ana', vuelos, importadas, 'trimestre', '2026-05-20')
-    expect(r.filas.at(-1)).toEqual({ aeronaveId: null, totalMin: 200, vueloMin: null })
+    expect(r.filas.at(-1)).toEqual({
+      aeronaveId: null,
+      matriculaExterna: null,
+      totalMin: 200,
+      vueloMin: null,
+    })
     expect(r.totalMin).toBe(999 + 750 + 200)
     expect(r.vueloMin).toBe(650 + 999 - 10 + 0)
   })

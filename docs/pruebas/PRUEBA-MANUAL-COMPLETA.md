@@ -704,6 +704,59 @@ Solo cuando la migración de la bitácora esté aplicada en la base. Reglas en A
   - Esperado: Sale como «Hora local Colombia (COL)».
   - Notas:
 
+### 21. Vuelos externos (Fase 9.3b)
+
+Solo cuando la migración de vuelos externos (`20261214120000_vuelos_externos.sql`) esté aplicada en la base.
+Reglas en ADR-0021.
+
+- [ ] Como director, abre Vuelo y baja hasta «Vuelos externos». Toca «Registrar vuelo externo».
+  - Esperado: Sale el formulario con Tripulante, Fecha del vuelo, Compañía u operador, Cargo en ese vuelo (Copiloto, Autónomo (piloto al mando), Entrenamiento), Marca, Clase, Tipo, Matrícula, Motor (opcional), H.P. (opcional), Origen (OACI), Destino (OACI), Horas reportadas en (sin escoger), Hora encendido, Hora apagado, Tiempo instrumentos y Soporte del vuelo (opcional).
+  - Notas:
+
+- [ ] Toca «Guardar vuelo externo» sin llenar nada.
+  - Esperado: No guarda y dice qué falta: también «Escribe la compañía u operador del vuelo.», «Escoge tu cargo en ese vuelo.» y «Escoge si las horas son locales (COL) o UTC».
+  - Notas:
+
+- [ ] Registra un vuelo externo de PRUEBA Piloto: compañía «Aerotaxi de prueba», Autónomo, Cessna Mono C208, matrícula N123AB, SKBO → SKRG, COL, encendido 08:00, apagado 09:30, instrumentos 00:20, con un PDF de soporte.
+  - Esperado: Mientras llenas, sale «Tiempo total: 01:30». «Vuelo externo registrado.» y sale en «Vuelos externos registrados» con su botón «Ver».
+  - Notas:
+
+- [ ] Registra otro el mismo día que un vuelo de la compañía de PRUEBA Piloto, como Copiloto, en UTC 23:00–00:30, sin soporte.
+  - Esperado: Se guarda; en la lista dice «Sin soporte».
+  - Notas:
+
+- [ ] Abre Horas → bitácora de PRUEBA Piloto en ese mes.
+  - Esperado: Cada vuelo externo tiene su propio renglón (no se une con el vuelo de la compañía del mismo día) y va en orden por hora Colombia. Avión = lo escrito a mano; Etapas «SKBO - SKRG»; Observaciones «Vuelo externo – Aerotaxi de prueba». El de 08:00–09:30 COL: Autónomo Día 01:10, Instrum 00:20, Tiempo total 01:30. El de 23:00–00:30 UTC (18:00–19:30 en Colombia): Copiloto Noche 01:30. En el Excel, igual.
+  - Notas:
+
+- [ ] Corrige uno y ponle cargo «Entrenamiento».
+  - Esperado: «Vuelo externo corregido.» y en la bitácora sus horas pasan a Escuela de entrenamiento.
+  - Notas:
+
+- [ ] Revisa el panel de horas de PRUEBA Piloto, Control de horas y las alertas.
+  - Esperado: Las horas de los vuelos externos suman en día, quincena, mes y año. En «Tiempo por aeronave» sale «N123AB (externo)».
+  - Notas:
+
+- [ ] Registra un vuelo de la compañía de PRUEBA Piloto el mismo día que un vuelo externo.
+  - Esperado: El aviso de límites (si sale) cuenta también las horas del vuelo externo.
+  - Notas:
+
+- [ ] Revisa Historial, Mis vuelos, Control de horas → tiempo de la flota, Reportes Aerocivil, Estadísticas, Bases de datos, cartas y certificados de horas de ese mes.
+  - Esperado: Los vuelos externos no salen en ninguno (son solo de la bitácora y de las horas del piloto).
+  - Notas:
+
+- [ ] Abre Dirección → Documentos y filtra por tipo «Vuelo externo».
+  - Esperado: Sale el soporte, con «N123AB (externo)» en Aeronave y «Aerotaxi de prueba: SKBO → SKRG» en el detalle.
+  - Notas:
+
+- [ ] Entra como piloto y abre Vuelo → «Registrar vuelo externo».
+  - Esperado: El tripulante es él mismo y no se puede cambiar. En la lista ve solo sus vuelos externos y no tiene «Corregir» ni «Eliminar».
+  - Notas:
+
+- [ ] Como director, elimina un vuelo externo de prueba (si Darío lo pide; los datos de prueba se conservan).
+  - Esperado: Pide confirmación y lo borra con su soporte; desaparece de la bitácora y de las horas.
+  - Notas:
+
 ## Al terminar
 
 Pasa a Duvan o a Claude los pasos con ❌ y sus notas (con captura de pantalla si se puede). Los

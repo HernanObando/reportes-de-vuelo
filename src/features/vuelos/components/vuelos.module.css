@@ -226,3 +226,10 @@
   gap: var(--espacio-2);
   margin: var(--espacio-3) 0 var(--espacio-4);
 }
+
+/* Vuelos externos (Fase 9.3b): subtítulos dentro del formulario, como en Horas. */
+.subtitulo {
+  margin: var(--espacio-4) 0 var(--espacio-2);
+  color: var(--color-marino);
+  font-size: 1rem;
+}

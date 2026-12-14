@@ -29,6 +29,12 @@
  * - TOTAL ANTERIOR = horas de la última bitácora del piloto + vuelos y sesiones de la app DESPUÉS de
  *   la fecha de esa bitácora y antes del periodo. Lo de esa fecha o antes no se cuenta: ya está en
  *   la bitácora en papel.
+ * - Vuelos externos (Fase 9.3b, ADR-0021; decisiones de Darío, 14-dic-2026): cada uno en su propio
+ *   renglón (no se une con los vuelos de la compañía del mismo día), ordenado con los demás por
+ *   hora Colombia; las características del avión son las escritas a mano, ETAPAS = origen - destino
+ *   y OBSERVACIONES = «Vuelo externo – <compañía>». Día, noche e instrumentos con las mismas reglas;
+ *   las horas van en las columnas de su cargo: Copiloto → COPILOTO, Autónomo → AUTÓNOMO,
+ *   Entrenamiento → ESCUELA. Suman en TIEMPO TOTAL.
  *
  * Funciones puras: sin React ni E/S. Las horas en minutos enteros; las fechas "AAAA-MM-DD".
  */
@@ -41,6 +47,7 @@ import {
   type ReferenciaHoraria,
 } from './referenciaHoraria'
 import { formatearDuracion, MINUTOS_POR_DIA, parsearHora } from './tiempos'
+import { observacionesDeVueloExterno, type CargoExterno } from './vuelosExternos'
 
 /** Inicio y fin de la noche, hora Colombia (equivale a 23:00–11:00 UTC). Único lugar. */
 export const INICIO_DE_LA_NOCHE = '18:00'
@@ -122,6 +129,31 @@ export interface VueloDeBitacora {
   tipoVueloEtiqueta: string | null
   /** Vuelo de tipo «Entrenamiento»: sus horas van en ESCUELA DE ENTRENAMIENTO, sin importar el cargo. */
   esEntrenamiento: boolean
+  /**
+   * Solo en los vuelos externos (ver `vueloExternoEnLaBitacora`): van en su propio renglón y sus
+   * horas en las columnas de su cargo.
+   */
+  externo?: { cargo: CargoExterno }
+}
+
+/** Vuelo externo del tripulante (tabla vuelos_externos), con la aeronave escrita a mano. */
+export interface VueloExternoDeBitacora {
+  id: string
+  tripulanteId: string
+  fecha: string
+  aeronave: Omit<AeronaveDeBitacora, 'id'>
+  origen: string
+  destino: string
+  /** "HH:MM" tal como se reportaron (obligatorias en la base). */
+  horaEncendido: string
+  horaApagado: string
+  referencia: ReferenciaHoraria
+  /** Tiempo total del reporte (encendido a apagado). */
+  tiempoTotalMin: number
+  tiempoInstrumentosMin: number | null
+  /** Compañía u operador del vuelo: va en OBSERVACIONES. */
+  compania: string
+  cargo: CargoExterno
 }
 
 /** Sesión de simulador del tripulante (tabla sesiones_simulador). */
@@ -151,6 +183,8 @@ export interface RenglonDeVuelo {
   etapas: string
   /** Tipos de vuelo del renglón, ya listos para OBSERVACIONES (decisión de Darío, 12-dic-2026). */
   observaciones: string
+  /** Renglón de un vuelo externo (uno solo, con la aeronave escrita a mano). */
+  externo: boolean
   vueloIds: string[]
   horas: HorasDeBitacora
 }
@@ -180,6 +214,8 @@ export interface VueloPorVerificar {
   matricula: string
   etapa: string
   motivo: string
+  /** Vuelo externo: se corrige en la página Vuelo, no en el Historial. */
+  externo: boolean
 }
 
 export interface Bitacora {
@@ -268,11 +304,25 @@ export function motivoPorVerificar(v: VueloDeBitacora): string | null {
   return null
 }
 
+/** Grupo de columnas donde van las horas de un vuelo. */
+export type GrupoDeColumnas = 'escuela' | 'copiloto' | 'autonomo'
+
 /**
- * Horas de un vuelo (que se puede calcular) en las columnas del cargo que tuvo el tripulante;
- * un vuelo de entrenamiento va en ESCUELA (Día → DOBLE COM, Noche → NOCHE, Instrum → INSTRUM. SIM;
- * SOLO no se usa) sin importar el cargo (decisión de Darío, 12-dic-2026). TIEMPO TOTAL = suma de
- * esas casillas.
+ * Dónde van las horas del vuelo para el tripulante: entrenamiento → ESCUELA sin importar el cargo
+ * (decisión de Darío, 12-dic-2026); un vuelo externo, según el cargo escogido al registrarlo
+ * (Copiloto → COPILOTO, Autónomo → AUTÓNOMO; 14-dic-2026); uno de la compañía, según si fue el
+ * piloto (AUTÓNOMO) o el copiloto (COPILOTO).
+ */
+export function grupoDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): GrupoDeColumnas {
+  if (vuelo.esEntrenamiento) return 'escuela'
+  if (vuelo.externo) return vuelo.externo.cargo === 'autonomo' ? 'autonomo' : 'copiloto'
+  return vuelo.pilotoId === tripulanteId ? 'autonomo' : 'copiloto'
+}
+
+/**
+ * Horas de un vuelo (que se puede calcular) en las columnas de `grupoDelVuelo`; ESCUELA: Día →
+ * DOBLE COM, Noche → NOCHE, Instrum → INSTRUM. SIM (SOLO no se usa). TIEMPO TOTAL = suma de esas
+ * casillas.
  */
 export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): HorasDeBitacora {
   const horas = horasEnCero()
@@ -281,11 +331,12 @@ export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): Hor
     vuelo.tiempoInstrumentosMin ?? 0,
     nocheDelVuelo(vuelo) ?? 0,
   )
-  if (vuelo.esEntrenamiento) {
+  const grupo = grupoDelVuelo(vuelo, tripulanteId)
+  if (grupo === 'escuela') {
     horas.escuelaDobleComando = r.dia
     horas.escuelaNoche = r.noche
     horas.escuelaInstrumentosSim = r.instrumentos
-  } else if (vuelo.pilotoId === tripulanteId) {
+  } else if (grupo === 'autonomo') {
     horas.autonomoDia = r.dia
     horas.autonomoNoche = r.noche
     horas.autonomoInstrumentos = r.instrumentos
@@ -296,6 +347,32 @@ export function horasDelVuelo(vuelo: VueloDeBitacora, tripulanteId: string): Hor
   }
   horas.tiempoTotal = tiempoTotalDeCasillas(horas)
   return horas
+}
+
+/**
+ * Un vuelo externo como vuelo de la bitácora, para calcularlo con las mismas reglas que los de la
+ * compañía: la aeronave escrita a mano (con un id propio, para que nunca se una con otra), las
+ * etapas, «Vuelo externo – <compañía>» como tipo de vuelo (va en OBSERVACIONES) y su cargo. El
+ * tripulante de la bitácora queda como `pilotoId`; el cargo lo decide `externo.cargo`.
+ */
+export function vueloExternoEnLaBitacora(e: VueloExternoDeBitacora): VueloDeBitacora {
+  return {
+    id: e.id,
+    fecha: e.fecha,
+    pilotoId: e.tripulanteId,
+    copilotoId: null,
+    aeronave: { ...e.aeronave, id: `externo:${e.id}` },
+    origen: e.origen,
+    destino: e.destino,
+    horaEncendido: e.horaEncendido,
+    horaApagado: e.horaApagado,
+    referencia: e.referencia,
+    tiempoTotalMin: e.tiempoTotalMin,
+    tiempoInstrumentosMin: e.tiempoInstrumentosMin,
+    tipoVueloEtiqueta: observacionesDeVueloExterno(e.compania),
+    esEntrenamiento: e.cargo === 'entrenamiento',
+    externo: { cargo: e.cargo },
+  }
 }
 
 /** Horas de una sesión de simulador: solo ENTRENADOR (no suma en el tiempo total). */
@@ -343,8 +420,10 @@ export function textoDeObservaciones(
 
 /**
  * Renglones de la bitácora: uno por fecha y aeronave (vuelos que se pueden calcular, por hora
- * Colombia) y uno por sesión de simulador, todos por fecha; en la misma fecha, el simulador va
- * después de los vuelos.
+ * Colombia), uno por vuelo externo y uno por sesión de simulador, todos por fecha. En la misma
+ * fecha, los renglones de vuelo (de la compañía y externos) van por la hora Colombia de su primer
+ * encendido (cada grupo entra al mapa con su primer vuelo, y los vuelos ya van ordenados) y el
+ * simulador va después de los vuelos.
  */
 export function renglonesDeBitacora(
   vuelos: readonly VueloDeBitacora[],
@@ -354,7 +433,8 @@ export function renglonesDeBitacora(
   const ordenados = vuelos.filter((v) => motivoPorVerificar(v) === null).sort(compararPorFechaYHora)
   const grupos = new Map<string, VueloDeBitacora[]>()
   for (const v of ordenados) {
-    const clave = `${v.fecha}|${v.aeronave.id}`
+    // Un vuelo externo nunca se une con otro: su clave es su id.
+    const clave = v.externo ? `externo|${v.id}` : `${v.fecha}|${v.aeronave.id}`
     grupos.set(clave, [...(grupos.get(clave) ?? []), v])
   }
   const deVuelo: RenglonDeBitacora[] = [...grupos.values()].map((grupo) => ({
@@ -363,6 +443,7 @@ export function renglonesDeBitacora(
     aeronave: grupo[0].aeronave,
     etapas: textoDeEtapas(grupo),
     observaciones: textoDeObservaciones(grupo),
+    externo: grupo[0].externo !== undefined,
     vueloIds: grupo.map((v) => v.id),
     horas: grupo.reduce((s, v) => sumarHoras(s, horasDelVuelo(v, tripulanteId)), horasEnCero()),
   }))
@@ -406,6 +487,8 @@ export interface EntradaDeBitacora {
   vuelos: readonly VueloDeBitacora[]
   /** Sesiones de simulador; las de otros tripulantes se ignoran. */
   sesiones?: readonly SesionDeSimulador[]
+  /** Vuelos externos (Fase 9.3b); los de otros tripulantes se ignoran. */
+  externos?: readonly VueloExternoDeBitacora[]
   previas: HorasPrevias | null
   desde: string
   hasta: string
@@ -415,7 +498,10 @@ export interface EntradaDeBitacora {
 export function bitacoraDelPiloto(e: EntradaDeBitacora): Bitacora {
   const corte = e.previas?.fechaCorte ?? null
   const despuesDelCorte = (fecha: string) => corte === null || fecha > corte
-  const propios = e.vuelos.filter(
+  const externos = (e.externos ?? [])
+    .filter((x) => x.tripulanteId === e.tripulanteId)
+    .map(vueloExternoEnLaBitacora)
+  const propios = [...e.vuelos, ...externos].filter(
     (v) =>
       (v.pilotoId === e.tripulanteId || v.copilotoId === e.tripulanteId) &&
       despuesDelCorte(v.fecha),
@@ -452,6 +538,7 @@ export function bitacoraDelPiloto(e: EntradaDeBitacora): Bitacora {
       matricula: v.aeronave.matricula,
       etapa: `${v.origen} - ${v.destino}`,
       motivo,
+      externo: v.externo !== undefined,
     }))
 
   return {
@@ -598,13 +685,14 @@ export function textosDelRenglon(r: RenglonDeBitacora): TextosDelRenglon {
 }
 
 /**
- * Matrículas (sin repetir, en orden) de las aeronaves de los renglones a las que les falta marca,
- * clase o tipo: la bitácora las muestra vacías hasta que se completen en Mantenimiento.
+ * Matrículas (sin repetir, en orden) de las aeronaves de la flota de los renglones a las que les
+ * falta marca, clase o tipo: la bitácora las muestra vacías hasta que se completen en
+ * Mantenimiento. Los vuelos externos no cuentan: su aeronave se escribe completa al registrarlos.
  */
 export function aeronavesIncompletas(renglones: readonly RenglonDeBitacora[]): string[] {
   const faltan = new Set<string>()
   for (const r of renglones) {
-    if (r.tipo !== 'vuelo') continue
+    if (r.tipo !== 'vuelo' || r.externo) continue
     const a = r.aeronave
     if (!a.marca || !a.clase || !a.tipo) faltan.add(a.matricula)
   }

@@ -38,12 +38,15 @@ function textoDeDetalle({ detalle }: Documento): string {
       return detalle.nombreCurso || etiquetaDeCertificado(detalle.tipo)
     case 'simulador':
       return !detalle.equipo || detalle.equipo.trim() === '' ? 'Simulador' : detalle.equipo
+    case 'externo':
+      return `${detalle.compania}: ${detalle.origen} → ${detalle.destino}`
   }
 }
 
 /**
  * Dirección → Documentos (Fase 9.2b, paridad F5): todos los archivos subidos en vuelos,
- * mantenimiento y certificados, con filtros. Solo lectura: ver y descargar.
+ * mantenimiento, certificados, simulador y vuelos externos, con filtros. Solo lectura: ver y
+ * descargar.
  */
 export function DocumentosPage() {
   const consulta = useDocumentos()
@@ -65,6 +68,9 @@ export function DocumentosPage() {
   const { documentos, aeronaves, tripulantes } = consulta.data
   const visibles = filtrarDocumentos(documentos, filtro)
   const matricula = (id: string | null) => aeronaves.find((a) => a.id === id)?.matricula ?? '—'
+  // La aeronave de un vuelo externo no es de la flota: su matrícula escrita a mano, marcada.
+  const aeronaveDe = (d: Documento) =>
+    d.detalle.clase === 'externo' ? `${d.detalle.matricula} (externo)` : matricula(d.aeronaveId)
   const nombres = (ids: readonly string[]) =>
     ids.map((id) => tripulantes.find((t) => t.id === id)?.nombre ?? '—').join(', ') || '—'
 
@@ -164,7 +170,7 @@ export function DocumentosPage() {
                   <td>{d.fecha ? fechaParaMostrar(d.fecha) : '—'}</td>
                   <td>{ETIQUETA_ORIGEN[d.origen]}</td>
                   <td>{textoDeDetalle(d)}</td>
-                  <td>{matricula(d.aeronaveId)}</td>
+                  <td>{aeronaveDe(d)}</td>
                   <td>{nombres(d.tripulanteIds)}</td>
                   <td>{d.nombreArchivo}</td>
                   <td>

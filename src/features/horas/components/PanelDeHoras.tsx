@@ -74,8 +74,8 @@ export function PanelDeHoras({ tripulante, referencia, datos, matriculas }: Pane
         </ul>
         <p className={estilos.nota}>
           Tiempo de encendido a apagado, como piloto o copiloto. Trimestre: tres meses seguidos que
-          terminan en el mes de la fecha. Incluye las horas importadas de Excel en los meses sin
-          vuelos registrados.
+          terminan en el mes de la fecha. Incluye los vuelos externos (por fuera de la compañía) y
+          las horas importadas de Excel en los meses sin vuelos de la compañía registrados.
         </p>
       </Tarjeta>
 
@@ -194,11 +194,13 @@ export function PanelDeHoras({ tripulante, referencia, datos, matriculas }: Pane
             </thead>
             <tbody>
               {porAeronave.filas.map((f) => (
-                <tr key={f.aeronaveId ?? 'importadas'}>
+                <tr key={f.aeronaveId ?? `externo-${f.matriculaExterna ?? 'importadas'}`}>
                   <th scope="row">
-                    {f.aeronaveId === null
-                      ? 'Importadas de Excel (sin aeronave)'
-                      : (matriculas.get(f.aeronaveId) ?? 'Aeronave desconocida')}
+                    {f.matriculaExterna !== null
+                      ? `${f.matriculaExterna} (externo)`
+                      : f.aeronaveId === null
+                        ? 'Importadas de Excel (sin aeronave)'
+                        : (matriculas.get(f.aeronaveId) ?? 'Aeronave desconocida')}
                   </th>
                   <td className={estilos.numero}>{formatearDuracion(f.totalMin)}</td>
                   <td className={estilos.numero}>

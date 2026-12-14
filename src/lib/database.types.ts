@@ -54,6 +54,7 @@ export type Database = {
           tipo_mime: string | null
           updated_at: string
           updated_by: string | null
+          vuelo_externo_id: string | null
           vuelo_id: string | null
         }
         ComputedFields: never
@@ -71,6 +72,7 @@ export type Database = {
           tipo_mime?: string | null
           updated_at?: string
           updated_by?: string | null
+          vuelo_externo_id?: string | null
           vuelo_id?: string | null
         }
         Update: {
@@ -87,6 +89,7 @@ export type Database = {
           tipo_mime?: string | null
           updated_at?: string
           updated_by?: string | null
+          vuelo_externo_id?: string | null
           vuelo_id?: string | null
         }
         Relationships: [
@@ -109,6 +112,13 @@ export type Database = {
             columns: ["sesion_simulador_id"]
             isOneToOne: false
             referencedRelation: "sesiones_simulador"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adjuntos_vuelo_externo_id_fkey"
+            columns: ["vuelo_externo_id"]
+            isOneToOne: false
+            referencedRelation: "vuelos_externos"
             referencedColumns: ["id"]
           },
           {
@@ -1126,6 +1136,90 @@ export type Database = {
           {
             foreignKeyName: "vuelos_piloto_id_fkey"
             columns: ["piloto_id"]
+            isOneToOne: false
+            referencedRelation: "tripulantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vuelos_externos: {
+        Row: {
+          aeronave_clase: string
+          aeronave_hp: number | null
+          aeronave_marca: string
+          aeronave_motor: string | null
+          aeronave_tipo: string
+          cargo: string
+          compania: string
+          created_at: string
+          created_by: string | null
+          destino: string
+          fecha: string
+          hora_apagado: string
+          hora_encendido: string
+          id: string
+          matricula: string
+          origen: string
+          referencia_horaria: string
+          tiempo_instrumentos_min: number | null
+          tiempo_total_min: number
+          tripulante_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aeronave_clase: string
+          aeronave_hp?: number | null
+          aeronave_marca: string
+          aeronave_motor?: string | null
+          aeronave_tipo: string
+          cargo: string
+          compania: string
+          created_at?: string
+          created_by?: string | null
+          destino: string
+          fecha: string
+          hora_apagado: string
+          hora_encendido: string
+          id?: string
+          matricula: string
+          origen: string
+          referencia_horaria: string
+          tiempo_instrumentos_min?: number | null
+          tiempo_total_min: number
+          tripulante_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          aeronave_clase?: string
+          aeronave_hp?: number | null
+          aeronave_marca?: string
+          aeronave_motor?: string | null
+          aeronave_tipo?: string
+          cargo?: string
+          compania?: string
+          created_at?: string
+          created_by?: string | null
+          destino?: string
+          fecha?: string
+          hora_apagado?: string
+          hora_encendido?: string
+          id?: string
+          matricula?: string
+          origen?: string
+          referencia_horaria?: string
+          tiempo_instrumentos_min?: number | null
+          tiempo_total_min?: number
+          tripulante_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vuelos_externos_tripulante_id_fkey"
+            columns: ["tripulante_id"]
             isOneToOne: false
             referencedRelation: "tripulantes"
             referencedColumns: ["id"]

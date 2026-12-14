@@ -6,6 +6,7 @@ import {
   totalesDelMes,
   tripulantesEnAlerta,
 } from '@/domain/resumenOperaciones'
+import { vuelosParaFatiga } from '@/domain/vuelosExternos'
 import { useAeronaves } from '@/features/mantenimiento'
 import { useDatosDeHoras } from './useDatosDeHoras'
 import { useTripulantesDeHoras } from './useTripulantesDeHoras'
@@ -13,6 +14,8 @@ import { useTripulantesDeHoras } from './useTripulantesDeHoras'
 /**
  * Indicadores de un mes ("AAAA-MM", o null si no es válido): vuelos y tiempos, tripulantes en
  * ámbar o rojo en el mes y aeronaves activas con el servicio próximo o vencido (estado actual).
+ * Vuelos externos (Fase 9.3b, decisión de Darío, 14-dic-2026): no entran en los vuelos y tiempos
+ * del mes (solo compañía), pero sí en los tripulantes en alerta, como en Control de horas.
  */
 export function useResumenDelMes(anioMes: string | null, hoy: string) {
   const corte = anioMes ? corteDelMes(anioMes, hoy) : null
@@ -26,7 +29,7 @@ export function useResumenDelMes(anioMes: string | null, hoy: string) {
       ...totalesDelMes(datos.data.vuelos, anioMes),
       tripulantes: tripulantesEnAlerta(
         tripulantes.lista.map((t) => t.id),
-        datos.data.vuelos,
+        vuelosParaFatiga(datos.data.vuelos, datos.data.externos),
         datos.data.importadas,
         anioMes,
         hoy,

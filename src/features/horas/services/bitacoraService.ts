@@ -1,8 +1,8 @@
 /**
  * Datos y Excel de la bitácora de horas de pilotos (Fase 9.3a, ADR-0019). Los vuelos del piloto
- * (como piloto y como copiloto) y sus sesiones de simulador hasta el último día del periodo; las
- * cuentas las hace src/domain/bitacora. La base decide qué ve cada rol (RLS): el piloto solo lo
- * suyo.
+ * (como piloto y como copiloto), sus vuelos externos (Fase 9.3b, ADR-0021) y sus sesiones de
+ * simulador hasta el último día del periodo; las cuentas las hace src/domain/bitacora. La base
+ * decide qué ve cada rol (RLS): el piloto solo lo suyo.
  */
 import urlBitacora from '@/assets/plantillas/bitacora-pilotos.xlsx?url'
 import {
@@ -12,9 +12,11 @@ import {
   type PeriodoDeBitacora,
   type SesionDeSimulador,
   type VueloDeBitacora,
+  type VueloExternoDeBitacora,
 } from '@/domain/bitacora'
 import { referenciaDe } from '@/domain/referenciaHoraria'
 import { horaDeLaBase } from '@/domain/tiempos'
+import { esCargoExterno } from '@/domain/vuelosExternos'
 import { etiquetaTipoVuelo, TIPOS_VUELO, type TipoVuelo } from '@/features/vuelos'
 import { ErrorDeDatos } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
@@ -108,6 +110,53 @@ export async function consultarSesionesDeBitacora(
     fecha: s.fecha,
     equipo: s.equipo,
     tiempoMin: s.tiempo_min,
+  }))
+}
+
+/**
+ * Vuelos externos del tripulante hasta `hasta` (incluido): cada uno es un renglón de la bitácora
+ * con la aeronave escrita a mano. Los de fecha anterior al periodo hacen falta para el TOTAL
+ * ANTERIOR, igual que los vuelos.
+ */
+export async function consultarExternosDeBitacora(
+  tripulanteId: string,
+  hasta: string,
+): Promise<VueloExternoDeBitacora[]> {
+  const filas = await leerTodas((primera, ultima) =>
+    supabase
+      .from('vuelos_externos')
+      .select(
+        'id, tripulante_id, fecha, aeronave_marca, aeronave_clase, aeronave_tipo, matricula, aeronave_motor, aeronave_hp, origen, destino, compania, cargo, referencia_horaria, hora_encendido, hora_apagado, tiempo_total_min, tiempo_instrumentos_min',
+      )
+      .eq('tripulante_id', tripulanteId)
+      .lte('fecha', hasta)
+      .order('fecha')
+      .order('id')
+      .range(primera, ultima),
+  )
+  return filas.map((e) => ({
+    id: e.id,
+    tripulanteId: e.tripulante_id,
+    fecha: e.fecha,
+    aeronave: {
+      matricula: e.matricula,
+      marca: e.aeronave_marca,
+      // CHECK de la tabla: solo Bimo o Mono.
+      clase: e.aeronave_clase === 'Mono' ? 'Mono' : 'Bimo',
+      tipo: e.aeronave_tipo,
+      marcaMotor: e.aeronave_motor,
+      hp: e.aeronave_hp,
+    },
+    origen: e.origen,
+    destino: e.destino,
+    horaEncendido: horaDeLaBase(e.hora_encendido),
+    horaApagado: horaDeLaBase(e.hora_apagado),
+    referencia: referenciaDe(e.referencia_horaria),
+    tiempoTotalMin: e.tiempo_total_min,
+    tiempoInstrumentosMin: e.tiempo_instrumentos_min,
+    compania: e.compania,
+    // CHECK de la tabla: solo los tres cargos.
+    cargo: esCargoExterno(e.cargo) ? e.cargo : 'copiloto',
   }))
 }
 

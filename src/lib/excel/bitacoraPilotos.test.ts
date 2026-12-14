@@ -7,6 +7,7 @@ import {
   type PeriodoDeBitacora,
   type SesionDeSimulador,
   type VueloDeBitacora,
+  type VueloExternoDeBitacora,
 } from '@/domain/bitacora'
 import { serialDeFecha } from '@/domain/reportesAerocivil'
 import {
@@ -147,11 +148,39 @@ const previas = {
     tiempoTotal: 76_500,
   },
 }
+// Vuelo externo (Fase 9.3b) el 21, después de todo lo demás (no toca las filas ya verificadas):
+// como copiloto, reportado en UTC 13:00–15:00 Z (= 08:00–10:00 COL), 00:30 de instrumentos →
+// COPILOTO Día 01:30, Instrum 00:30; renglón propio con la aeronave escrita a mano.
+const externos: VueloExternoDeBitacora[] = [
+  {
+    id: 'e-1',
+    tripulanteId: YO,
+    fecha: '2026-12-21',
+    aeronave: {
+      matricula: 'N123AB',
+      marca: 'Beechcraft',
+      clase: 'Bimo',
+      tipo: 'BE20',
+      marcaMotor: 'PT6A-42',
+      hp: 850,
+    },
+    origen: 'SKBO',
+    destino: 'SKRG',
+    horaEncendido: '13:00',
+    horaApagado: '15:00',
+    referencia: 'UTC',
+    tiempoTotalMin: 120,
+    tiempoInstrumentosMin: 30,
+    compania: 'Aerotaxi del Sur',
+    cargo: 'copiloto',
+  },
+]
 const periodo: PeriodoDeBitacora = { tipo: 'mes', anioMes: '2026-12' }
 const bitacora = bitacoraDelPiloto({
   tripulanteId: YO,
   vuelos,
   sesiones,
+  externos,
   previas,
   desde: '2026-12-01',
   hasta: '2026-12-31',
@@ -174,10 +203,10 @@ const minutosDe = (valor: Parameters<typeof numeroDe>[0]) =>
   Math.round((numeroDe(valor) ?? NaN) * 1440)
 
 describe('bitácora de horas de pilotos', () => {
-  it('con 16 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
+  it('con 17 renglones hace dos hojas con el nombre del piloto y el periodo', async () => {
     const { excel, avisos } = await generar()
     expect(avisos).toEqual([])
-    expect(bitacora.renglones).toHaveLength(16)
+    expect(bitacora.renglones).toHaveLength(17)
     expect(excel.worksheets.map((h) => h.name)).toEqual([
       'PRUEBA Piloto 2026-12',
       'PRUEBA Piloto 2026-12 (2)',
@@ -267,14 +296,29 @@ describe('bitácora de horas de pilotos', () => {
     expect(['N14', 'P14', 'Q14'].map((r) => minutosDe(primera.getCell(r).value))).toEqual([
       10, 50, 20,
     ])
-    // La segunda hoja trae 5 renglones (incluida la segunda sesión de simulador); el resto queda
-    // vacío.
-    expect(segunda.getCell('A8').value).toBeNull()
-    expect(segunda.getCell('X8').value).toBeNull()
+    // La segunda hoja trae 6 renglones (la segunda sesión de simulador y el vuelo externo); el
+    // resto queda vacío.
+    expect(segunda.getCell('A9').value).toBeNull()
+    expect(segunda.getCell('X9').value).toBeNull()
     // La segunda sesión, sin descripción: ETAPAS en «-», OBSERVACIONES en «Simulador».
     expect(segunda.getCell('H7').value).toBe('-')
     expect(segunda.getCell('K7').value).toBe('Simulador')
     expect(minutosDe(segunda.getCell('M7').value)).toBe(45)
+    // El vuelo externo: la aeronave escrita a mano, ETAPAS = origen - destino, OBSERVACIONES =
+    // «Vuelo externo – <compañía>» y sus horas en COPILOTO (su cargo), que suman en el TIEMPO TOTAL.
+    expect(numeroDe(segunda.getCell('A8').value)).toBe(serialDeFecha('2026-12-21'))
+    expect(['B8', 'C8', 'D8', 'E8', 'F8', 'G8', 'H8'].map((r) => segunda.getCell(r).value)).toEqual(
+      ['Beechcraft', 'Bimo', 'BE20', 'N123AB', 'PT6A-42', 850, 'SKBO - SKRG'],
+    )
+    expect(segunda.getCell('K8').value).toBe('Vuelo externo – Aerotaxi del Sur')
+    expect(minutosDe(segunda.getCell('R8').value)).toBe(90)
+    expect(segunda.getCell('S8').value).toBeNull()
+    expect(minutosDe(segunda.getCell('T8').value)).toBe(30)
+    for (const ref of ['M8', 'N8', 'P8', 'Q8', 'U8', 'V8', 'W8'])
+      expect(segunda.getCell(ref).value).toBeNull()
+    expect(minutosDe(segunda.getCell('X8').value)).toBe(120)
+    // Hoja 2: los vuelos del 16 al 19 (4 × 01:20), la sesión del 20 (no suma) y el externo (02:00).
+    expect(h2.total.tiempoTotal).toBe(4 * 80 + 120)
   })
 
   it('TOTAL ANTERIOR de la primera hoja = horas de la última bitácora, escritas en cada columna', async () => {

@@ -6,7 +6,7 @@ import { useTripulantesDeHoras } from './useTripulantesDeHoras'
 import type { TripulanteDeHoras } from '../types'
 
 const SIN_TRIPULANTES: readonly TripulanteDeHoras[] = []
-const SIN_DATOS = { vuelos: [], importadas: [] }
+const SIN_DATOS = { vuelos: [], externos: [], importadas: [] }
 
 /** Alertas de horas de pilotos y copilotos activos a una fecha, con la cuenta del control. */
 export function useAlertasDeHoras(referencia: string) {

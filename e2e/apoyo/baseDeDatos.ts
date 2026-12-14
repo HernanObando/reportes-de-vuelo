@@ -197,7 +197,8 @@ async function borrarArchivos(
 
 async function adjuntosDe(
   c: Cliente,
-  columna: 'vuelo_id' | 'servicio_id' | 'certificado_id' | 'sesion_simulador_id',
+  columna:
+    'vuelo_id' | 'servicio_id' | 'certificado_id' | 'sesion_simulador_id' | 'vuelo_externo_id',
   ids: readonly string[],
 ): Promise<{ bucket: string; ruta: string }[]> {
   const todos: { bucket: string; ruta: string }[] = []
@@ -373,6 +374,22 @@ export async function limpiarDatosE2E(
     resumen,
   )
   await borrarPorIds(c, 'sesiones_simulador', idsSesiones, resumen)
+
+  // 3c. Vuelos externos de los tripulantes marcados (Fase 9.3b): sus soportes de Storage y luego
+  //     los vuelos (on delete restrict: deben irse antes que el tripulante; sus filas de adjuntos
+  //     se borran en cascada). Los de PRUEBA Piloto no se tocan: las pruebas no los crean.
+  const externos = [] as { id: string }[]
+  for (const trozo of enTrozos(idsTripulantes)) {
+    externos.push(
+      ...(comprobar(
+        await c.from('vuelos_externos').select('id').in('tripulante_id', trozo),
+        'vuelos externos',
+      ) as { id: string }[]),
+    )
+  }
+  const idsExternos = externos.map((e) => e.id)
+  await borrarAdjuntosConArchivos(c, await adjuntosDe(c, 'vuelo_externo_id', idsExternos), resumen)
+  await borrarPorIds(c, 'vuelos_externos', idsExternos, resumen)
 
   // 4. Programación y horas importadas del mes (con corrida registrada: también las de PRUEBA).
   if (conMes) {

@@ -1,9 +1,17 @@
 /**
  * Indicadores del mes para Dirección (Fase 9.2b, paridad F1): vuelos y tiempos del mes,
  * tripulantes que llegaron a ámbar o rojo y aeronaves con el servicio próximo o vencido.
- * Las horas se evalúan con las mismas reglas de horas.ts y limites.ts.
+ * Las horas se evalúan con las mismas reglas de horas.ts y limites.ts. Vuelos externos (Fase
+ * 9.3b, decisión de Darío, 14-dic-2026): no entran en los vuelos y tiempos del mes (solo
+ * compañía), pero sí en los tripulantes en alerta (fatiga), como en Control de horas.
  */
-import { acumularHoras, diasDelMes, registrosDeHoras, type HorasImportadasDia } from './horas'
+import {
+  acumularHoras,
+  diasDelMes,
+  registrosDeHoras,
+  type HorasImportadasDia,
+  type VueloParaHoras,
+} from './horas'
 import { evaluarLimites, nivelDeFatiga, type EstadoLimite } from './limites'
 import type { EstadoMantenimiento } from './mantenimiento'
 import type { VueloParaPanel } from './panelHoras'
@@ -37,7 +45,7 @@ export function corteDelMes(anioMes: string, hoy: string): string {
  */
 export function peorEstadoDelMes(
   tripulanteId: string,
-  vuelos: readonly VueloParaPanel[],
+  vuelos: readonly VueloParaHoras[],
   importadas: readonly HorasImportadasDia[],
   anioMes: string,
   corte: string,
@@ -60,7 +68,7 @@ export function peorEstadoDelMes(
 /** Cuántos tripulantes tuvieron como peor estado del mes el ámbar y cuántos el rojo. */
 export function tripulantesEnAlerta(
   tripulanteIds: readonly string[],
-  vuelos: readonly VueloParaPanel[],
+  vuelos: readonly VueloParaHoras[],
   importadas: readonly HorasImportadasDia[],
   anioMes: string,
   hoy: string,

@@ -508,3 +508,43 @@ describe('Horas: porcentaje hacia abajo y estado exacto', () => {
     expect(within(mes).queryByText(/Límite (alcanzado|excedido)/)).not.toBeInTheDocument()
   })
 })
+
+describe('Horas: vuelos externos (Fase 9.3b)', () => {
+  // Prueba Piloto: 2 h de la compañía el 20 de mayo y un vuelo externo de 8 h ese mismo día.
+  function sembrarExterno() {
+    controlSimulado.sembrar('vuelos_externos', [
+      {
+        id: 'ext-1',
+        tripulante_id: 't-piloto',
+        fecha: '2026-05-20',
+        tiempo_total_min: 480,
+        matricula: 'N777',
+      },
+    ])
+  }
+
+  it('cuentan en las horas y la fatiga del piloto y salen marcados en el tiempo por aeronave', async () => {
+    sembrarExterno()
+    renderizar(`/horas?fecha=${REF}`, 'piloto')
+    await screen.findByRole('region', { name: /^Horas de / })
+    // Día: 02:00 de la compañía + 08:00 externo = 10:00 (pasa de 9 h).
+    expect(metros()[0]).toHaveTextContent('10:00 · Límite: 9 h')
+    expect(screen.getByText('20/05/2026: 10:00 h (límite 9 h)')).toBeInTheDocument()
+    const tabla = screen.getByRole('region', { name: 'Tiempo volado por aeronave' })
+    const externo = within(tabla).getByRole('row', { name: /N777 \(externo\)/ })
+    expect(externo).toHaveTextContent('08:00')
+    expect(externo).toHaveTextContent('—')
+  })
+
+  it('cuentan en el control de horas, pero no en las horas de la flota', async () => {
+    sembrarExterno()
+    renderizar(`/direccion/horas?fecha=${REF}`)
+    await screen.findByRole('region', { name: 'Horas por tripulante' })
+    const fila = filasControl().find((x) => x.textContent?.includes('Prueba Piloto'))
+    expect(within(fila as HTMLElement).getAllByRole('cell')[0]).toHaveTextContent('10:00')
+    const flota = await screen.findByRole('table', { name: 'Tiempo de la flota por aeronave' })
+    expect(flota).not.toHaveTextContent('N777')
+    const cruzada = screen.getByRole('table', { name: 'Tiempo por piloto y aeronave' })
+    expect(cruzada).not.toHaveTextContent('N777')
+  })
+})

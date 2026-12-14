@@ -27,6 +27,7 @@ const adjunto = (id: string, nombre: string, dueno: Record<string, string>) => (
   servicio_id: null,
   certificado_id: null,
   sesion_simulador_id: null,
+  vuelo_externo_id: null,
   bucket: 'vuelos-adjuntos',
   ruta: `x/${id}`,
   nombre_archivo: nombre,
@@ -96,6 +97,38 @@ it('simulador sin descripción: muestra «Simulador» sola', async () => {
   renderizar()
   await screen.findByText('hoja-de-vuelo.pdf')
   expect(filas()[2]).toHaveTextContent('15/03/2026SimuladorSimulador—Ana Rojas')
+})
+
+it('el soporte de un vuelo externo sale con el tipo «Vuelo externo» y su matrícula marcada', async () => {
+  controlSimulado.sembrar('vuelos_externos', [
+    {
+      id: 'ext1',
+      tripulante_id: 't-ana',
+      fecha: '2026-06-01',
+      matricula: 'N123AB',
+      origen: 'SKBO',
+      destino: 'SKRG',
+      compania: 'Aerotaxi del Sur',
+    },
+  ])
+  controlSimulado.sembrar('adjuntos', [
+    adjunto('a5', 'soporte-externo.pdf', {
+      vuelo_externo_id: 'ext1',
+      bucket: 'vuelos-externos-soportes',
+    }),
+  ])
+  renderizar()
+  await screen.findByText('soporte-externo.pdf')
+  expect(filas()[0]).toHaveTextContent(
+    '01/06/2026Vuelo externoAerotaxi del Sur: SKBO → SKRGN123AB (externo)Ana Rojas',
+  )
+  fireEvent.change(screen.getByLabelText('Tipo de documento'), { target: { value: 'externo' } })
+  expect(filas()).toHaveLength(1)
+  expect(
+    within(screen.getByLabelText('Tipo de documento')).getByRole('option', {
+      name: 'Vuelo externo',
+    }),
+  ).toBeInTheDocument()
 })
 
 it('filtra por tipo, aeronave, tripulante y mes', async () => {

@@ -7,7 +7,8 @@
 - **Fase:** 9.3a
 - **Relacionados:** [ADR-0002](ADR-0002-base-de-datos.md), [ADR-0003](ADR-0003-reglas-horas.md),
   [ADR-0007](ADR-0007-panel-y-control-de-horas.md), [ADR-0017](ADR-0017-paridad-fase-9-2b.md),
-  [ADR-0018](ADR-0018-retencion-de-documentos.md), [ADR-0020](ADR-0020-referencia-horaria-de-los-vuelos.md)
+  [ADR-0018](ADR-0018-retencion-de-documentos.md), [ADR-0020](ADR-0020-referencia-horaria-de-los-vuelos.md),
+  [ADR-0021](ADR-0021-vuelos-externos.md)
 
 ## Contexto
 
@@ -188,6 +189,19 @@ El último es el primero reportado en UTC: da lo mismo.
 - Eliminar el certificado **no borra** la sesión de simulador ni sus horas en la bitácora; queda la constancia
   **«Certificado eliminado por &lt;nombre&gt; el &lt;fecha&gt;»**.
 - Se implementa **al retomar la retención (Fase 9.2d)**. Hoy no cambia código ni SQL.
+
+### Vuelos externos (Fase 9.3b, ADR-0021)
+
+19b. Los **vuelos externos** (los que el piloto hace por fuera de la compañía, en una aeronave escrita a
+     mano) van en la bitácora: **cada uno en su propio renglón**, ordenado con los demás por fecha y, en la
+     misma fecha, por hora de encendido en Colombia (un externo en UTC se pasa a hora Colombia). Nunca se une
+     con otro vuelo aunque sea la misma fecha y matrícula. CARACTERÍSTICAS DEL AVIÓN = lo escrito a mano
+     (motor y H.P. en blanco si no se escribieron); ETAPAS = `ORIGEN - DESTINO`; **OBSERVACIONES = «Vuelo
+     externo – &lt;compañía&gt;»**. Día, Noche e Instrum. con las mismas reglas del punto 7; la columna sale
+     del cargo escogido al registrarlo: **Copiloto → COPILOTO**, **Autónomo → AUTÓNOMO**, **Entrenamiento →
+     ESCUELA DE ENTRENAMIENTO** (como el punto 6b). Suman en TIEMPO TOTAL, TOTAL ANTERIOR y GRAN TOTAL. Lo
+     hacen las mismas funciones (`vueloExternoEnLaBitacora`, `grupoDelVuelo` y `horasDelVuelo` en
+     `src/domain/bitacora.ts`), para la pantalla y el Excel.
 
 ### Vuelos por verificar
 
