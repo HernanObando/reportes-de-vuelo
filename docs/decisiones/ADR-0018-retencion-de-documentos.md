@@ -199,6 +199,26 @@ retomarla:
      constancia **«Certificado eliminado por &lt;nombre&gt; el &lt;fecha&gt;»**.
    - Se implementa **al retomar esta rama (Fase 9.2d)**, junto con el punto 2. Hoy no cambia código ni SQL.
 
+## Al retomar la rama: quinto dueño de adjuntos, los vuelos externos (nota del 14-dic-2026)
+
+La migración `20261214120000_vuelos_externos.sql` (Fase 9.3b, [ADR-0021](ADR-0021-vuelos-externos.md), aprobada
+por Darío el 14-dic-2026) agrega un **quinto dueño** a `public.adjuntos`: la columna `vuelo_externo_id` (soporte
+opcional de un vuelo externo, bucket `vuelos-externos-soportes`), y reemplaza otra vez las tres restricciones de
+`adjuntos`. El SQL de esta rama **todavía no se toca**; al retomarla:
+
+1. **Fecha nueva:** posterior también a `20261214120000`.
+2. **Ajustarla para el quinto dueño (`vuelo_externo_id`)**, igual que el punto 2 de la nota anterior:
+   `adjuntos_archivados` y su `num_nonnulls(...) = 1`, la política de lectura de constancias propias (con
+   `privado.vuelo_externo_es_propio`), `documentos_archivables`, `archivar_documentos`, los tipos, el dominio,
+   los servicios, las pruebas de retención y la limpieza E2E.
+3. **Decidido por Darío (14-dic-2026): los soportes de vuelos externos se conservan**, igual que los
+   certificados de simulador.
+   - **No entran** en la alerta automática de retención de 12 meses: `documentos_archivables` no los incluye.
+   - Solo el **director de operaciones** (y el **administrador**) puede eliminarlos, **uno a uno y con
+     confirmación**.
+   - Eliminar el soporte **no borra** el vuelo externo ni sus horas (bitácora, horas y fatiga).
+   - Se implementa **al retomar esta rama (Fase 9.2d)**. Hoy no cambia código ni SQL.
+
 ## Pruebas
 
 - Unitarias del dominio (`src/domain/retencion.test.ts`, 100 % de cobertura), del servicio con el doble de
