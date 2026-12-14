@@ -455,7 +455,7 @@ describe('horas y fatiga: los vuelos externos SÍ cuentan', () => {
     expect(fila.acumulados.dia).toBe(600)
   })
 
-  it('no anulan las horas importadas de su mes (decisión de Darío, 14-dic-2026)', () => {
+  it('no anulan las horas importadas de su mes (propuesta aceptada por Darío, 14-dic-2026)', () => {
     const importadas = [{ tripulanteId: YO, fecha: '2026-12-02', minutos: 60 }]
     const registros = registrosDeHoras(YO, externosParaHoras([externoHoras()]), importadas)
     expect(registros.map((r) => r.origen).sort()).toEqual(['importada', 'vuelo'])

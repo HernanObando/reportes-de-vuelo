@@ -6,7 +6,7 @@
 --
 -- Agrega: la tabla vuelos_externos, su función privado.vuelo_externo_es_propio, la columna
 -- adjuntos.vuelo_externo_id y el bucket privado vuelos-externos-soportes.
--- Cambia dos cosas existentes (aprobadas por Darío el 14-dic-2026):
+-- Cambia dos cosas existentes (aprobadas por Darío al aprobar esta migración (14-dic-2026)):
 --   a) Las tres restricciones de public.adjuntos se reemplazan para aceptar un quinto dueño (el
 --      vuelo externo); los cuatro casos que ya existían quedan exactamente iguales.
 --   b) privado.horas_para_limites (aviso de límites al registrar un vuelo) suma también los vuelos
@@ -216,8 +216,9 @@ create policy vuelos_externos_soportes_delete on storage.objects
 
 -- 4. Aviso de límites al registrar un vuelo (Fase 4.1): la misma función, con los mismos permisos y
 --    la misma firma, que ahora suma también los vuelos externos del tripulante (origen 'externo').
---    La app no los cuenta como «mes con vuelos» para la regla de las horas importadas (decisión de
---    Darío, 14-dic-2026). create or replace conserva los permisos de la función.
+--    La app no los cuenta como «mes con vuelos» para la regla de las horas importadas (propuesta
+--    de Claude Code, aceptada por Darío al aprobar esta migración). create or replace conserva
+--    los permisos de la función.
 create or replace function privado.horas_para_limites(p_fecha date, p_tripulantes uuid[])
 returns table (tripulante_id uuid, fecha date, minutos integer, origen text)
 language sql

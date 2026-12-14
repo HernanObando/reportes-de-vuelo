@@ -15,8 +15,9 @@ export interface VueloParaHoras {
   tiempoTotalMin: number
   /**
    * Vuelo externo (Fase 9.3b, ADR-0021): cuenta en las horas y la fatiga del tripulante, pero no
-   * hace que su mes cuente como «mes con vuelos» para la regla de las horas importadas (decisión
-   * de Darío, 14-dic-2026: las importadas vienen del Excel de la compañía y no lo incluyen).
+   * hace que su mes cuente como «mes con vuelos» para la regla de las horas importadas (propuesta
+   * de Claude Code, aceptada por Darío al aprobar la migración, 14-dic-2026: las importadas vienen
+   * del Excel de la compañía y no lo incluyen).
    */
   externo?: boolean
 }

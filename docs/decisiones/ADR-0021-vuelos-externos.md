@@ -1,8 +1,7 @@
 # ADR-0021: Vuelos externos (Fase 9.3b)
 
-- **Estado:** Aceptada (decisiones de Darío, 2026-12-14). **La migración
-  `20261214120000_vuelos_externos.sql` está escrita y pasó el dry-run, pero no está aplicada**: falta la
-  aprobación de Darío. Mientras no se aplique, la app de Darío se corre desde `main`.
+- **Estado:** Aceptada (decisiones de Darío, 2026-12-14). Migración `20261214120000_vuelos_externos.sql`
+  aplicada a la base el 14-dic-2026 con su aprobación.
 - **Fecha:** 2026-12-14
 - **Fase:** 9.3b
 - **Relacionados:** [ADR-0003](ADR-0003-reglas-horas.md), [ADR-0007](ADR-0007-panel-y-control-de-horas.md),
@@ -84,7 +83,8 @@ compañía: no se reportan a la Aerocivil ni entran en las horas de las aeronave
     Darío) para sumar los externos con origen `'externo'`. En el panel de Horas, la tabla «Tiempo volado por aeronave» los muestra por matrícula como
     «&lt;MATRÍCULA&gt; (externo)», sin tiempo de vuelo.
 13. **Horas importadas:** los externos **no cuentan** como «mes con vuelos» para la regla que descarta las
-    horas importadas de un mes con vuelos (decisión de Darío, 14-dic-2026).
+    horas importadas de un mes con vuelos (propuesta de Claude Code, aceptada por Darío al aprobar la
+    migración, 14-dic-2026).
 14. **Indicadores del tablero:** «Tripulantes en alerta» sí cuenta los externos; los totales del mes (vuelos y
     tiempos) son solo de la compañía (decisión de Darío, «Alerta sí, totales no»).
 
@@ -98,18 +98,21 @@ compañía: no se reportan a la Aerocivil ni entran en las horas de las aeronave
 
 ## Consecuencias
 
-- **Migración `20261214120000_vuelos_externos.sql`** (sin aplicar): crea `vuelos_externos` con sus índices,
+- **Migración `20261214120000_vuelos_externos.sql`** (aplicada el 14-dic-2026): crea `vuelos_externos` con sus índices,
   disparadores, RLS y políticas, la función `privado.vuelo_externo_es_propio`, la columna
   `adjuntos.vuelo_externo_id`, el bucket y sus políticas, y **cambia dos cosas existentes** (aprobadas por
-  Darío el 14-dic-2026): las tres restricciones de `adjuntos` y la función `privado.horas_para_limites`.
-  **Mientras no esté aplicada, la app de Darío no debe correr desde esta rama**: Vuelo, Horas y Documentos
-  consultan la tabla nueva.
-- `src/lib/database.types.ts` se escribió a mano para la tabla y la columna nuevas: al aplicar la migración
-  hay que regenerarlo y comprobar que no cambie nada más.
+  Darío al aprobar esta migración, 14-dic-2026): las tres restricciones de `adjuntos` y la función
+  `privado.horas_para_limites`.
+- `src/lib/database.types.ts` se escribió a mano para la tabla y la columna nuevas; regenerado desde la base
+  después de aplicar la migración (`supabase gen types --remote`), quedó idéntico.
 - La prueba E2E (`e2e/16-vuelos-externos.e2e.ts`, marzo de 2031, solo datos E2E-) se corre después de
   aplicar la migración. La limpieza de la E2E borra los vuelos externos de los tripulantes E2E- (primero sus
   soportes) antes que su ficha.
 - **Retención (9.2d, ADR-0018):** `adjuntos` tiene ahora un **quinto dueño**. `adjuntos_archivados` tendrá que
-  aceptar `vuelo_externo_id` y el bucket nuevo. Pendiente de Darío: si los soportes de vuelos externos se
-  archivan con el plazo de los documentos de vuelo o se conservan como los certificados de simulador.
-- La rama de retención (`fase-9.2d-retencion`) no se tocó.
+  aceptar `vuelo_externo_id` y el bucket nuevo.
+- **Conservación de los soportes de vuelos externos (decisión de Darío, 14-dic-2026):** se tratan igual que
+  los certificados de simulador (ADR-0019). **Se conservan**: **no entran** en la alerta automática de
+  retención de 12 meses (`documentos_archivables` no los incluye). Solo el **director de operaciones** (y el
+  **administrador**) los elimina, **uno a uno y con confirmación**; eliminar el soporte **no borra** el vuelo
+  externo ni sus horas (bitácora, horas y fatiga). Se implementa al retomar la retención (Fase 9.2d); la nota
+  está también en ADR-0018 de la rama `fase-9.2d-retencion`.
