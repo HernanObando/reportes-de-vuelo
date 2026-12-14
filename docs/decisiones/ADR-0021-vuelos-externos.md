@@ -1,6 +1,6 @@
 # ADR-0021: Vuelos externos (Fase 9.3b)
 
-- **Estado:** Aceptada (decisiones de Darío, 2026-12-14). Migración `20261214120000_vuelos_externos.sql`
+- **Estado:** **Fase 9.3b cerrada y unida a `main` el 14-dic-2026, probada por Darío.** Aceptada (decisiones de Darío, 2026-12-14). Migración `20261214120000_vuelos_externos.sql`
   aplicada a la base el 14-dic-2026 con su aprobación.
 - **Fecha:** 2026-12-14
 - **Fase:** 9.3b

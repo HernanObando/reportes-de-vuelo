@@ -66,7 +66,8 @@ compila y se corre desde `main`, o desde una rama **solo si la migración de esa
 base** (`git branch --show-current` antes de `npm run build` o de `scripts/iniciar-app-red-local.bat`). Una rama
 con migración sin aplicar consulta tablas que aún no existen y rompe pantallas. **Fase 9.3a
 (bitácora de pilotos) cerrada y unida a `main` el 12-dic-2026** (sus migraciones, hasta
-`20261212190000`, están aplicadas). Hoy: `fase-9.2d-retencion` **no** puede correr (la migración de
+`20261212190000`, están aplicadas). **Fase 9.3b (vuelos externos) cerrada y unida a `main` el 14-dic-2026,
+probada por Darío** (su migración `20261214120000` está aplicada). Hoy: `fase-9.2d-retencion` **no** puede correr (la migración de
 retención, ADR-0018, no está aplicada y sigue pendiente de la prueba de Duvan).
 
 ## Datos durante el desarrollo (criterio de Darío)
