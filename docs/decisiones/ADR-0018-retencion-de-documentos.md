@@ -219,6 +219,26 @@ opcional de un vuelo externo, bucket `vuelos-externos-soportes`), y reemplaza ot
    - Eliminar el soporte **no borra** el vuelo externo ni sus horas (bitácora, horas y fatiga).
    - Se implementa **al retomar esta rama (Fase 9.2d)**. Hoy no cambia código ni SQL.
 
+## Al retomar la rama: firma del director (nota del 19-dic-2026)
+
+La migración `20261219120000_firma_del_director.sql` (Fase 9.3c, [ADR-0022](ADR-0022-firma-del-director.md),
+**todavía sin aplicar**: espera la aprobación de Darío) agrega cosas que **la retención de esta rama no incluye**:
+
+- la tabla `solicitudes_certificado` (el piloto pide su certificado firmado; la aprobada apunta a su certificado
+  en `documentos`, carpeta `documentos/solicitadas/<tripulante>/…`);
+- la tabla `documentos_firmados` (registro de cada documento que sale con la firma; solo datos, sin archivo);
+- el bucket privado `firmas` (la imagen de la firma, en la carpeta de quien la subió).
+
+El SQL de esta rama **todavía no se toca**; al retomarla:
+
+1. **Fecha nueva:** posterior también a `20261219120000` (si esa migración ya se aplicó).
+2. **Decidir con Darío** si esas tablas entran en la retención (alerta, paquete y archivado) o se conservan, y
+   cómo se trata un certificado aprobado que la retención archive (la solicitud lo referencia con
+   `documento_id`, que pasa a vacío si se borra el documento).
+3. **Propuesta, por confirmar con Darío:** el bucket `firmas` no entra (la imagen es una sola, la cambia solo su
+   dueño y no es un documento de vuelo).
+   La limpieza de archivos huérfanos tampoco lo lista (el admin no lo puede leer).
+
 ## Pruebas
 
 - Unitarias del dominio (`src/domain/retencion.test.ts`, 100 % de cobertura), del servicio con el doble de
