@@ -30,6 +30,15 @@ export const PREFIJO_NOTA_RESPALDO = 'E2E'
  */
 export const CERTIFICACION_PROPIA = `CERTIFICACION_HORAS_PRUEBA_PILOTO_${PRIMER_DIA_E2E}_${ULTIMO_DIA_E2E}.pdf`
 
+/**
+ * Firma del Director de operaciones (Fase 9.3c): las solicitudes de certificado firmado que crea la
+ * prueba llevan este prefijo en el motivo, y el nombre ficticio del director solo se escribe si el
+ * nombre estaba vacío (se restaura al final). Mismo valor que NOMBRE_FICTICIO_DEL_DIRECTOR de
+ * src/test/firmaFicticia.ts (aquí sin alias: «npm run e2e:limpiar» corre con Node directamente).
+ */
+export const PREFIJO_MOTIVO_SOLICITUD = 'E2E-'
+export const NOMBRE_DIRECTOR_E2E = 'E2E-Director Ficticio'
+
 /** Datos de Darío que la limpieza nunca borra (salvo su programación del mes de trabajo). */
 export const MATRICULAS_PROTEGIDAS: readonly string[] = ['HK900', 'HK901', 'HK902']
 export const AEROPUERTOS_PROTEGIDOS: readonly string[] = ['SKAR']

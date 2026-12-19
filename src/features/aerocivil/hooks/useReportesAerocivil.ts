@@ -7,6 +7,12 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  PARA_LA_AEROCIVIL,
+  periodoDelMes,
+  tipoDelLibroFirmado,
+  type FormatoDeDocumentoFirmado,
+} from '@/domain/firmaDirector'
+import {
   filasDeControl,
   horasDePilotosDelMes,
   programacionDelMes,
@@ -22,11 +28,17 @@ import {
   consultarCertificaciones,
   urlDeArchivo,
 } from '../services/archivoService'
-import { estadisticaDeLosDatos, generarCartaDeEstadistica } from '../services/cartasService'
+import {
+  estadisticaDeLosDatos,
+  generarCartaDeEstadistica,
+  type FirmaDeCarta,
+} from '../services/cartasService'
+import { registrarDocumentoFirmado } from '../services/documentosFirmadosService'
 import {
   consultarDatosDeReportes,
   generarArchivo,
   generarPdf,
+  type FirmaDelReporte,
   type ResultadoDePdf,
 } from '../services/reportesService'
 import {
@@ -42,6 +54,27 @@ export const CLAVES_AEROCIVIL = {
   datos: (anio: number) => ['aerocivil', 'reportes', anio] as const,
   archivoMensual: ['aerocivil', 'archivo', 'mensual'] as const,
   certificaciones: ['aerocivil', 'archivo', 'certificaciones'] as const,
+  documentosFirmados: ['aerocivil', 'firmados'] as const,
+  solicitudes: ['aerocivil', 'solicitudes'] as const,
+}
+
+/**
+ * Registra un libro o la carta de estadística del mes firmados (Fase 9.3c). Va antes de entregar
+ * el archivo: si no se puede registrar, el documento firmado no sale.
+ */
+async function registrarDelMes(
+  libro: 'horas' | 'cumplida' | 'programada' | 'estadistica',
+  formato: FormatoDeDocumentoFirmado,
+  anioMes: string,
+  nombreArchivo: string,
+): Promise<void> {
+  await registrarDocumentoFirmado({
+    tipo: libro === 'estadistica' ? 'estadistica_mensual' : tipoDelLibroFirmado(libro),
+    formato,
+    paraQuien: PARA_LA_AEROCIVIL,
+    ...periodoDelMes(anioMes),
+    nombreArchivo,
+  })
 }
 
 /**
@@ -102,16 +135,31 @@ interface PedidoDeDescarga {
   libro: LibroAerocivil
   anioMes: string
   datos: DatosDeReportes
+  /** Firma del Director de operaciones (HORAS y PROGRAMACIÓN; Fase 9.3c). */
+  firma?: FirmaDelReporte
 }
 
-/** Genera el libro y lo descarga en el navegador. Devuelve el archivo (con sus avisos). */
+/**
+ * Genera el libro y lo descarga en el navegador. Devuelve el archivo (con sus avisos). Con
+ * firma, primero lo registra en los documentos firmados.
+ */
 export function useDescargarReporte() {
+  const cliente = useQueryClient()
   return useMutation({
-    mutationFn: async ({ libro, anioMes, datos }: PedidoDeDescarga): Promise<ArchivoGenerado> => {
-      const archivo = await generarArchivo(libro, anioMes, datos, new Date())
+    mutationFn: async ({
+      libro,
+      anioMes,
+      datos,
+      firma,
+    }: PedidoDeDescarga): Promise<ArchivoGenerado> => {
+      const archivo = await generarArchivo(libro, anioMes, datos, new Date(), firma)
+      if (firma && libro !== 'control') {
+        await registrarDelMes(libro, 'excel', anioMes, archivo.nombre)
+      }
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_XLSX)
       return archivo
     },
+    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.documentosFirmados }),
   })
 }
 
@@ -119,6 +167,8 @@ interface PedidoDePdf {
   libro: LibroPdf
   anioMes: string
   datos: DatosDeReportes
+  /** Firma del Director de operaciones (HORAS y PROGRAMACIÓN CUMPLIDA; Fase 9.3c). */
+  firma?: FirmaDelReporte
 }
 
 export type ResultadoDePdfArchivado =
@@ -136,10 +186,14 @@ export function useDescargarPdf() {
       libro,
       anioMes,
       datos,
+      firma,
     }: PedidoDePdf): Promise<ResultadoDePdfArchivado> => {
       const ahora = new Date()
-      const resultado = await generarPdf(libro, anioMes, datos, ahora)
+      const resultado = await generarPdf(libro, anioMes, datos, ahora, firma)
       if (resultado.tipo === 'sin_datos') return resultado
+      if (firma && libro !== 'control') {
+        await registrarDelMes(libro, 'pdf', anioMes, resultado.archivo.nombre)
+      }
       descargarArchivo(resultado.archivo.nombre, resultado.archivo.datos, TIPO_PDF)
       const errorAlArchivar = await archivarSinPerder(() =>
         archivarPdfDelMes(
@@ -152,7 +206,10 @@ export function useDescargarPdf() {
       )
       return { ...resultado, errorAlArchivar }
     },
-    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual }),
+    onSettled: () => {
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual })
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.documentosFirmados })
+    },
   })
 }
 
@@ -160,6 +217,8 @@ interface PedidoDeCarta {
   anioMes: string
   datos: DatosDeReportes
   destinatario: string
+  /** Firma del Director de operaciones (Fase 9.3c). */
+  firma?: FirmaDeCarta
 }
 
 /** Genera la carta de estadística del mes, la descarga y la archiva. */
@@ -170,6 +229,7 @@ export function useCartaDeEstadistica() {
       anioMes,
       datos,
       destinatario,
+      firma,
     }: PedidoDeCarta): Promise<ResultadoDeArchivo> => {
       const ahora = new Date()
       const { estadistica, ...archivo } = await generarCartaDeEstadistica(
@@ -177,14 +237,19 @@ export function useCartaDeEstadistica() {
         datos,
         destinatario,
         ahora,
+        firma,
       )
+      if (firma) await registrarDelMes('estadistica', 'pdf', anioMes, archivo.nombre)
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_PDF)
       const errorAlArchivar = await archivarSinPerder(() =>
         archivarPdfDelMes(TIPO_DE_ARCHIVO.estadistica, anioMes, archivo, estadistica, ahora),
       )
       return { archivo, errorAlArchivar }
     },
-    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual }),
+    onSettled: () => {
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.archivoMensual })
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.documentosFirmados })
+    },
   })
 }
 

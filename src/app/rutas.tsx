@@ -1,6 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router-dom'
 import { Layout } from './Layout'
-import { RequiereAdmin, RequiereRol, RequiereSesion } from './RutasProtegidas'
+import { RequiereAdmin, RequiereDirector, RequiereRol, RequiereSesion } from './RutasProtegidas'
 import { ErrorDeRuta } from './ErroresDeApp'
 import { LoginPage } from '@/features/sesion'
 import {
@@ -11,6 +11,7 @@ import {
   BasesDeDatosPage,
   CertificacionesPage,
   DocumentosPage,
+  DocumentosFirmadosPage,
   CombustiblePage,
   ConfiguracionPage,
   ControlHorasPage,
@@ -32,6 +33,7 @@ import {
   ReportesAerocivilPage,
   RespaldosPage,
   ServiciosAeronavePage,
+  SolicitudesCertificadoPage,
   TableroOperacionesPage,
   VueloPage,
 } from './paginas'
@@ -184,6 +186,22 @@ export const rutas: RouteObject[] = [
                     ],
                   },
                   { path: 'certificaciones', element: <CertificacionesPage /> },
+                  {
+                    path: 'solicitudes',
+                    element: (
+                      <RequiereDirector>
+                        <SolicitudesCertificadoPage />
+                      </RequiereDirector>
+                    ),
+                  },
+                  {
+                    path: 'firmados',
+                    element: (
+                      <RequiereDirector>
+                        <DocumentosFirmadosPage />
+                      </RequiereDirector>
+                    ),
+                  },
                   { path: 'documentos', element: <DocumentosPage /> },
                   {
                     path: 'respaldos',

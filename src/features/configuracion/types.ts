@@ -10,7 +10,6 @@ export interface DatosCompania {
   web: string | null
   /** Obligatoria (ADR-0005, decisión 20). */
   ciudad: string
-  directorOperaciones: string | null
   /** Destinatario por defecto de la carta de estadística mensual. */
   destinatarioEstadistica: string | null
   // Datos fijos de cada plantilla (P1): código del formato, revisión y fecha de revisión.
@@ -27,6 +26,14 @@ export interface DatosCompania {
 
 export interface Compania extends DatosCompania {
   id: string
+  /**
+   * Nombre del Director de operaciones: lo escribe solo el director en su sección de
+   * Configuración (Fase 9.3c, decisión de Darío); el admin lo ve sin poder cambiarlo.
+   */
+  directorOperaciones: string | null
+  /** Ruta de la imagen de la firma en el bucket privado «firmas» (null: sin firma). */
+  firmaRuta: string | null
+  firmaActualizadaEn: string | null
 }
 
 /**
@@ -39,7 +46,6 @@ export const DATOS_COMPANIA_INICIALES: DatosCompania = {
   direccion: null,
   web: null,
   ciudad: 'Bogotá D.C.',
-  directorOperaciones: null,
   destinatarioEstadistica: 'Unidad Administrativa Especial de Aeronáutica Civil',
   codigoControlVuelos: '4_XCL_AVI_BOG_COL_018',
   revisionControlVuelos: 'Rev. Original',

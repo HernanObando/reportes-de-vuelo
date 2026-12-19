@@ -19,6 +19,8 @@ import {
   type PaginaDeCarta,
 } from './carta'
 import type { MetricasDeTexto } from './planDeHoja'
+import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
+import { pngDeFirmaFicticia } from '@/test/firmaFicticia'
 import { fuentesIncrustadas, leerFuentesCarta, leerPdf } from './paraPruebas'
 
 /** Medidas fijas: cada carácter mide medio tamaño de letra. */
@@ -259,6 +261,49 @@ describe('carta en PDF: plano', () => {
     expect(buscar(paginas[1], 'Quedamos').y).toBe(MEDIDAS_CARTA.yFecha)
     expect(buscar(paginas[1], 'Cordialmente,')).toBeDefined()
   })
+})
+
+describe('carta en PDF: firma del Director de operaciones (Fase 9.3c)', () => {
+  it('sin firma no hay imagen; con firma va centrada sobre la línea, sin cambiar el texto', () => {
+    const sin = planDeCarta(certificacion(), metricas)
+    const con = planDeCarta(certificacion(), metricas, { ancho: 300, alto: 100 })
+    expect(sin.every((p) => p.imagenes.length === 0)).toBe(true)
+    expect(con.map((p) => p.textos)).toEqual(sin.map((p) => p.textos))
+    const ultima = con[con.length - 1]
+    expect(ultima.imagenes).toHaveLength(1)
+    const linea = buscar(ultima, ' ______________________')
+    const despedida = buscar(ultima, 'Cordialmente,')
+    const imagen = ultima.imagenes[0]
+    // Guiones: 23 caracteres × 5,25 = 120,75 pt; la imagen 3:1 cabe a lo ancho (40,25 de alto).
+    expect(imagen.ancho).toBeCloseTo(120.75)
+    expect(imagen.alto).toBeCloseTo(40.25)
+    expect(imagen.x).toBeCloseTo(linea.x)
+    expect(imagen.y).toBeCloseTo(linea.y + 2)
+    expect(imagen.y + imagen.alto).toBeLessThan(despedida.y)
+    // Una firma alta se limita a 60 pt y queda centrada en los guiones.
+    const alta = planDeCarta(certificacion(), metricas, { ancho: 100, alto: 200 })
+    const i = alta[alta.length - 1].imagenes[0]
+    expect(i.alto).toBe(60)
+    expect(i.x + i.ancho / 2).toBeCloseTo(linea.x + 120.75 / 2)
+  })
+
+  it('el PDF lleva la imagen de la firma incrustada', async () => {
+    const { datos } = await generarPdfDeCarta(certificacion(), {
+      fuentes: leerFuentesCarta(),
+      titulo: 'Certificación de horas',
+      firma: { png: pngDeFirmaFicticia(), ancho: 360, alto: 120 },
+    })
+    const doc = await PDFDocument.load(datos)
+    const imagenes = doc.context
+      .enumerateIndirectObjects()
+      .filter(
+        ([, o]) =>
+          o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype')) === PDFName.of('Image'),
+      )
+    // pdf-lib guarda el PNG con transparencia como imagen y máscara (SMask).
+    expect(imagenes.length).toBeGreaterThanOrEqual(1)
+    expect((await leerPdf(datos)).textos[0].join(' ')).toContain('Cordialmente,')
+  }, 60_000)
 })
 
 describe('carta en PDF: archivo', () => {

@@ -28,6 +28,7 @@ import {
   escribirListaDeFestivos,
   llenarFechasDelMes,
 } from './hojaDelMes'
+import { firmarHoja, type FirmaDelMes } from './firmaEnHoja'
 import { LibroExcel, type EstilosExcel, type HojaExcel, type ResultadoLibro } from './libroExcel'
 
 /** Celdas de la plantilla (mapa de plantillas, ADR-0012). */
@@ -38,6 +39,8 @@ export interface DatosLibroProgramacion {
   variante: VarianteProgramacion
   /** Los 12 meses del año (de `mesesDeProgramacion`). */
   meses: MesDeProgramacion[]
+  /** Firma del Director de operaciones en las hojas del mes "AAAA-MM" (Fase 9.3c). */
+  firma?: FirmaDelMes
 }
 
 function llenarHoja(
@@ -111,6 +114,9 @@ export async function generarLibroProgramacion(
       const aviso = llenarHoja(hoja, mes.anioMes, grupo, datos, libro.estilos)
       if (aviso) avisos.add(aviso)
       ampliarReglaDeFestivos(hoja, nombre, MAPA.festivos)
+      if (datos.firma?.anioMes === mes.anioMes) {
+        await firmarHoja(libro, nombre, MAPA.lineaDeFirma[i], datos.firma.firma)
+      }
     }
   }
   const anio = Number(datos.meses[0].anioMes.slice(0, 4))

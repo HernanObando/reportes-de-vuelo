@@ -18,6 +18,12 @@ export const NS = {
 
 const TIPO_HOJA = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml'
 const RELACION_HOJA = `${NS.relacionesDoc}/worksheet`
+const TIPO_DIBUJO = 'application/vnd.openxmlformats-officedocument.drawing+xml'
+const RELACION_DIBUJO = `${NS.relacionesDoc}/drawing`
+const RELACION_IMAGEN = `${NS.relacionesDoc}/image`
+const NS_DIBUJO = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing'
+const NS_DRAWINGML = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+const EMU_POR_PUNTO = 12_700
 /** Las partes nuevas no agregan entradas de carpeta al zip (la plantilla no las tiene). */
 const SIN_CARPETAS = { createFolders: false }
 const DECLARACION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
@@ -42,6 +48,10 @@ function serializarXml(doc: Document): string {
   const texto = new XMLSerializer().serializeToString(doc)
   return texto.startsWith('<?xml') ? texto : DECLARACION + texto
 }
+
+/** Texto seguro para un atributo XML escrito a mano. */
+const escaparAtributo = (texto: string): string =>
+  texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 /** Elementos descendientes con ese nombre local (sin importar el espacio de nombres). */
 export function elementos(raiz: Document | Element, nombre: string): Element[] {
@@ -569,6 +579,44 @@ export class HojaExcel {
     cols.appendChild(col)
   }
 
+  /** Alto en puntos de una fila: el suyo (ht) o el de la hoja por defecto. */
+  altoDeFila(numero: number): number {
+    const ht = this.fila(numero, false)?.getAttribute('ht')
+    if (ht) return Number(ht)
+    return Number(elementos(this.doc, 'sheetFormatPr')[0]?.getAttribute('defaultRowHeight') ?? 15)
+  }
+
+  /**
+   * Ancho en caracteres de una columna: el de `<cols>` o el de la hoja por defecto
+   * (defaultColWidth, o baseColWidth + 5 píxeles de margen: ECMA-376, 18.3.1.81).
+   */
+  caracteresDeColumna(numero: number): number {
+    const col = elementos(this.doc, 'col').find(
+      (c) => Number(c.getAttribute('min')) <= numero && numero <= Number(c.getAttribute('max')),
+    )
+    const ancho = col?.getAttribute('width')
+    if (ancho) return Number(ancho)
+    const formato = elementos(this.doc, 'sheetFormatPr')[0]
+    const porDefecto = formato?.getAttribute('defaultColWidth')
+    if (porDefecto) return Number(porDefecto)
+    return Number(formato?.getAttribute('baseColWidth') ?? 8) + 5 / 7
+  }
+
+  /** Celdas combinadas que contienen la celda (columnas y filas desde 1); la celda sola si no. */
+  rangoCombinado(ref: string): { c1: number; r1: number; c2: number; r2: number } {
+    const { columna, fila } = separarReferencia(ref)
+    for (const combinada of elementos(this.doc, 'mergeCell')) {
+      const [inicio, fin] = (combinada.getAttribute('ref') ?? '').split(':')
+      if (!inicio || !fin) continue
+      const a = separarReferencia(inicio)
+      const b = separarReferencia(fin)
+      if (a.columna <= columna && columna <= b.columna && a.fila <= fila && fila <= b.fila) {
+        return { c1: a.columna, r1: a.fila, c2: b.columna, r2: b.fila }
+      }
+    }
+    return { c1: columna, r1: fila, c2: columna, r2: fila }
+  }
+
   /** Ajusta la última fila de <dimension> a la última fila con datos. */
   ajustarDimension(): void {
     const dimension = elementos(this.doc, 'dimension')[0]
@@ -934,6 +982,121 @@ export class LibroExcel {
       }
     }
     this.agregarTipo(destino, TIPO_HOJA)
+  }
+
+  /** Documento de relaciones de una parte; si no existe, se crea vacío. */
+  private async relacionesParaEditar(ruta: string): Promise<Document> {
+    const rutaRels = relacionesDe(ruta)
+    if (this.zip.file(rutaRels) || this.documentos.has(rutaRels)) {
+      return this.cargarParaEditar(rutaRels)
+    }
+    const doc = parsearXml(`<Relationships xmlns="${NS.relacionesPaquete}"/>`, rutaRels)
+    this.documentos.set(rutaRels, doc)
+    this.modificados.add(rutaRels)
+    return doc
+  }
+
+  /** Agrega una relación y devuelve su id (rId1, rId2… el primero libre). */
+  private static relacionar(rels: Document, tipo: string, destino: string): string {
+    const ids = new Set(elementos(rels, 'Relationship').map((r) => r.getAttribute('Id')))
+    let n = 1
+    while (ids.has(`rId${n}`)) n++
+    const relacion = rels.createElementNS(NS.relacionesPaquete, 'Relationship')
+    relacion.setAttribute('Id', `rId${n}`)
+    relacion.setAttribute('Type', tipo)
+    relacion.setAttribute('Target', destino)
+    rels.documentElement.appendChild(relacion)
+    return `rId${n}`
+  }
+
+  /** Dibujo de la hoja (logo…); si no tiene, se crea uno vacío y se enlaza a la hoja. */
+  private async dibujoDeHoja(hoja: HojaExcel): Promise<string> {
+    const enlace = elementos(hoja.doc, 'drawing')[0]
+    if (enlace) {
+      const id = enlace.getAttributeNS(NS.relacionesDoc, 'id')
+      const rels = await this.cargar(relacionesDe(hoja.ruta))
+      const destino = elementos(rels, 'Relationship')
+        .find((r) => r.getAttribute('Id') === id)
+        ?.getAttribute('Target')
+      if (!destino) throw new ErrorDePlantilla(`No se encontró el dibujo de la hoja ${hoja.ruta}.`)
+      return resolverDestino(carpetaDe(hoja.ruta), destino)
+    }
+    const ruta = this.siguienteRuta('xl/drawings/drawing', '.xml')
+    this.documentos.set(
+      ruta,
+      parsearXml(`<xdr:wsDr xmlns:xdr="${NS_DIBUJO}" xmlns:a="${NS_DRAWINGML}"/>`, ruta),
+    )
+    this.modificados.add(ruta)
+    this.agregarTipo(ruta, TIPO_DIBUJO)
+    const id = LibroExcel.relacionar(
+      await this.relacionesParaEditar(hoja.ruta),
+      RELACION_DIBUJO,
+      `../${ruta.slice('xl/'.length)}`,
+    )
+    const nuevo = hoja.doc.createElementNS(NS.principal, 'drawing')
+    nuevo.setAttributeNS(NS.relacionesDoc, 'r:id', id)
+    const raiz = hoja.doc.documentElement
+    const siguiente = Array.from(raiz.children).find((el) =>
+      DESPUES_DEL_ENCABEZADO.slice(DESPUES_DEL_ENCABEZADO.indexOf('drawing') + 1).includes(
+        el.localName,
+      ),
+    )
+    raiz.insertBefore(nuevo, siguiente ?? null)
+    return ruta
+  }
+
+  /**
+   * Agrega una imagen PNG a la hoja (firma del Director de operaciones, Fase 9.3c), con tamaño
+   * fijo desde una celda (oneCellAnchor): `columna` y `fila` desde 1; `dx`, `dy`, `ancho` y
+   * `alto` en puntos. Si la hoja ya tiene dibujo (logo) se agrega a ese; si no, se crea.
+   */
+  async agregarImagen(
+    nombreHoja: string,
+    png: Uint8Array,
+    ancla: { columna: number; fila: number; dx: number; dy: number; ancho: number; alto: number },
+    nombre: string,
+  ): Promise<void> {
+    const hoja = await this.hoja(nombreHoja)
+    const rutaDibujo = await this.dibujoDeHoja(hoja)
+    const dibujo = await this.cargarParaEditar(rutaDibujo)
+
+    const rutaImagen = this.siguienteRuta('xl/media/image', '.png')
+    this.zip.file(rutaImagen, png, SIN_CARPETAS)
+    const tipos = this.editar('[Content_Types].xml')
+    const tienePng = elementos(tipos, 'Default').some(
+      (d) => d.getAttribute('Extension')?.toLowerCase() === 'png',
+    )
+    if (!tienePng) {
+      const porDefecto = tipos.createElementNS(NS.tipos, 'Default')
+      porDefecto.setAttribute('Extension', 'png')
+      porDefecto.setAttribute('ContentType', 'image/png')
+      tipos.documentElement.insertBefore(porDefecto, tipos.documentElement.firstChild)
+    }
+    const idImagen = LibroExcel.relacionar(
+      await this.relacionesParaEditar(rutaDibujo),
+      RELACION_IMAGEN,
+      `../media/${archivoDe(rutaImagen)}`,
+    )
+
+    const id =
+      Math.max(0, ...elementos(dibujo, 'cNvPr').map((c) => Number(c.getAttribute('id')))) + 1
+    const emu = (puntos: number) => String(Math.round(puntos * EMU_POR_PUNTO))
+    const cx = emu(ancla.ancho)
+    const cy = emu(ancla.alto)
+    const fragmento = parsearXml(
+      `<xdr:oneCellAnchor xmlns:xdr="${NS_DIBUJO}" xmlns:a="${NS_DRAWINGML}" xmlns:r="${NS.relacionesDoc}">` +
+        `<xdr:from><xdr:col>${ancla.columna - 1}</xdr:col><xdr:colOff>${emu(ancla.dx)}</xdr:colOff>` +
+        `<xdr:row>${ancla.fila - 1}</xdr:row><xdr:rowOff>${emu(ancla.dy)}</xdr:rowOff></xdr:from>` +
+        `<xdr:ext cx="${cx}" cy="${cy}"/>` +
+        `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id}" name="${escaparAtributo(nombre)}"/>` +
+        `<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>` +
+        `<xdr:blipFill><a:blip r:embed="${idImagen}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
+        `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+        `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>` +
+        `<xdr:clientData/></xdr:oneCellAnchor>`,
+      rutaDibujo,
+    )
+    dibujo.documentElement.appendChild(dibujo.importNode(fragmento.documentElement, true))
   }
 
   /**

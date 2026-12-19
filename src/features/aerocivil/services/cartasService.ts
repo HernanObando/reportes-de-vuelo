@@ -43,14 +43,37 @@ const URL_LETRAS_CARTA: Record<keyof FuentesCarta, string> = {
   firmaNegrita: urlLiberationNegrita,
 }
 
-async function pdfDeCarta(contenido: ContenidoDeCarta, titulo: string, autor: string) {
+/** Firma del Director de operaciones para una carta (Fase 9.3c): PNG procesado y su tamaño. */
+export interface FirmaDeCarta {
+  png: Uint8Array
+  ancho: number
+  alto: number
+}
+
+async function pdfDeCarta(
+  contenido: ContenidoDeCarta,
+  titulo: string,
+  autor: string,
+  firma?: FirmaDeCarta,
+) {
   const [pdf, fuentes] = await Promise.all([import('@/lib/pdf'), descargarLetras(URL_LETRAS_CARTA)])
   const { datos } = await pdf.generarPdfDeCarta(contenido, {
     fuentes,
     titulo,
     autor: autor || undefined,
+    firma,
   })
   return datos
+}
+
+/** Sin nombre del director la firma quedaría sin nombre debajo: se pide escribirlo primero. */
+function exigirNombreParaFirmar(compania: CompaniaDeLaCarta, firma?: FirmaDeCarta): void {
+  if (firma && !compania.directorOperaciones.trim()) {
+    throw new ErrorDeDatos(
+      'datos_invalidos',
+      'Escribe tu nombre en Configuración antes de firmar: va debajo de la firma.',
+    )
+  }
 }
 
 // --- Certificación de horas -----------------------------------------------------------------
@@ -158,7 +181,7 @@ export async function generarCertificacion(
   pedido: PedidoDeCertificacion,
   tripulantes: readonly TripulanteCertificable[],
   ahora: Date,
-  opciones: { solicitadaPorTripulante?: boolean } = {},
+  opciones: { solicitadaPorTripulante?: boolean; firma?: FirmaDeCarta } = {},
 ): Promise<ArchivoGenerado> {
   const problema = errorDelPeriodo(pedido)
   if (problema) throw new ErrorDeDatos('datos_invalidos', problema)
@@ -169,6 +192,7 @@ export async function generarCertificacion(
     vuelosDelTripulante(tripulante.id, pedido.desde, pedido.hasta),
     leerAeronaves(),
   ])
+  exigirNombreParaFirmar(compania, opciones.firma)
   const hoy = fechaEnBogota(ahora)
   const contenido = cartaDeCertificacion(
     compania,
@@ -180,10 +204,14 @@ export async function generarCertificacion(
       hasta: pedido.hasta,
     },
     horasPorAeronave(vuelos, tripulante.id, pedido, aeronaves),
-    { hoy, destinatario: pedido.destinatario, ...opciones },
+    {
+      hoy,
+      destinatario: pedido.destinatario,
+      solicitadaPorTripulante: opciones.solicitadaPorTripulante,
+    },
   )
   const nombre = nombreDeArchivoDeCertificacion(tripulante.nombre, pedido)
-  const datos = await pdfDeCarta(contenido, contenido.asunto, compania.nombre)
+  const datos = await pdfDeCarta(contenido, contenido.asunto, compania.nombre, opciones.firma)
   return { nombre, datos, avisos: [] }
 }
 
@@ -203,7 +231,9 @@ export async function generarCartaDeEstadistica(
   datos: DatosDeReportes,
   destinatario: string,
   ahora: Date,
+  firma?: FirmaDeCarta,
 ): Promise<ArchivoGenerado & { estadistica: EstadisticaDelMes }> {
+  exigirNombreParaFirmar(datos.compania, firma)
   const estadistica = estadisticaDeLosDatos(datos, anioMes)
   const contenido = cartaDeEstadistica(datos.compania, estadistica, {
     hoy: fechaEnBogota(ahora),
@@ -211,7 +241,7 @@ export async function generarCartaDeEstadistica(
   })
   return {
     nombre: nombreDeArchivoDeEstadistica(anioMes),
-    datos: await pdfDeCarta(contenido, contenido.asunto, datos.compania.nombre),
+    datos: await pdfDeCarta(contenido, contenido.asunto, datos.compania.nombre, firma),
     avisos: [],
     estadistica,
   }

@@ -101,17 +101,20 @@ export async function archivarPdfDelMes(
 /**
  * Archiva una certificación: primero el archivo en `documentos/<id>/` y luego su fila en
  * documentos. Si la fila falla, intenta borrar el archivo. Con `solicitanteId` es la que pide el
- * propio tripulante: como él no puede borrar, un archivo sin fila lo quita Limpieza.
+ * propio tripulante: como él no puede borrar, un archivo sin fila lo quita Limpieza. También la
+ * usa el director al aprobar una solicitud de certificado firmado (Fase 9.3c): queda como
+ * certificado del piloto. Devuelve el id del documento.
  */
 export async function archivarCertificacion(
   archivo: Pick<ArchivoGenerado, 'nombre' | 'datos'>,
   hoy: string,
   solicitanteId?: string,
-): Promise<void> {
+  sinPermisoPropio = SIN_PERMISO_PROPIA,
+): Promise<string> {
   const id = crypto.randomUUID()
   const carpeta = solicitanteId ? `documentos/solicitadas/${solicitanteId}` : 'documentos'
   const ruta = `${carpeta}/${id}/${archivo.nombre}`
-  const sinPermiso = solicitanteId ? SIN_PERMISO_PROPIA : SIN_PERMISO
+  const sinPermiso = solicitanteId ? sinPermisoPropio : SIN_PERMISO
   await subir(ruta, archivo.datos, false, sinPermiso)
   const { error } = await supabase.from('documentos').insert({
     id,
@@ -125,6 +128,7 @@ export async function archivarCertificacion(
     await borrarArchivosDeStorage(BUCKET_REPORTES, [ruta])
     throw aErrorDeDatos(error, { sin_permiso: sinPermiso })
   }
+  return id
 }
 
 /** Meses archivados, del más reciente al más antiguo, con sus PDF. */
@@ -171,12 +175,25 @@ export async function consultarCertificaciones(
     .order('fecha', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw aErrorDeDatos(error)
-  return (data ?? []).map((d) => ({
+  const filas = data ?? []
+  // Las firmadas por el Director al aprobar una solicitud (Fase 9.3c) también llevan el
+  // tripulante solicitante: se distinguen por la solicitud aprobada que las apunta.
+  const firmadas = new Set<string>()
+  if (filas.some((d) => d.tripulante_solicitante_id)) {
+    const aprobadas = await supabase
+      .from('solicitudes_certificado')
+      .select('documento_id')
+      .eq('estado', 'aprobada')
+    if (aprobadas.error) throw aErrorDeDatos(aprobadas.error)
+    for (const s of aprobadas.data ?? []) if (s.documento_id) firmadas.add(s.documento_id)
+  }
+  return filas.map((d) => ({
     id: d.id,
     nombre: d.nombre,
     fecha: d.fecha,
     ruta: d.ruta,
-    solicitadaPorTripulante: Boolean(d.tripulante_solicitante_id),
+    solicitadaPorTripulante: Boolean(d.tripulante_solicitante_id) && !firmadas.has(d.id),
+    firmadaPorElDirector: firmadas.has(d.id),
   }))
 }
 

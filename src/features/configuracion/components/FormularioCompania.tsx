@@ -18,7 +18,6 @@ const esquema = z.object({
   direccion: z.string().trim(),
   web: z.string().trim(),
   ciudad: requerido('Escribe la ciudad.'),
-  directorOperaciones: z.string().trim(),
   destinatarioEstadistica: z.string().trim(),
   codigoControlVuelos: requerido(CODIGO),
   revisionControlVuelos: requerido(REVISION),
@@ -56,13 +55,22 @@ const PLANTILLAS: readonly { titulo: string; codigo: Campo; revision: Campo; fec
   },
 ]
 
+/** Datos editables por el admin (sin el nombre ni la firma del director, ni el id). */
+function aDatos(c: Compania): DatosCompania {
+  const datos: Partial<Compania> = { ...c }
+  delete datos.id
+  delete datos.directorOperaciones
+  delete datos.firmaRuta
+  delete datos.firmaActualizadaEn
+  return datos as DatosCompania
+}
+
 /** Valores del formulario: los null pasan a texto vacío. */
 function aValores(d: DatosCompania): ValoresCompania {
   return {
     ...d,
     direccion: d.direccion ?? '',
     web: d.web ?? '',
-    directorOperaciones: d.directorOperaciones ?? '',
     destinatarioEstadistica: d.destinatarioEstadistica ?? '',
   }
 }
@@ -82,7 +90,7 @@ export function FormularioCompania({ compania }: FormularioCompaniaProps) {
     formState: { errors },
   } = useForm<ValoresCompania>({
     resolver: zodResolver(esquema),
-    defaultValues: aValores(compania ?? DATOS_COMPANIA_INICIALES),
+    defaultValues: aValores(compania ? aDatos(compania) : DATOS_COMPANIA_INICIALES),
   })
 
   const enviar = handleSubmit(async (v) => {
@@ -93,7 +101,6 @@ export function FormularioCompania({ compania }: FormularioCompaniaProps) {
           ...v,
           direccion: v.direccion || null,
           web: v.web || null,
-          directorOperaciones: v.directorOperaciones || null,
           destinatarioEstadistica: v.destinatarioEstadistica || null,
         },
       })
@@ -122,8 +129,11 @@ export function FormularioCompania({ compania }: FormularioCompaniaProps) {
           <CampoTexto etiqueta="Ciudad" error={errors.ciudad?.message} {...register('ciudad')} />
           <CampoTexto
             etiqueta="Nombre del Director de Operaciones"
-            placeholder="Ej. Juan Pérez"
-            {...register('directorOperaciones')}
+            className={estilos.soloLectura}
+            value={compania?.directorOperaciones ?? ''}
+            placeholder="Lo escribe el Director de operaciones"
+            readOnly
+            ayuda="Solo lo cambia el Director de operaciones, en su Configuración."
           />
           <CampoTexto
             etiqueta="Estadística mensual dirigida a"

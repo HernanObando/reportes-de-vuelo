@@ -757,6 +757,92 @@ Reglas en ADR-0021.
   - Esperado: Pide confirmación y lo borra con su soporte; desaparece de la bitácora y de las horas.
   - Notas:
 
+### 22. Firma del Director de operaciones (Fase 9.3c)
+
+Solo cuando la migración de la firma (`20261219120000_firma_del_director.sql`) esté aplicada en la base y la app
+corra desde la rama `fase-9.3c-firma-director` (o desde `main` cuando se una). Reglas en ADR-0022. Usa la firma de
+verdad solo si quieres: para probar sirve cualquier garabato en tinta oscura sobre papel blanco.
+
+- [ ] Como admin, abre Configuración.
+  - Esperado: Ves los datos de la compañía; «Nombre del Director de Operaciones» se ve pero no se puede escribir (dice que lo cambia el director). No hay sección de firma.
+  - Notas:
+
+- [ ] Como director, abre Configuración.
+  - Esperado: Ves solo «Firma del Director de operaciones»: tu nombre, «Todavía no has subido tu firma.» y el botón para elegir la imagen. No ves los datos de la compañía.
+  - Notas:
+
+- [ ] Escribe tu nombre y toca «Guardar nombre».
+  - Esperado: «Nombre guardado.»
+  - Notas:
+
+- [ ] Elige un archivo que no sea PNG ni JPG (por ejemplo un PDF), y luego una imagen de más de 2 MB.
+  - Esperado: No la acepta y dice por qué.
+  - Notas:
+
+- [ ] Elige una foto o escaneo de la firma (PNG o JPG).
+  - Esperado: Sale la vista previa sobre un fondo de cuadros: el fondo blanco ya es transparente y los márgenes están recortados.
+  - Notas:
+
+- [ ] Toca «Guardar firma» y escribe una contraseña equivocada.
+  - Esperado: «Contraseña incorrecta» y no se guarda.
+  - Notas:
+
+- [ ] Escribe tu contraseña correcta.
+  - Esperado: «Firma guardada.» y dice «Firma cargada el …».
+  - Notas:
+
+- [ ] Abre Dirección → Aerocivil → Reportes como **admin**.
+  - Esperado: No sale ninguna casilla «Incluir mi firma»; descarga todo sin firma, como antes.
+  - Notas:
+
+- [ ] Como director, en Reportes, mira cada documento.
+  - Esperado: Hay casilla «Incluir mi firma» en Horas de pilotos, Programación cumplida, Programación programada y la Carta de estadística; no en el Control de vuelos.
+  - Notas:
+
+- [ ] Marca «Incluir mi firma» en Horas de pilotos y descarga el Excel. Primero con una contraseña equivocada.
+  - Esperado: «Contraseña incorrecta» y no descarga nada. Con la correcta, descarga el Excel con tu firma sobre la línea y tu nombre debajo, en la hoja del mes.
+  - Notas:
+
+- [ ] Descarga también el PDF de Horas, la Programación cumplida (Excel y PDF), la programada y la carta de estadística, con la casilla marcada.
+  - Esperado: Cada uno con la firma sobre la línea y el nombre debajo. Sin la casilla, salen como antes.
+  - Notas:
+
+- [ ] Abre Dirección → Certificaciones y genera una certificación con «Incluir mi firma».
+  - Esperado: Pide la contraseña y el PDF sale con la firma sobre la línea y el nombre debajo.
+  - Notas:
+
+- [ ] Abre Dirección → Documentos firmados.
+  - Esperado: Sale cada documento que firmaste: tipo, formato, para quién (Aerocivil o el piloto), periodo, archivo, fecha y hora y quién firmó. No se puede cambiar ni borrar nada.
+  - Notas:
+
+- [ ] Entra como piloto y abre Mis Datos.
+  - Esperado: Sigue el certificado sin firma de siempre y además «Certificado firmado por el Director de operaciones» con «Solicitar certificado firmado».
+  - Notas:
+
+- [ ] Pide dos certificados firmados del mismo mes: uno con motivo «para el banco» y otro sin motivo.
+  - Esperado: «Solicitud enviada al Director de operaciones.» y salen en la tabla como «Pendiente».
+  - Notas:
+
+- [ ] Como director, abre Dirección.
+  - Esperado: En «Solicitudes de certificado» sale el número de pendientes.
+  - Notas:
+
+- [ ] Rechaza una sin escribir motivo y luego con el motivo «periodo equivocado».
+  - Esperado: Sin motivo no deja. Con motivo: «Solicitud de … rechazada.»
+  - Notas:
+
+- [ ] Aprueba la otra con tu contraseña.
+  - Esperado: «Certificado de … firmado y entregado.» y queda «Aprobada». Sale también en Documentos firmados y en Certificaciones («Firmada a solicitud del tripulante»).
+  - Notas:
+
+- [ ] Vuelve como piloto a Mis Datos.
+  - Esperado: La rechazada dice el motivo; la aprobada tiene «Descargar» y el PDF trae la firma del director. En «Mis certificados» sale «firmada por el Director de operaciones».
+  - Notas:
+
+- [ ] Como director, en Configuración, reemplaza la firma (otra imagen) y luego elimínala.
+  - Esperado: Las dos cosas piden la contraseña. Sin firma, la casilla «Incluir mi firma» sale deshabilitada con «Sube tu firma en Configuración» y en Solicitudes no deja aprobar.
+  - Notas:
+
 ## Al terminar
 
 Pasa a Duvan o a Claude los pasos con ❌ y sus notas (con captura de pantalla si se puede). Los

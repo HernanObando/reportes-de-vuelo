@@ -5,3 +5,7 @@ export { ReportesAerocivilPage } from './components/ReportesAerocivilPage'
 export { CertificacionesPage } from './components/CertificacionesPage'
 // El tripulante genera la suya desde «Mis Datos».
 export { CertificadoPropio } from './components/CertificadoPropio'
+// Firma del Director de operaciones (Fase 9.3c, ADR-0022): solicitudes de certificado firmado y
+// registro de documentos firmados (Dirección, solo el Director de operaciones).
+export { SolicitudesCertificadoPage } from './components/SolicitudesCertificadoPage'
+export { DocumentosFirmadosPage } from './components/DocumentosFirmadosPage'

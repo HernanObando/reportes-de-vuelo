@@ -66,6 +66,12 @@ export interface MapaHojaDeMes {
   encabezado: CeldasDeEncabezado
   fechas: CeldasDeFechas
   festivos: MapaDeFestivos
+  /**
+   * Celda de los guiones de la firma del Director de operaciones en cada hoja de mes (enero a
+   * diciembre; cambia de hoja a hoja en PROGRAMACIÓN). El nombre va en la fila de abajo, en la
+   * misma columna, y la imagen de la firma sobre los guiones (Fase 9.3c, ADR-0022).
+   */
+  lineaDeFirma: readonly string[]
 }
 
 export interface MapaHoras extends MapaHojaDeMes {
@@ -158,6 +164,7 @@ export const PLANTILLA_HORAS: MapaHoras = {
     ultimaFilaDeLaLista: 20,
     colorRojoDeLosDias: 'FFFF0000',
   },
+  lineaDeFirma: Array.from({ length: 12 }, () => 'W25'),
   filaSemanas: 18,
   columnasSemana: ['B', 'H', 'O', 'V'],
   columnaFatiga: 'AB',
@@ -181,6 +188,21 @@ export const PLANTILLA_PROGRAMACION: MapaProgramacion = {
     colorRojoDeLosDias: 'FFFF0000',
   },
   tablaDeFestivosDelMes: { primeraFila: 18, ultimaFila: 21, columnaDia: 'B', columnaNombre: 'C' },
+  // ENE … DIC, en el orden de hojasDelMes (en la plantilla la hoja DIC está antes que NOV).
+  lineaDeFirma: [
+    'X23',
+    'X23',
+    'X24',
+    'X23',
+    'Y22',
+    'Y22',
+    'Y22',
+    'Y22',
+    'X24',
+    'X24',
+    'X24',
+    'X23',
+  ],
 }
 
 // --- Bitácora de horas de pilotos (Fase 9.3a, ADR-0019) ----------------------------------------

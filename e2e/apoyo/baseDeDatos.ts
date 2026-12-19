@@ -10,6 +10,9 @@
  *   así nunca se borra algo del mes que no haya creado la prueba.
  * - Lista de protección: nada de HK900, HK901, HK902, SKAR ni de tripulantes «PRUEBA», salvo su
  *   programación del mes de trabajo.
+ * - Firma del director (Fase 9.3c): las solicitudes de certificado con motivo «E2E-» (y su
+ *   certificado y registro de firma) siempre; los documentos firmados del mes de trabajo, solo con
+ *   corrida registrada. La firma ficticia la limpia firmaE2E.ts (con la cuenta del director).
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -24,6 +27,7 @@ import {
   MES_E2E,
   PREFIJO_AEROPUERTO,
   PREFIJO_CERTIFICACION,
+  PREFIJO_MOTIVO_SOLICITUD,
   CERTIFICACION_PROPIA,
   PREFIJOS_MATRICULA,
   PREFIJO_NOTA_RESPALDO,
@@ -33,23 +37,32 @@ import {
   TRIPULANTES,
   ULTIMO_DIA_E2E,
 } from './constantes.ts'
-import type { Entorno } from './entorno.ts'
+import type { Entorno, Rol } from './entorno.ts'
 
 export type Cliente = SupabaseClient
 
-/** Cliente de Supabase con la sesión del admin de prueba (sin guardar la sesión en disco). */
-export async function conectarComoAdmin(entorno: Entorno): Promise<Cliente> {
+/**
+ * Cliente de Supabase con la sesión de esa cuenta de prueba (sin guardar la sesión en disco). Al
+ * entrar con la contraseña, la sesión cuenta como «contraseña confirmada» durante 5 minutos (lo
+ * que exige la base para la firma del director, Fase 9.3c).
+ */
+export async function conectarComo(entorno: Entorno, rol: Rol): Promise<Cliente> {
   const cliente = createClient(entorno.supabaseUrl, entorno.supabaseClave, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { error } = await cliente.auth.signInWithPassword({
-    email: entorno.cuentas.admin.correo,
-    password: entorno.cuentas.admin.clave,
+    email: entorno.cuentas[rol].correo,
+    password: entorno.cuentas[rol].clave,
   })
   // Solo el mensaje de Supabase (nunca el correo ni la clave).
   if (error)
-    throw new Error(`No se pudo iniciar sesión con la cuenta admin de prueba: ${error.message}`)
+    throw new Error(`No se pudo iniciar sesión con la cuenta ${rol} de prueba: ${error.message}`)
   return cliente
+}
+
+/** Cliente de Supabase con la sesión del admin de prueba (sin guardar la sesión en disco). */
+export function conectarComoAdmin(entorno: Entorno): Promise<Cliente> {
+  return conectarComo(entorno, 'admin')
 }
 
 export async function desconectar(cliente: Cliente): Promise<void> {
@@ -460,6 +473,50 @@ export async function limpiarDatosE2E(
     )
   }
 
+  // 7b. Solicitudes de certificado firmado de la prueba (motivo «E2E-», Fase 9.3c): primero sus
+  //     registros de firma, después las solicitudes y luego sus certificados (abajo, con los demás
+  //     documentos). Con corrida registrada, también los documentos firmados del mes de trabajo.
+  const solicitudes = comprobar(
+    await c
+      .from('solicitudes_certificado')
+      .select('id, documento_id')
+      .ilike('motivo', `${PREFIJO_MOTIVO_SOLICITUD}%`),
+    'solicitudes de certificado',
+  ) as { id: string; documento_id: string | null }[]
+  const idsSolicitudes = solicitudes.map((s) => s.id)
+  const firmados = new Set<string>()
+  for (const trozo of enTrozos(idsSolicitudes)) {
+    const filas = comprobar(
+      await c.from('documentos_firmados').select('id').in('solicitud_id', trozo),
+      'documentos firmados',
+    ) as { id: string }[]
+    for (const f of filas) firmados.add(f.id)
+  }
+  if (conMes) {
+    const delMes = comprobar(
+      await c
+        .from('documentos_firmados')
+        .select('id')
+        .gte('periodo_desde', PRIMER_DIA_E2E)
+        .lte('periodo_hasta', ULTIMO_DIA_E2E),
+      'documentos firmados del mes',
+    ) as { id: string }[]
+    for (const f of delMes) firmados.add(f.id)
+  }
+  await borrarPorIds(c, 'documentos_firmados', [...firmados], resumen, 'documentos firmados')
+  await borrarPorIds(c, 'solicitudes_certificado', idsSolicitudes, resumen, 'solicitudes E2E')
+  const certificadosFirmados: { id: string; ruta: string }[] = []
+  for (const trozo of enTrozos(
+    solicitudes.flatMap((s) => (s.documento_id ? [s.documento_id] : [])),
+  )) {
+    certificadosFirmados.push(
+      ...(comprobar(
+        await c.from('documentos').select('id, ruta').in('id', trozo),
+        'certificados firmados',
+      ) as { id: string; ruta: string }[]),
+    )
+  }
+
   // 8. Certificaciones de tripulantes E2E, la que pide el piloto de la prueba y respaldos «E2E».
   const deTripulantesE2E = comprobar(
     await c.from('documentos').select('id, ruta').ilike('nombre', `${PREFIJO_CERTIFICACION}%`),
@@ -473,7 +530,11 @@ export async function limpiarDatosE2E(
       .not('tripulante_solicitante_id', 'is', null),
     'documentos',
   ) as { id: string; ruta: string }[]
-  const documentos = [...deTripulantesE2E, ...pedidaPorElPiloto]
+  const documentos = [
+    ...new Map(
+      [...deTripulantesE2E, ...pedidaPorElPiloto, ...certificadosFirmados].map((d) => [d.id, d]),
+    ).values(),
+  ]
   await borrarArchivos(
     c,
     'reportes',
@@ -542,6 +603,19 @@ export async function contarRestos(c: Cliente): Promise<Record<string, number>> 
         .select('id', cabeza)
         .eq('nombre', CERTIFICACION_PROPIA)
         .not('tripulante_solicitante_id', 'is', null),
+    ),
+    'solicitudes de certificado E2E': await contar(
+      c
+        .from('solicitudes_certificado')
+        .select('id', cabeza)
+        .ilike('motivo', `${PREFIJO_MOTIVO_SOLICITUD}%`),
+    ),
+    [`documentos firmados ${MES_E2E}`]: await contar(
+      c
+        .from('documentos_firmados')
+        .select('id', cabeza)
+        .gte('periodo_desde', PRIMER_DIA_E2E)
+        .lte('periodo_hasta', ULTIMO_DIA_E2E),
     ),
     'respaldos E2E': await contar(
       c.from('respaldos').select('id', cabeza).ilike('nota', `${PREFIJO_NOTA_RESPALDO}%`),

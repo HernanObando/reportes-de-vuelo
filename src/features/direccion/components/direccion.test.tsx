@@ -33,6 +33,8 @@ function renderizar(ruta = '/direccion/aeropuertos', rol: RolPrueba = 'director'
           { path: 'limpieza', element: <p>Limpieza</p> },
           { path: 'certificaciones', element: <p>Certificaciones de horas</p> },
           { path: 'documentos', element: <p>Documentos subidos</p> },
+          { path: 'solicitudes', element: <p>Solicitudes de certificado</p> },
+          { path: 'firmados', element: <p>Documentos firmados</p> },
         ],
       },
     ],
@@ -91,27 +93,53 @@ describe('Secciones de Dirección', () => {
     ['/direccion/aerocivil/estadisticas', 'Aerocivil'],
     ['/direccion/certificaciones', 'Certificaciones'],
     ['/direccion/documentos', 'Documentos'],
+    ['/direccion/solicitudes', 'Solicitudes de certificado'],
+    ['/direccion/firmados', 'Documentos firmados'],
   ])('en %s la sección actual es «%s»', async (ruta, actual) => {
+    controlSimulado.sembrar('solicitudes_certificado', [])
     renderizar(ruta)
     const secciones = await screen.findByRole('navigation', { name: 'Secciones de Dirección' })
+    // Solo el Director de operaciones ve Solicitudes de certificado y Documentos firmados.
+    await waitFor(() =>
+      expect(
+        within(secciones)
+          .getAllByRole('link')
+          .map((l) => l.getAttribute('href')),
+      ).toEqual([
+        '/direccion',
+        '/direccion/horas',
+        '/direccion/programacion',
+        '/direccion/combustible',
+        '/direccion/aeropuertos',
+        '/direccion/aerocivil',
+        '/direccion/certificaciones',
+        '/direccion/documentos',
+        '/direccion/solicitudes',
+        '/direccion/firmados',
+      ]),
+    )
     expect(within(secciones).getByRole('link', { name: actual })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(
-      within(secciones)
-        .getAllByRole('link')
-        .map((l) => l.getAttribute('href')),
-    ).toEqual([
-      '/direccion',
-      '/direccion/horas',
-      '/direccion/programacion',
-      '/direccion/combustible',
-      '/direccion/aeropuertos',
-      '/direccion/aerocivil',
-      '/direccion/certificaciones',
-      '/direccion/documentos',
+  })
+
+  it('el director ve el contador de solicitudes pendientes', async () => {
+    controlSimulado.sembrar('solicitudes_certificado', [
+      { id: 's1', estado: 'pendiente' },
+      { id: 's2', estado: 'pendiente' },
+      { id: 's3', estado: 'rechazada' },
     ])
+    renderizar('/direccion')
+    expect(
+      await screen.findByRole(
+        'link',
+        { name: /^Solicitudes de certificado\s*2\s*pendientes$/ },
+        {
+          timeout: 3000,
+        },
+      ),
+    ).toHaveAttribute('href', '/direccion/solicitudes')
   })
 
   it('el admin ve además Respaldos y Limpieza; el director no', async () => {

@@ -38,6 +38,7 @@ import {
   escribirListaDeFestivos,
   llenarFechasDelMes,
 } from './hojaDelMes'
+import { firmarHoja, type FirmaDelMes } from './firmaEnHoja'
 import { LibroExcel, type EstilosExcel, type HojaExcel, type ResultadoLibro } from './libroExcel'
 
 /** Formato de las horas: H:MM sin tope de 24 h (total del mes y semanas). */
@@ -69,6 +70,8 @@ export interface DatosLibroHoras {
   encabezado: EncabezadoPlantilla
   /** Los 12 meses del año (de `mesesDeHoras`). */
   meses: MesDeHoras[]
+  /** Firma del Director de operaciones en las hojas del mes "AAAA-MM" (Fase 9.3c). */
+  firma?: FirmaDelMes
 }
 
 interface Formatos {
@@ -162,6 +165,9 @@ export async function generarLibroHoras(
       const hoja = await libro.hoja(nombre)
       llenarHoja(hoja, mes.anioMes, grupo, datos.encabezado, formatos)
       ampliarReglaDeFestivos(hoja, nombre, MAPA.festivos)
+      if (datos.firma?.anioMes === mes.anioMes) {
+        await firmarHoja(libro, nombre, MAPA.lineaDeFirma[i], datos.firma.firma)
+      }
     }
   }
   const anio = Number(datos.meses[0].anioMes.slice(0, 4))

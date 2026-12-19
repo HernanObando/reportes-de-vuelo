@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
-import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
+import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { CertificacionesPage } from './CertificacionesPage'
 
 vi.mock('@/lib/supabase', async () => ({
@@ -40,15 +41,18 @@ function sembrar() {
   controlSimulado.sembrar('tripulante_licencias', [])
 }
 
-function renderizar() {
+function renderizar(rol: RolPrueba = 'admin') {
+  controlSimulado.conSesion(rol)
   const cliente = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   render(
     <QueryClientProvider client={cliente}>
-      <ProveedorAvisos>
-        <CertificacionesPage />
-      </ProveedorAvisos>
+      <ProveedorSesion>
+        <ProveedorAvisos>
+          <CertificacionesPage />
+        </ProveedorAvisos>
+      </ProveedorSesion>
     </QueryClientProvider>,
   )
 }

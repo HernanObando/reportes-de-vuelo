@@ -12,15 +12,18 @@ import {
 } from './apoyo/baseDeDatos.ts'
 import { cerrarCorrida, hayCorridaRegistrada } from './apoyo/corrida.ts'
 import { leerEntorno } from './apoyo/entorno.ts'
+import { limpiarFirmaE2E, restosDeFirma } from './apoyo/firmaE2E.ts'
 import { guardarTextoDeLimpieza, textoDeLimpieza } from './apoyo/informeDeLimpieza.ts'
 import { CARPETA_SESIONES } from './apoyo/sesiones.ts'
 
 export default async function cierre(): Promise<void> {
   rmSync(CARPETA_SESIONES, { recursive: true, force: true })
-  const c = await conectarComoAdmin(leerEntorno())
+  const entorno = leerEntorno()
+  const c = await conectarComoAdmin(entorno)
   try {
     const resumen = await limpiarDatosE2E(c, { conMes: hayCorridaRegistrada() })
-    const restos = await contarRestos(c)
+    await limpiarFirmaE2E(entorno, resumen)
+    const restos = { ...(await contarRestos(c)), ...restosDeFirma() }
     const texto = textoDeLimpieza('Al terminar: limpieza de la corrida', resumen, restos)
     guardarTextoDeLimpieza(texto, true)
     console.log(texto)

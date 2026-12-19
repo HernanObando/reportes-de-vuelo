@@ -27,6 +27,16 @@ export function RequiereAdmin({ children }: { children: ReactNode }) {
   return children
 }
 
+/**
+ * Muestra la página solo al Director de operaciones (solicitudes de certificado y documentos
+ * firmados, Fase 9.3c): el admin ni las ve ni las abre por la URL.
+ */
+export function RequiereDirector({ children }: { children: ReactNode }) {
+  const { perfil } = useSesion()
+  if (perfil?.rol !== 'director') return <SinAccesoPage />
+  return children
+}
+
 /** Muestra la página solo a los roles de esa ruta del menú; al resto, "No tienes acceso". */
 export function RequiereRol({ ruta, children }: { ruta: string; children: ReactNode }) {
   const { perfil } = useSesion()

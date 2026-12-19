@@ -8,7 +8,7 @@
 import { TIPOS_VUELO } from '@/features/vuelos'
 import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos, ErrorDeDatos } from '@/lib/errores'
-import type { HojaDeAeronave, ResultadoLibro } from '@/lib/excel'
+import type { FirmaParaLibro, HojaDeAeronave, ResultadoLibro } from '@/lib/excel'
 import type { FormatoPagina, FuentesPdf, TrabajoDeHoja } from '@/lib/pdf'
 import { referenciaDe } from '@/domain/referenciaHoraria'
 import type { EstadoProgramacion } from '@/domain/programacion'
@@ -252,6 +252,27 @@ async function descargarPlantilla(libro: LibroAerocivil): Promise<ArrayBuffer> {
 
 type ModuloExcel = typeof import('@/lib/excel')
 
+/**
+ * Firma del Director de operaciones para HORAS y PROGRAMACIÓN (Fase 9.3c): PNG procesado y su
+ * tamaño; el nombre sale de Configuración. El libro de control no lleva firma.
+ */
+export interface FirmaDelReporte {
+  png: Uint8Array
+  ancho: number
+  alto: number
+}
+
+function firmaParaLibro(datos: DatosDeReportes, firma: FirmaDelReporte): FirmaParaLibro {
+  const nombre = datos.compania.directorOperaciones.trim()
+  if (!nombre) {
+    throw new ErrorDeDatos(
+      'datos_invalidos',
+      'Escribe tu nombre en Configuración antes de firmar: va debajo de la firma.',
+    )
+  }
+  return { ...firma, nombre }
+}
+
 /** Libro generado con lo que necesita el PDF: hojas de aeronave (CONTROL) o pilotos del mes. */
 interface LibroGenerado {
   resultado: ResultadoLibro
@@ -265,7 +286,12 @@ async function generarLibro(
   anioMes: string,
   datos: DatosDeReportes,
   ahora: Date,
+  firmaDelReporte?: FirmaDelReporte,
 ): Promise<LibroGenerado> {
+  const firma =
+    firmaDelReporte && libro !== 'control'
+      ? { anioMes, firma: firmaParaLibro(datos, firmaDelReporte) }
+      : undefined
   const plantilla = await descargarPlantilla(libro)
   const indiceMes = Number(anioMes.slice(5, 7)) - 1
   try {
@@ -286,6 +312,7 @@ async function generarLibro(
       const resultado = await excel.generarLibroHoras(plantilla, {
         encabezado: datos.encabezados.horas,
         meses,
+        firma,
       })
       return { resultado, hojasDeAeronaves: [], pilotosDelMes: meses[indiceMes].pilotos.length }
     }
@@ -301,6 +328,7 @@ async function generarLibro(
       encabezado: datos.encabezados.programacion,
       variante: libro,
       meses,
+      firma,
     })
     return { resultado, hojasDeAeronaves: [], pilotosDelMes: meses[indiceMes].pilotos.length }
   } catch (error) {
@@ -323,10 +351,11 @@ export async function generarArchivo(
   anioMes: string,
   datos: DatosDeReportes,
   ahora: Date,
+  firma?: FirmaDelReporte,
 ): Promise<ArchivoGenerado> {
   // Bajo demanda: JSZip y los generadores no van en la carga inicial de la app.
   const excel = await import('@/lib/excel')
-  const { resultado } = await generarLibro(excel, libro, anioMes, datos, ahora)
+  const { resultado } = await generarLibro(excel, libro, anioMes, datos, ahora, firma)
   return {
     nombre: nombreDeArchivo(libro, anioMes),
     datos: resultado.datos,
@@ -362,10 +391,11 @@ export async function generarPdf(
   anioMes: string,
   datos: DatosDeReportes,
   ahora: Date,
+  firma?: FirmaDelReporte,
 ): Promise<ResultadoDePdf> {
   const sinDatos = { tipo: 'sin_datos', mensaje: mensajeSinDatosPdf(libro, anioMes) } as const
   const [excel, pdf] = await Promise.all([import('@/lib/excel'), import('@/lib/pdf')])
-  const generado = await generarLibro(excel, libro, anioMes, datos, ahora)
+  const generado = await generarLibro(excel, libro, anioMes, datos, ahora, firma)
   const indiceMes = Number(anioMes.slice(5, 7)) - 1
   let trabajos: TrabajoDeHoja[]
   let pagina: FormatoPagina

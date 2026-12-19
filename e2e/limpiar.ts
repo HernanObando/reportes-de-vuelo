@@ -11,13 +11,16 @@ import {
 } from './apoyo/baseDeDatos.ts'
 import { cerrarCorrida, hayCorridaRegistrada } from './apoyo/corrida.ts'
 import { leerEntorno } from './apoyo/entorno.ts'
+import { limpiarFirmaE2E, restosDeFirma } from './apoyo/firmaE2E.ts'
 import { textoDeLimpieza } from './apoyo/informeDeLimpieza.ts'
 
 const conMes = hayCorridaRegistrada()
-const c = await conectarComoAdmin(leerEntorno())
+const entorno = leerEntorno()
+const c = await conectarComoAdmin(entorno)
 try {
   const resumen = await limpiarDatosE2E(c, { conMes })
-  const restos = await contarRestos(c)
+  await limpiarFirmaE2E(entorno, resumen)
+  const restos = { ...(await contarRestos(c)), ...restosDeFirma() }
   console.log(
     textoDeLimpieza(
       conMes

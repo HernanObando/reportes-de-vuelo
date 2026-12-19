@@ -68,7 +68,8 @@ con migración sin aplicar consulta tablas que aún no existen y rompe pantallas
 (bitácora de pilotos) cerrada y unida a `main` el 12-dic-2026** (sus migraciones, hasta
 `20261212190000`, están aplicadas). **Fase 9.3b (vuelos externos) cerrada y unida a `main` el 14-dic-2026,
 probada por Darío** (su migración `20261214120000` está aplicada). Hoy: `fase-9.2d-retencion` **no** puede correr (la migración de
-retención, ADR-0018, no está aplicada y sigue pendiente de la prueba de Duvan).
+retención, ADR-0018, no está aplicada y sigue pendiente de la prueba de Duvan). Tampoco puede correr `fase-9.3c-firma-director` (firma del
+director, ADR-0022) mientras su migración `20261219120000` no esté aplicada.
 
 ## Datos durante el desarrollo (criterio de Darío)
 

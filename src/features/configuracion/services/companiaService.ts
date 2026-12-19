@@ -1,7 +1,9 @@
 /**
  * Datos de la compañía en Supabase (ADR-0005): tabla compania, con una sola fila (columna
  * unica). RLS (ADR-0002): todos los roles la leen; solo el admin la crea y la edita; nadie la
- * borra. Cada función lanza ErrorDeDatos con el mensaje en español.
+ * borra. El nombre y la firma del Director de operaciones los cambia solo el director
+ * (Fase 9.3c, firmaService.ts): el admin no los envía. Cada función lanza ErrorDeDatos con el
+ * mensaje en español.
  */
 import { supabase } from '@/lib/supabase'
 import type { Tables, TablesInsert } from '@/lib/database.types'
@@ -26,11 +28,13 @@ type FilaCompania = Pick<
   | 'codigo_programacion'
   | 'revision_programacion'
   | 'fecha_revision_programacion'
+  | 'firma_ruta'
+  | 'firma_actualizada_en'
 >
 
 // Un solo literal: supabase-js deduce el tipo de las filas a partir de este texto.
 const COLUMNAS_COMPANIA =
-  'id, nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion'
+  'id, nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion, firma_ruta, firma_actualizada_en'
 
 const SOLO_ADMIN = 'Solo el administrador puede cambiar los datos de la compañía.'
 
@@ -52,6 +56,8 @@ function aCompania(f: FilaCompania): Compania {
     codigoProgramacion: f.codigo_programacion,
     revisionProgramacion: f.revision_programacion,
     fechaRevisionProgramacion: f.fecha_revision_programacion,
+    firmaRuta: f.firma_ruta,
+    firmaActualizadaEn: f.firma_actualizada_en,
   }
 }
 
@@ -66,7 +72,6 @@ function aFilaCompania(d: DatosCompania) {
     direccion: textoONulo(d.direccion),
     web: textoONulo(d.web),
     ciudad: d.ciudad.trim(),
-    director_operaciones: textoONulo(d.directorOperaciones),
     destinatario_estadistica: textoONulo(d.destinatarioEstadistica),
     codigo_control_vuelos: d.codigoControlVuelos.trim(),
     revision_control_vuelos: d.revisionControlVuelos.trim(),
