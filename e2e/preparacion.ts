@@ -18,6 +18,7 @@ import {
 import { MES_E2E } from './apoyo/constantes.ts'
 import { ARCHIVO_CONSOLA, hayCorridaRegistrada, registrarCorrida } from './apoyo/corrida.ts'
 import { leerEntorno } from './apoyo/entorno.ts'
+import { limpiarFirmaE2E } from './apoyo/firmaE2E.ts'
 import { guardarTextoDeLimpieza, textoDeLimpieza } from './apoyo/informeDeLimpieza.ts'
 
 export default async function preparacion(): Promise<void> {
@@ -27,6 +28,7 @@ export default async function preparacion(): Promise<void> {
   try {
     const anterior = hayCorridaRegistrada()
     const previa = await limpiarDatosE2E(c, { conMes: anterior })
+    await limpiarFirmaE2E(entorno, previa)
     const texto = textoDeLimpieza(
       anterior
         ? 'Antes de empezar: limpieza de una corrida anterior que no terminó'
@@ -51,6 +53,7 @@ export default async function preparacion(): Promise<void> {
       await prepararDatosBase(c)
     } catch (error) {
       const r = await limpiarDatosE2E(c, { conMes: true })
+      await limpiarFirmaE2E(entorno, r)
       console.log(textoDeLimpieza('Limpieza tras fallar la preparación', r, null))
       throw error
     }

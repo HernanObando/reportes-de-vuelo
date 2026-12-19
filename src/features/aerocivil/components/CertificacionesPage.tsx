@@ -1,4 +1,9 @@
 import { useState } from 'react'
+import {
+  useFirmarConContrasena,
+  useIncluirFirma,
+  type FirmaDescargada,
+} from '@/features/configuracion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
@@ -16,7 +21,8 @@ const CARGO = { piloto: 'Piloto', copiloto: 'Copiloto' } as const
 
 const detalleParaDireccion = (c: CertificacionArchivada) =>
   `expedida el ${fechaParaMostrar(c.fecha)}` +
-  (c.solicitadaPorTripulante ? ' · Generada por el tripulante' : '')
+  (c.solicitadaPorTripulante ? ' · Generada por el tripulante' : '') +
+  (c.firmadaPorElDirector ? ' · Firmada a solicitud del tripulante' : '')
 
 function CertificacionesArchivadas() {
   const archivadas = useCertificacionesArchivadas()
@@ -54,24 +60,37 @@ export function CertificacionesPage() {
   const { avisar } = useAvisos()
   const [tripulanteId, setTripulanteId] = useState('')
   const formulario = useFormularioDeCertificacion()
+  // Firma del Director de operaciones (Fase 9.3c): el admin no ve la casilla.
+  const firma = useIncluirFirma()
+  const firmar = useFirmarConContrasena()
 
   const errorTripulante =
     formulario.intentado && !tripulanteId ? 'Elige el piloto o copiloto.' : undefined
 
-  async function certificar() {
+  async function generarCon(conFirma?: FirmaDescargada) {
+    if (!tripulantes.data) return
+    const { desde, hasta, destinatario } = formulario
+    const { archivo, errorAlArchivar } = await generar.mutateAsync({
+      pedido: { tripulanteId, desde, hasta, destinatario },
+      tripulantes: tripulantes.data,
+      firma: conFirma,
+    })
+    if (errorAlArchivar) avisar('error', errorAlArchivar)
+    else
+      avisar(
+        'exito',
+        `Se descargó ${archivo.nombre}${conFirma ? ' con tu firma' : ''} y quedó en el archivo.`,
+      )
+  }
+
+  function certificar() {
     formulario.intentar()
     if (!tripulantes.data || !tripulanteId || !formulario.periodoValido) return
-    const { desde, hasta, destinatario } = formulario
-    try {
-      const { archivo, errorAlArchivar } = await generar.mutateAsync({
-        pedido: { tripulanteId, desde, hasta, destinatario },
-        tripulantes: tripulantes.data,
-      })
-      if (errorAlArchivar) avisar('error', errorAlArchivar)
-      else avisar('exito', `Se descargó ${archivo.nombre} y quedó en el archivo.`)
-    } catch (error) {
-      avisar('error', mensajeDeError(error))
+    if (firma.incluir) {
+      firmar.pedir((f) => generarCon(f), 'Firmar la certificación')
+      return
     }
+    generarCon().catch((error: unknown) => avisar('error', mensajeDeError(error)))
   }
 
   const opciones = [
@@ -108,8 +127,9 @@ export function CertificacionesPage() {
             disabled={!tripulantes.isSuccess}
           />
         </CamposDeCertificacion>
+        {firma.casilla}
         <Boton
-          onClick={() => void certificar()}
+          onClick={() => certificar()}
           disabled={!tripulantes.isSuccess}
           cargando={generar.isPending}
           textoCargando="Generando certificación…"
@@ -118,6 +138,7 @@ export function CertificacionesPage() {
         </Boton>
       </Tarjeta>
       <CertificacionesArchivadas />
+      {firmar.dialogo}
     </>
   )
 }

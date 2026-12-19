@@ -1,5 +1,6 @@
 import { isAuthApiError, isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { ErrorDeDatos, MENSAJE_POR_MOTIVO } from '@/lib/errores'
 import type { Tables } from '@/lib/database.types'
 import {
   ROLES,
@@ -88,4 +89,39 @@ export async function obtenerPerfil(usuarioId: string): Promise<Perfil | null> {
     .maybeSingle()
   if (error) throw error
   return data ? aPerfil(data) : null
+}
+
+/** Mensaje cuando la contraseña que se vuelve a pedir no es la de la cuenta (Fase 9.3c). */
+export const CONTRASENA_INCORRECTA = 'Contraseña incorrecta'
+
+/**
+ * Vuelve a pedir la contraseña de la cuenta abierta antes de una acción delicada (firmar o cambiar
+ * la firma del Director de operaciones, Fase 9.3c, ADR-0022): inicia sesión de nuevo con el mismo
+ * correo. Supabase Auth la verifica y el token nuevo queda con la hora de este inicio de sesión
+ * (dato «amr»), que la base exige para entregar o cambiar la firma. Si la contraseña no es
+ * correcta, la sesión abierta sigue igual y se lanza ErrorDeDatos «Contraseña incorrecta».
+ */
+export async function confirmarContrasena(contrasena: string): Promise<void> {
+  const { data, error: errorSesion } = await supabase.auth.getSession()
+  const correo = data.session?.user.email
+  if (errorSesion || !correo) {
+    throw new ErrorDeDatos('sin_permiso', 'Tu sesión se cerró. Vuelve a iniciar sesión.')
+  }
+  let error: unknown
+  try {
+    ;({ error } = await supabase.auth.signInWithPassword({ email: correo, password: contrasena }))
+  } catch (excepcion) {
+    error = excepcion
+  }
+  if (!error) return
+  const caso = clasificarErrorInicioSesion(error)
+  if (caso === 'credenciales') throw new ErrorDeDatos('sin_permiso', CONTRASENA_INCORRECTA, error)
+  if (caso === 'sin_conexion') {
+    throw new ErrorDeDatos('sin_conexion', MENSAJE_POR_MOTIVO.sin_conexion, error)
+  }
+  throw new ErrorDeDatos(
+    'desconocido',
+    'No se pudo comprobar la contraseña. Inténtalo de nuevo.',
+    error,
+  )
 }

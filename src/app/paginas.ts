@@ -39,6 +39,8 @@ export const AeropuertosPage = diferida(direccion, (m) => m.AeropuertosPage)
 const aerocivil = () => import('@/features/aerocivil')
 export const ReportesAerocivilPage = diferida(aerocivil, (m) => m.ReportesAerocivilPage)
 export const CertificacionesPage = diferida(aerocivil, (m) => m.CertificacionesPage)
+export const SolicitudesCertificadoPage = diferida(aerocivil, (m) => m.SolicitudesCertificadoPage)
+export const DocumentosFirmadosPage = diferida(aerocivil, (m) => m.DocumentosFirmadosPage)
 
 const configuracion = () => import('@/features/configuracion')
 export const ConfiguracionPage = diferida(configuracion, (m) => m.ConfiguracionPage)

@@ -1,0 +1,9 @@
+/* Diálogo que vuelve a pedir la contraseña (Fase 9.3c). */
+.error {
+  margin: var(--espacio-3) 0 0;
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 1px solid var(--color-rojo-borde);
+  border-radius: var(--radio);
+  background: var(--color-rojo-fondo);
+  color: var(--color-rojo-texto);
+}

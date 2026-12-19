@@ -56,6 +56,29 @@ destino `QQEX` - `QQEY`, que no se crean como aeropuertos) y el soporte `e2e-vue
 el archivo y el adjunto, después el vuelo externo, que no deja borrar a su tripulante) antes que la ficha de Ana.
 PRUEBA Piloto solo abre el formulario «Registrar vuelo externo» y lo cancela: no guarda nada.
 
+La firma del director (17-firma-director, Fase 9.3c, ADR-0022) usa una **firma ficticia** dibujada por código y, si
+el nombre del director está vacío, el nombre `E2E-Director Ficticio`:
+
+- **Solo sube la firma ficticia si no hay ninguna firma cargada.** Si ya hay una (por ejemplo, la tuya), las pruebas
+  que firman se saltan: nunca se reemplaza ni se usa una firma que no creó la prueba.
+- Antes de subirla deja una marca local (`e2e/.generado/firma-e2e.json`, ignorada por git) y, al guardarla, anota
+  su ruta. Al final la prueba la elimina desde Configuración; si no alcanza, la limpieza (con la cuenta director, la
+  única que puede tocar el bucket `firmas`) borra solo la imagen de esa ruta, quita la ruta de la configuración
+  solo si sigue siendo esa y devuelve el nombre al valor anterior solo si sigue siendo el ficticio.
+- PRUEBA Piloto (la cuenta `prueba.piloto`) pide dos certificados firmados de **marzo de 2031** con motivo que empieza
+  por `E2E-`; el director rechaza uno y aprueba el otro. La aprobación crea la certificación
+  `CERTIFICACION_HORAS_PRUEBA_PILOTO_2031-03-01_2031-03-31.pdf` en la carpeta del piloto (como la del punto 4) y una
+  fila del registro de documentos firmados. El director también firma el Excel de horas de marzo de 2031.
+- La limpieza borra, como admin: las solicitudes con motivo `E2E-`, sus certificados (fila y archivo) y sus filas
+  del registro y, con corrida registrada, las filas del registro de documentos firmados de marzo de 2031.
+- **Segundo director (opcional).** Para comprobar que la firma queda amarrada a quien la subió, la prueba necesita
+  otra cuenta director (`E2E_DIRECTOR2_EMAIL` y `E2E_DIRECTOR2_CLAVE` en `.env.e2e.local`, con nombre que empiece
+  por `E2E-`). La prueba **no crea ni borra usuarios** (haría falta la `service_role`, que no usa): esa cuenta la
+  crea una persona a mano y queda para las siguientes corridas. Si falta, esas dos pruebas se saltan. Con ella, la
+  prueba intenta leer, usar, reemplazar y eliminar la firma ficticia del primer director (todo debe fallar) y mira la
+  pantalla. Lo único que puede subir es una imagen de prueba en **su propia** carpeta del bucket `firmas`, que borra
+  enseguida con la misma cuenta.
+
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
 dura la corrida.
@@ -68,7 +91,8 @@ dura la corrida.
   archivos de Storage de esos datos → adjuntos → vuelos de `HKE2E*`/`HK0E2E*` o de tripulantes `E2E-` → programación y horas
   importadas de 2031-03 → servicios (se van con su aeronave) → aeronaves `HKE2E*` y `HK0E2E*` → licencias, certificados y horas previas
   (se van con su tripulante) → tripulantes `E2E-` → aeropuertos `QQE*` → reporte de 2031-03 y sus PDF → certificaciones y
-  respaldos creados en la corrida.
+  respaldos creados en la corrida → registro de documentos firmados y solicitudes `E2E-` (con su certificado) → la
+  firma ficticia y el nombre ficticio (con la cuenta director, solo si los dejó la prueba).
 - **Lista de protección**: la limpieza se niega a borrar cualquier fila de HK900, HK901, SKAR o de un tripulante cuyo
   nombre empiece por `PRUEBA`, salvo filas de programación de **2031-03** (punto 3) y la certificación del punto 4.
 - **Si la corrida se corta** (por ejemplo, se cierra la consola), `npm run e2e:limpiar` hace la misma limpieza, y la
@@ -88,5 +112,7 @@ dura la corrida.
 
 - **Limpieza de archivos huérfanos**: solo abre la pantalla y revisa la lista; **no pulsa borrar**, porque podría
   borrar archivos que no creó la prueba.
-- No cambia los datos de la compañía en Configuración ni los usuarios.
+- No cambia los datos de la compañía en Configuración ni los usuarios (no crea ni borra cuentas, tampoco la del
+  segundo director). La única excepción es la firma del director (punto 3): solo si no había firma o nombre, y los
+  deja como estaban al terminar.
 - No restaura respaldos (la app no lo hace).

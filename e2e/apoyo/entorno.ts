@@ -18,6 +18,12 @@ export interface Entorno {
   supabaseUrl: string
   supabaseClave: string
   cuentas: Record<Rol, Cuenta>
+  /**
+   * Segundo usuario director (opcional, Fase 9.3c): comprueba que un director no puede leer ni
+   * usar la firma que subió otro. La prueba no puede crear ni borrar usuarios (haría falta la
+   * service_role), así que esta cuenta la crea Darío a mano; si falta, esas pruebas se saltan.
+   */
+  segundoDirector: Cuenta | null
 }
 
 /** Carpeta raíz del proyecto (la prueba se ejecuta desde ahí con npm run e2e). */
@@ -48,9 +54,17 @@ export function leerEntorno(): Entorno {
     correo: env[`E2E_${prefijo}_EMAIL`].trim(),
     clave: env[`E2E_${prefijo}_CLAVE`],
   })
+  // El segundo director es opcional, pero van las dos variables o ninguna.
+  const opcionales = ['E2E_DIRECTOR2_EMAIL', 'E2E_DIRECTOR2_CLAVE']
+  const puestas = opcionales.filter((n) => env[n]?.trim())
+  if (puestas.length === 1) {
+    const falta = opcionales.find((n) => !puestas.includes(n))
+    throw new Error(`Falta la variable ${falta} (el segundo director lleva correo y clave).`)
+  }
   return {
     supabaseUrl: env.VITE_SUPABASE_URL.trim(),
     supabaseClave: env.VITE_SUPABASE_PUBLISHABLE_KEY.trim(),
     cuentas: { piloto: cuenta('PILOTO'), director: cuenta('DIRECTOR'), admin: cuenta('ADMIN') },
+    segundoDirector: puestas.length === 2 ? cuenta('DIRECTOR2') : null,
   }
 }

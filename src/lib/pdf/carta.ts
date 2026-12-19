@@ -15,6 +15,7 @@
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib'
 import type { BloqueDeCarta, ContenidoDeCarta, TablaDeCarta } from '@/domain/cartas'
+import { encajar, type Tamano } from '@/domain/firmaDirector'
 import type { Rgb } from './estilosLibro'
 import { metricasDe, RASGOS_APAGADOS } from './escritorPdf'
 import type { MetricasDeTexto, Variante } from './planDeHoja'
@@ -58,10 +59,19 @@ export interface RellenoDeCarta {
   color: Rgb
 }
 
+/** Imagen de la firma del Director de operaciones (Fase 9.3c): esquina inferior izquierda. */
+export interface ImagenDeCarta {
+  x: number
+  y: number
+  ancho: number
+  alto: number
+}
+
 export interface PaginaDeCarta {
   textos: TextoDeCarta[]
   lineas: LineaDeCarta[]
   rellenos: RellenoDeCarta[]
+  imagenes: ImagenDeCarta[]
 }
 
 /** Medidas de la carta de Word (puntos; y desde abajo, como en PDF). */
@@ -104,6 +114,11 @@ export const MEDIDAS_CARTA = {
     cargo: 12.8,
     compania: 13.4,
     tamano: 10.5,
+    /**
+     * Imagen de la firma (Fase 9.3c): cabe en el espacio entre «Cordialmente,» y la línea, con
+     * el pie 2 pt sobre la línea, centrada en el ancho de los guiones.
+     */
+    imagen: { altoMaximo: 60, sobreLaLinea: 2 },
   },
   /** Pie: nombre a la izquierda, dirección al centro (más abajo) y web a la derecha. */
   pie: { y: 72.4, yCentro: 66.5, tamano: 9, color: [0x5e / 255, 0x5e / 255, 0x56 / 255] as Rgb },
@@ -144,8 +159,18 @@ export function renglones(texto: string, ancho: number, medir: (t: string) => nu
   return lineas
 }
 
-/** Arma las páginas de la carta: qué texto, línea y relleno va dónde. */
-export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCarta[] {
+/** Guiones de la línea de firma (como en la carta de Word). */
+const LINEA_DE_FIRMA = ' ______________________'
+
+/**
+ * Arma las páginas de la carta: qué texto, línea y relleno va dónde. Con `firma` (tamaño de la
+ * imagen de la firma; solo cuenta la proporción) agrega la imagen sobre la línea de firma.
+ */
+export function planDeCarta(
+  c: ContenidoDeCarta,
+  m: MetricasDeTexto,
+  firma?: Tamano,
+): PaginaDeCarta[] {
   const M = MEDIDAS_CARTA
   const derecha = M.ancho - M.margen
   const anchoUtil = derecha - M.margen
@@ -162,7 +187,7 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
   ) => pagina.textos.push({ texto: sinNoSeparable(t), x, y, tamano, variante, color })
 
   const nuevaPagina = () => {
-    pagina = { textos: [], lineas: [], rellenos: [] }
+    pagina = { textos: [], lineas: [], rellenos: [], imagenes: [] }
     paginas.push(pagina)
     const { pie } = M
     const anchoDe = (t: string) => m.ancho(t, CUERPO, pie.tamano)
@@ -320,7 +345,17 @@ export function planDeCarta(c: ContenidoDeCarta, m: MetricasDeTexto): PaginaDeCa
   let yFirma = cursor - F.despedida
   texto(c.despedida, M.margen, yFirma, FIRMA, F.tamano)
   yFirma -= F.linea
-  texto(' ______________________', M.margen, yFirma, FIRMA, F.tamano)
+  texto(LINEA_DE_FIRMA, M.margen, yFirma, FIRMA, F.tamano)
+  if (firma) {
+    const anchoDeLaLinea = m.ancho(LINEA_DE_FIRMA, FIRMA, F.tamano)
+    const tamano = encajar(firma, { ancho: anchoDeLaLinea, alto: F.imagen.altoMaximo })
+    pagina.imagenes.push({
+      x: M.margen + (anchoDeLaLinea - tamano.ancho) / 2,
+      y: yFirma + F.imagen.sobreLaLinea,
+      ancho: tamano.ancho,
+      alto: tamano.alto,
+    })
+  }
   yFirma -= F.nombre
   if (c.firma.nombre) texto(c.firma.nombre, M.margen, yFirma, FIRMA_NEGRITA, F.tamano)
   yFirma -= F.cargo
@@ -340,12 +375,23 @@ const aColor = ([r, g, b]: Rgb) => rgb(r, g, b)
 /** Genera el PDF de la carta con las letras incrustadas completas (ver ADR-0011). */
 export async function generarPdfDeCarta(
   contenido: ContenidoDeCarta,
-  opciones: { fuentes: FuentesCarta; titulo: string; autor?: string },
+  opciones: {
+    fuentes: FuentesCarta
+    titulo: string
+    autor?: string
+    /** Firma del Director de operaciones (PNG ya procesado, Fase 9.3c); sin ella, como antes. */
+    firma?: { png: Uint8Array; ancho: number; alto: number }
+  },
 ): Promise<ResultadoCarta> {
-  const { fuentes } = opciones
+  const { fuentes, firma } = opciones
   const archivos = [fuentes.cuerpo, fuentes.cuerpoNegrita, fuentes.firma, fuentes.firmaNegrita]
-  const paginas = planDeCarta(contenido, metricasDe(archivos.map((b) => fontkit.create(b))))
+  const paginas = planDeCarta(
+    contenido,
+    metricasDe(archivos.map((b) => fontkit.create(b))),
+    firma && { ancho: firma.ancho, alto: firma.alto },
+  )
   const doc = await PDFDocument.create()
+  const imagenDeFirma = firma ? await doc.embedPng(firma.png) : null
   doc.registerFontkit(fontkit)
   const incrustadas: PDFFont[] = []
   for (const bytes of archivos) {
@@ -369,6 +415,11 @@ export async function generarPdfDeCarta(
         thickness: l.grosor,
         color: aColor(l.color),
       })
+    }
+    for (const i of p.imagenes) {
+      if (imagenDeFirma) {
+        pagina.drawImage(imagenDeFirma, { x: i.x, y: i.y, width: i.ancho, height: i.alto })
+      }
     }
     for (const t of p.textos) {
       pagina.drawText(t.texto, {

@@ -27,6 +27,13 @@ describe('respaldo', () => {
     expect(TABLAS_DEL_RESPALDO).toContain('vuelos')
     expect(TABLAS_DEL_RESPALDO).toContain('auditoria')
     expect(TABLAS_DEL_RESPALDO).toContain('horas_previas_tripulante')
+    // Fase 9.3c: los datos de texto de la firma sí; la imagen no (no es una tabla).
+    expect(TABLAS_DEL_RESPALDO.indexOf('documentos')).toBeLessThan(
+      TABLAS_DEL_RESPALDO.indexOf('solicitudes_certificado'),
+    )
+    expect(TABLAS_DEL_RESPALDO.indexOf('solicitudes_certificado')).toBeLessThan(
+      TABLAS_DEL_RESPALDO.indexOf('documentos_firmados'),
+    )
     // Las sesiones de simulador antes de adjuntos (adjuntos las referencia).
     // Vuelos externos (Fase 9.3b): antes que adjuntos, que los referencia.
     expect(TABLAS_DEL_RESPALDO.indexOf('vuelos_externos')).toBeLessThan(

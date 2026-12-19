@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
-import { controlSimulado, errorPostgrest } from '@/test/supabaseSimulado'
+import { controlSimulado, errorPostgrest, type RolPrueba } from '@/test/supabaseSimulado'
 import { ConfiguracionPage } from './ConfiguracionPage'
 
 vi.mock('@/lib/supabase', async () => ({
@@ -9,15 +10,18 @@ vi.mock('@/lib/supabase', async () => ({
 }))
 
 // Quién entra a Configuración (solo admin) se prueba en src/app/acceso.test.tsx.
-function renderizar() {
+function renderizar(rol: RolPrueba = 'admin') {
+  controlSimulado.conSesion(rol)
   const cliente = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   render(
     <QueryClientProvider client={cliente}>
-      <ProveedorAvisos>
-        <ConfiguracionPage />
-      </ProveedorAvisos>
+      <ProveedorSesion>
+        <ProveedorAvisos>
+          <ConfiguracionPage />
+        </ProveedorAvisos>
+      </ProveedorSesion>
     </QueryClientProvider>,
   )
 }
@@ -66,9 +70,8 @@ describe('Datos de la compañía', () => {
       target: { value: 'Aerolínea de Prueba S.A.S.' },
     })
     fireEvent.change(screen.getByLabelText('Ciudad'), { target: { value: ' Bogotá D.C. ' } })
-    fireEvent.change(screen.getByLabelText('Nombre del Director de Operaciones'), {
-      target: { value: 'Juan Pérez' },
-    })
+    // El nombre del director solo lo edita el director (Fase 9.3c): aquí es de solo lectura.
+    expect(screen.getByLabelText('Nombre del Director de Operaciones')).toHaveAttribute('readonly')
     fireEvent.change(within(horas).getByLabelText('Revisión'), { target: { value: 'Rev. 1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }))
     expect(await screen.findByText('Datos de la compañía guardados.')).toBeInTheDocument()
@@ -76,11 +79,11 @@ describe('Datos de la compañía', () => {
       expect.objectContaining({
         nombre: 'Aerolínea de Prueba S.A.S.',
         ciudad: 'Bogotá D.C.',
-        director_operaciones: 'Juan Pérez',
         direccion: null,
         revision_horas: 'Rev. 1',
       }),
     ])
+    expect(controlSimulado.filas('compania')[0]).not.toHaveProperty('director_operaciones')
 
     // Segundo guardado: actualiza la misma fila (no crea otra).
     fireEvent.change(screen.getByLabelText('Página web (pie de página)'), {

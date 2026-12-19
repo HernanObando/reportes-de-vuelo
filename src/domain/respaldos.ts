@@ -27,6 +27,10 @@ export const TABLAS_DEL_RESPALDO = [
   'reportes_mensuales',
   'reportes_mensuales_archivos',
   'documentos',
+  // Firma del Director de operaciones (Fase 9.3c): las solicitudes apuntan a documentos y el
+  // registro a las solicitudes. La imagen de la firma no va en el respaldo (está en Storage).
+  'solicitudes_certificado',
+  'documentos_firmados',
   'auditoria',
 ] as const
 

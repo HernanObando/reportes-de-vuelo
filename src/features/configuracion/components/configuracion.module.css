@@ -49,3 +49,58 @@
   background: var(--color-rojo-fondo);
   color: var(--color-rojo-texto);
 }
+
+/* Firma del Director de operaciones (Fase 9.3c). */
+.subtitulo {
+  margin: var(--espacio-4) 0 var(--espacio-2);
+  font-size: 1rem;
+  color: var(--color-marino);
+}
+
+.archivoFirma {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-3);
+}
+
+.archivoFirma label {
+  font-weight: 600;
+}
+
+/* Cuadros grises de fondo: se ve que el fondo de la firma quedó transparente. */
+.vistaFirma {
+  margin: 0 0 var(--espacio-3);
+}
+
+.vistaFirma img {
+  display: block;
+  max-width: min(360px, 100%);
+  max-height: 140px;
+  padding: var(--espacio-2);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #e6e6e6 25%, transparent 25%),
+    linear-gradient(-45deg, #e6e6e6 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e6e6e6 75%),
+    linear-gradient(-45deg, transparent 75%, #e6e6e6 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+.vistaFirma figcaption {
+  margin-top: var(--espacio-1);
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Nombre del director en el formulario del admin: solo lectura. */
+.soloLectura input {
+  background: var(--color-fondo);
+}

@@ -6,7 +6,9 @@ import type {
   Licencia,
   VueloParaEstadistica,
 } from '@/domain/cartas'
+import type { FormatoDeDocumentoFirmado, TipoDeDocumentoFirmado } from '@/domain/firmaDirector'
 import type { HorasImportadasDia } from '@/domain/horas'
+import type { EstadoDeSolicitud } from '@/domain/solicitudesCertificado'
 import type {
   AeronaveParaReporte,
   DiaDeProgramacion,
@@ -117,6 +119,8 @@ export interface CertificacionArchivada {
   ruta: string
   /** La generó el propio tripulante desde «Mis Datos». */
   solicitadaPorTripulante: boolean
+  /** La firmó el Director de operaciones al aprobar una solicitud del tripulante (Fase 9.3c). */
+  firmadaPorElDirector: boolean
 }
 
 /** PDF generado y archivado; si no se pudo archivar, el motivo (el archivo ya se descargó). */
@@ -143,4 +147,39 @@ export interface PedidoDeCertificacion {
   hasta: string
   /** Destinatario (un renglón por línea); vacío: «A quien corresponda». */
   destinatario: string
+}
+
+// --- Firma del Director de operaciones (Fase 9.3c, ADR-0022) ---------------------------------
+
+/** Documento que salió con la firma (tabla documentos_firmados; solo lectura). */
+export interface DocumentoFirmado {
+  id: string
+  tipo: TipoDeDocumentoFirmado
+  formato: FormatoDeDocumentoFirmado
+  paraQuien: string
+  desde: string
+  hasta: string
+  nombreArchivo: string
+  firmadoEn: string
+  firmadoPor: string | null
+  /** Viene de una solicitud de certificado del piloto. */
+  deSolicitud: boolean
+}
+
+/** Solicitud de certificado firmado que hace el piloto desde «Mis Datos». */
+export interface SolicitudDeCertificado {
+  id: string
+  tripulanteId: string
+  /** Nombre del tripulante (lista del director). */
+  tripulante: string
+  desde: string
+  hasta: string
+  motivo: string | null
+  estado: EstadoDeSolicitud
+  motivoRechazo: string | null
+  creadaEn: string
+  resueltaEn: string | null
+  resueltaPor: string | null
+  /** Certificado firmado (documentos), cuando se aprobó. */
+  documento: { nombre: string; ruta: string } | null
 }

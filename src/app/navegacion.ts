@@ -33,7 +33,13 @@ export const MENU: ItemMenu[] = [
   { ruta: '/mis-datos', etiqueta: 'Mis Datos', roles: ['piloto'], icono: IdCard },
   { ruta: '/historial', etiqueta: 'Historial', roles: DIRECCION, icono: History },
   { ruta: '/direccion', etiqueta: 'Dirección', roles: DIRECCION, icono: Landmark },
-  { ruta: '/configuracion', etiqueta: 'Configuración', roles: ['admin'], icono: Settings },
+  // El director entra solo a su sección: su nombre y su firma (Fase 9.3c).
+  {
+    ruta: '/configuracion',
+    etiqueta: 'Configuración',
+    roles: ['admin', 'director'],
+    icono: Settings,
+  },
 ]
 
 export function menuDelRol(rol: Rol): ItemMenu[] {

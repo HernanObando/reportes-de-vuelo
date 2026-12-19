@@ -3,6 +3,11 @@ import { DESTINATARIO_DE_ESTADISTICA } from '@/domain/cartas'
 import { diasDelMes } from '@/domain/horas'
 import { NOMBRES_DE_MES } from '@/domain/reportesAerocivil'
 import { formatearDuracion, MINUTOS_POR_DIA } from '@/domain/tiempos'
+import {
+  useFirmarConContrasena,
+  useIncluirFirma,
+  type FirmaDescargada,
+} from '@/features/configuracion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { useHoy } from '@/shared/hooks/useHoy'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
@@ -252,7 +257,8 @@ function ArchivoDeReportes() {
     <Tarjeta titulo="Archivo de reportes">
       <p className={estilos.nota}>
         Cada PDF que se descarga aquí queda guardado por mes. Si se vuelve a generar, reemplaza al
-        anterior del mismo tipo y mes, y se actualiza la foto de la estadística del mes.
+        anterior del mismo tipo y mes, y se actualiza la foto de la estadística del mes. Aquí se
+        guarda siempre la versión sin firma.
       </p>
       {archivo.isPending && <Cargando texto="Cargando el archivo…" />}
       {archivo.isError && (
@@ -299,21 +305,56 @@ export function ReportesAerocivilPage() {
   const [enCurso, setEnCurso] = useState<string | null>(null)
   const { avisar } = useAvisos()
 
-  async function bajar(libro: LibroAerocivil) {
+  // Firma del Director de operaciones (Fase 9.3c): una casilla por documento con firma. El admin
+  // no la ve y genera los documentos sin firma.
+  const firmar = useFirmarConContrasena()
+  const firmaHoras = useIncluirFirma()
+  const firmaCumplida = useIncluirFirma()
+  const firmaProgramada = useIncluirFirma()
+  const firmaCarta = useIncluirFirma()
+  const casillaDe: Partial<Record<LibroAerocivil, ReturnType<typeof useIncluirFirma>>> = {
+    horas: firmaHoras,
+    cumplida: firmaCumplida,
+    programada: firmaProgramada,
+  }
+  const conTuFirma = (firma?: FirmaDescargada) => (firma ? ' con tu firma' : '')
+  /** El archivo de reportes guarda siempre la versión sin firma (ADR-0022). */
+  const quedoEnElArchivo = (nombre: string, firma?: FirmaDescargada) =>
+    firma
+      ? `Se descargó ${nombre} con tu firma. En el archivo quedó la versión sin firma.`
+      : `Se descargó ${nombre} y quedó en el archivo.`
+
+  /**
+   * Con firma, primero la contraseña (si falla, no se firma; el error queda en el diálogo); sin
+   * firma, como siempre.
+   */
+  function ejecutar(
+    conFirma: boolean,
+    titulo: string,
+    tarea: (firma?: FirmaDescargada) => Promise<void>,
+  ) {
+    if (conFirma) firmar.pedir(tarea, titulo)
+    else tarea().catch((error: unknown) => avisar('error', mensajeDeError(error)))
+  }
+
+  async function tareaBajar(libro: LibroAerocivil, firma?: FirmaDescargada) {
     if (!consulta.data) return
     setEnCurso(libro)
     try {
-      const archivo = await descargar.mutateAsync({ libro, anioMes: mes, datos: consulta.data })
-      avisar('exito', `Se descargó ${archivo.nombre}.`)
+      const archivo = await descargar.mutateAsync({
+        libro,
+        anioMes: mes,
+        datos: consulta.data,
+        firma,
+      })
+      avisar('exito', `Se descargó ${archivo.nombre}${conTuFirma(firma)}.`)
       for (const aviso of archivo.avisos) avisar('info', aviso)
-    } catch (error) {
-      avisar('error', mensajeDeError(error))
     } finally {
       setEnCurso(null)
     }
   }
 
-  async function bajarPdf(libro: LibroPdf) {
+  async function tareaBajarPdf(libro: LibroPdf, firma?: FirmaDescargada) {
     if (!consulta.data) return
     setEnCurso(`${libro}-pdf`)
     try {
@@ -321,22 +362,21 @@ export function ReportesAerocivilPage() {
         libro,
         anioMes: mes,
         datos: consulta.data,
+        firma,
       })
       if (resultado.tipo === 'sin_datos') {
         avisar('info', resultado.mensaje)
         return
       }
       if (resultado.errorAlArchivar) avisar('error', resultado.errorAlArchivar)
-      else avisar('exito', `Se descargó ${resultado.archivo.nombre} y quedó en el archivo.`)
+      else avisar('exito', quedoEnElArchivo(resultado.archivo.nombre, firma))
       for (const aviso of resultado.archivo.avisos) avisar('info', aviso)
-    } catch (error) {
-      avisar('error', mensajeDeError(error))
     } finally {
       setEnCurso(null)
     }
   }
 
-  async function bajarCarta() {
+  async function tareaBajarCarta(firma?: FirmaDescargada) {
     if (!consulta.data) return
     setEnCurso('carta')
     try {
@@ -344,15 +384,27 @@ export function ReportesAerocivilPage() {
         anioMes: mes,
         datos: consulta.data,
         destinatario: destinatario ?? destinatarioPorDefecto,
+        firma,
       })
       if (errorAlArchivar) avisar('error', errorAlArchivar)
-      else avisar('exito', `Se descargó ${archivo.nombre} y quedó en el archivo.`)
-    } catch (error) {
-      avisar('error', mensajeDeError(error))
+      else avisar('exito', quedoEnElArchivo(archivo.nombre, firma))
     } finally {
       setEnCurso(null)
     }
   }
+
+  const etiquetaDe = (libro: LibroAerocivil) =>
+    LIBROS.find((l) => l.libro === libro)?.etiqueta.toLowerCase() ?? ''
+  const bajar = (libro: LibroAerocivil) =>
+    ejecutar(Boolean(casillaDe[libro]?.incluir), `Firmar ${etiquetaDe(libro)} (Excel)`, (f) =>
+      tareaBajar(libro, f),
+    )
+  const bajarPdf = (libro: LibroPdf) =>
+    ejecutar(Boolean(casillaDe[libro]?.incluir), `Firmar ${etiquetaDe(libro)} (PDF)`, (f) =>
+      tareaBajarPdf(libro, f),
+    )
+  const bajarCarta = () =>
+    ejecutar(firmaCarta.incluir, 'Firmar la carta de estadística', (f) => tareaBajarCarta(f))
 
   return (
     <>
@@ -377,7 +429,7 @@ export function ReportesAerocivilPage() {
             <li key={l.libro} className={estilos.libro}>
               <div className={estilos.botones}>
                 <Boton
-                  onClick={() => void bajar(l.libro)}
+                  onClick={() => bajar(l.libro)}
                   disabled={!consulta.isSuccess || (enCurso !== null && enCurso !== l.libro)}
                   cargando={enCurso === l.libro}
                   textoCargando="Generando…"
@@ -390,11 +442,12 @@ export function ReportesAerocivilPage() {
                     etiqueta={l.etiqueta}
                     enCurso={enCurso}
                     habilitado={consulta.isSuccess}
-                    alPedir={(libro) => void bajarPdf(libro)}
+                    alPedir={(libro) => bajarPdf(libro)}
                   />
                 )}
               </div>
               <p className={estilos.descripcion}>{l.descripcion}</p>
+              {casillaDe[l.libro]?.casilla}
             </li>
           ))}
         </ul>
@@ -411,8 +464,9 @@ export function ReportesAerocivilPage() {
           alCambiar={setDestinatario}
           ayuda="Un renglón por línea. Por defecto, el destinatario de Configuración."
         />
+        {firmaCarta.casilla}
         <Boton
-          onClick={() => void bajarCarta()}
+          onClick={() => bajarCarta()}
           disabled={!consulta.isSuccess || (enCurso !== null && enCurso !== 'carta')}
           cargando={enCurso === 'carta'}
           textoCargando="Generando carta…"
@@ -432,6 +486,7 @@ export function ReportesAerocivilPage() {
         />
       )}
       {vista && <VistaDelMes vista={vista} mes={mes} />}
+      {firmar.dialogo}
     </>
   )
 }

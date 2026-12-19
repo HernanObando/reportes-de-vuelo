@@ -276,6 +276,9 @@ export type Database = {
           fecha_revision_control_vuelos: string
           fecha_revision_horas: string
           fecha_revision_programacion: string
+          firma_actualizada_en: string | null
+          firma_ruta: string | null
+          firma_usuario_id: string | null
           id: string
           nombre: string
           revision_control_vuelos: string
@@ -300,6 +303,9 @@ export type Database = {
           fecha_revision_control_vuelos?: string
           fecha_revision_horas?: string
           fecha_revision_programacion?: string
+          firma_actualizada_en?: string | null
+          firma_ruta?: string | null
+          firma_usuario_id?: string | null
           id?: string
           nombre: string
           revision_control_vuelos?: string
@@ -323,6 +329,9 @@ export type Database = {
           fecha_revision_control_vuelos?: string
           fecha_revision_horas?: string
           fecha_revision_programacion?: string
+          firma_actualizada_en?: string | null
+          firma_ruta?: string | null
+          firma_usuario_id?: string | null
           id?: string
           nombre?: string
           revision_control_vuelos?: string
@@ -377,6 +386,72 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      documentos_firmados: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          firmado_en: string
+          firmado_por: string | null
+          firmado_por_nombre: string | null
+          formato: string
+          id: string
+          nombre_archivo: string
+          para_quien: string
+          periodo_desde: string
+          periodo_hasta: string
+          solicitud_id: string | null
+          tipo: string
+          tripulante_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          firmado_en?: string
+          firmado_por?: string | null
+          firmado_por_nombre?: string | null
+          formato: string
+          id?: string
+          nombre_archivo: string
+          para_quien: string
+          periodo_desde: string
+          periodo_hasta: string
+          solicitud_id?: string | null
+          tipo: string
+          tripulante_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          firmado_en?: string
+          firmado_por?: string | null
+          firmado_por_nombre?: string | null
+          formato?: string
+          id?: string
+          nombre_archivo?: string
+          para_quien?: string
+          periodo_desde?: string
+          periodo_hasta?: string
+          solicitud_id?: string | null
+          tipo?: string
+          tripulante_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_firmados_solicitud_id_fkey"
+            columns: ["solicitud_id"]
+            isOneToOne: false
+            referencedRelation: "solicitudes_certificado"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       horas_importadas: {
         Row: {
@@ -845,6 +920,76 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "sesiones_simulador_tripulante_id_fkey"
+            columns: ["tripulante_id"]
+            isOneToOne: false
+            referencedRelation: "tripulantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solicitudes_certificado: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          desde: string
+          documento_id: string | null
+          estado: string
+          hasta: string
+          id: string
+          motivo: string | null
+          motivo_rechazo: string | null
+          resuelta_en: string | null
+          resuelta_por: string | null
+          resuelta_por_nombre: string | null
+          tripulante_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          desde: string
+          documento_id?: string | null
+          estado?: string
+          hasta: string
+          id?: string
+          motivo?: string | null
+          motivo_rechazo?: string | null
+          resuelta_en?: string | null
+          resuelta_por?: string | null
+          resuelta_por_nombre?: string | null
+          tripulante_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          desde?: string
+          documento_id?: string | null
+          estado?: string
+          hasta?: string
+          id?: string
+          motivo?: string | null
+          motivo_rechazo?: string | null
+          resuelta_en?: string | null
+          resuelta_por?: string | null
+          resuelta_por_nombre?: string | null
+          tripulante_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_certificado_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_certificado_tripulante_id_fkey"
             columns: ["tripulante_id"]
             isOneToOne: false
             referencedRelation: "tripulantes"

@@ -28,7 +28,7 @@ type Escuchador = (evento: string, sesion: SesionSimulada | null) => void
 
 export type FilaSimulada = Record<string, unknown>
 type Operacion = 'select' | 'insert' | 'upsert' | 'update' | 'delete'
-type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl' | 'list'
+type OperacionStorage = 'upload' | 'remove' | 'createSignedUrl' | 'list' | 'download'
 interface Resultado {
   data: unknown
   error: unknown
@@ -76,6 +76,8 @@ const estado = {
   archivos: new Map<string, Set<string>>(),
   /** Tamaño y fecha de creación de los archivos (clave "bucket/ruta"), para `list`. */
   detalles: new Map<string, { tamano: number; creado: string }>(),
+  /** Contenido de los archivos subidos como Blob o bytes (clave "bucket/ruta"), para `download`. */
+  contenidos: new Map<string, Blob>(),
   errores: new Map<string, unknown[]>(),
   funciones: new Map<string, (argumentos: unknown) => unknown>(),
   secuencia: 0,
@@ -313,13 +315,20 @@ function almacenSimulado(bucket: string) {
         tamano: tamanoDe(_archivo),
         creado: new Date().toISOString(),
       })
+      if (_archivo instanceof Blob) estado.contenidos.set(`${bucket}/${ruta}`, _archivo)
+      else if (_archivo instanceof Uint8Array) {
+        estado.contenidos.set(`${bucket}/${ruta}`, new Blob([_archivo as Uint8Array<ArrayBuffer>]))
+      }
       return { data: { path: ruta, id: `obj-${ruta}`, fullPath: `${bucket}/${ruta}` }, error: null }
     }),
     remove: vi.fn(async (rutas: string[]) => {
       const error = fallo('remove')
       if (error) return { data: null, error }
       const borradas = rutas.filter((r) => archivos.delete(r))
-      for (const r of borradas) estado.detalles.delete(`${bucket}/${r}`)
+      for (const r of borradas) {
+        estado.detalles.delete(`${bucket}/${r}`)
+        estado.contenidos.delete(`${bucket}/${r}`)
+      }
       return { data: borradas.map((name) => ({ name, bucket_id: bucket })), error: null }
     }),
     /**
@@ -367,6 +376,16 @@ function almacenSimulado(bucket: string) {
       const desde = opciones?.offset ?? 0
       const hasta = opciones?.limit === undefined ? undefined : desde + opciones.limit
       return { data: [...nivel.values()].slice(desde, hasta), error: null }
+    }),
+    /** Devuelve el contenido subido (o sembrado con sembrarContenido); 404 si no existe. */
+    download: vi.fn(async (ruta: string) => {
+      const error = fallo('download')
+      if (error) return { data: null, error }
+      const contenido = estado.contenidos.get(`${bucket}/${ruta}`)
+      if (!archivos.has(ruta) || !contenido) {
+        return { data: null, error: errorStorage(404, 'Object not found') }
+      }
+      return { data: contenido, error: null }
     }),
     createSignedUrl: vi.fn(
       async (ruta: string, segundos: number, opciones?: { download?: string | boolean }) => {
@@ -441,6 +460,7 @@ export const controlSimulado = {
     estado.tablas.clear()
     estado.archivos.clear()
     estado.detalles.clear()
+    estado.contenidos.clear()
     estado.errores.clear()
     estado.funciones.clear()
     estado.secuencia = 0
@@ -467,6 +487,12 @@ export const controlSimulado = {
       archivosDe(bucket).add(ruta)
       if (detalle) estado.detalles.set(`${bucket}/${ruta}`, detalle)
     }
+  },
+  /** Agrega un archivo con contenido a un bucket (para `download`). */
+  sembrarContenido(bucket: string, ruta: string, bytes: Uint8Array) {
+    archivosDe(bucket).add(ruta)
+    estado.contenidos.set(`${bucket}/${ruta}`, new Blob([bytes as Uint8Array<ArrayBuffer>]))
+    estado.detalles.set(`${bucket}/${ruta}`, { tamano: bytes.length, creado: FECHA_POR_DEFECTO })
   },
   /** Rutas guardadas en un bucket. */
   archivos(bucket: string): string[] {

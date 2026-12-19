@@ -11,10 +11,13 @@ import estilos from './aerocivil.module.css'
 import { CamposDeCertificacion } from './CamposDeCertificacion'
 import { gruposDeCertificaciones } from './gruposDeCertificaciones'
 import { ListaDeArchivados } from './ListaDeArchivados'
+import { SolicitudesDelPiloto } from './SolicitudesDelPiloto'
 
 function detalleDeLaPropia(c: CertificacionArchivada) {
   const periodo = periodoDeCertificacion(c.nombre)
-  const expedida = `expedida el ${fechaParaMostrar(c.fecha)}`
+  const expedida =
+    `expedida el ${fechaParaMostrar(c.fecha)}` +
+    (c.firmadaPorElDirector ? ' · firmada por el Director de operaciones' : '')
   if (!periodo) return expedida
   return `${expedida} · periodo del ${fechaParaMostrar(periodo.desde)} al ${fechaParaMostrar(periodo.hasta)}`
 }
@@ -47,8 +50,9 @@ function MisCertificados({ tripulanteId }: { tripulanteId: string }) {
 /**
  * «Mis Datos»: el piloto o copiloto genera su propia certificación de horas (para cuando el
  * Director de Operaciones no está disponible). Es la misma carta de la Dirección, con la línea
- * «Generado a solicitud del tripulante.» en el pie. Debajo, la lista de las que él ha generado.
- * Quien no es piloto ni copiloto no ve nada.
+ * «Generado a solicitud del tripulante.» en el pie, sin firma. Además puede pedir el certificado
+ * firmado por el Director de operaciones (Fase 9.3c). Debajo, la lista de las que él ha generado
+ * y de los firmados que recibió. Quien no es piloto ni copiloto no ve nada.
  */
 export function CertificadoPropio({ tripulanteId }: { tripulanteId: string }) {
   const propio = useTripulantePropio(tripulanteId)
@@ -80,8 +84,8 @@ export function CertificadoPropio({ tripulanteId }: { tripulanteId: string }) {
       <Tarjeta titulo="Certificado de horas de vuelo">
         <p className={estilos.nota}>
           Para cuando el Director de Operaciones no esté disponible: tu certificación de horas
-          voladas por aeronave en PDF. El pie dice que se generó a tu solicitud y queda archivada
-          con la fecha y la hora.
+          voladas por aeronave en PDF, sin firma. El pie dice que se generó a tu solicitud y queda
+          archivada con la fecha y la hora.
         </p>
         {propio.isPending && <Cargando texto="Cargando tus datos…" />}
         {propio.isError && (
@@ -101,6 +105,7 @@ export function CertificadoPropio({ tripulanteId }: { tripulanteId: string }) {
           Generar certificado de horas
         </Boton>
       </Tarjeta>
+      {propio.isSuccess && <SolicitudesDelPiloto tripulanteId={tripulanteId} />}
       {propio.isSuccess && <MisCertificados tripulanteId={tripulanteId} />}
     </>
   )

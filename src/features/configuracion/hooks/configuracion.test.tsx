@@ -76,6 +76,9 @@ describe('useCompania', () => {
       codigoProgramacion: '4_XCL_AVI_COL_BOG_011',
       revisionProgramacion: 'Rev. Original',
       fechaRevisionProgramacion: 'Abril de 2025',
+      firmaRuta: null,
+      firmaUsuarioId: null,
+      firmaActualizadaEn: null,
     })
   })
 

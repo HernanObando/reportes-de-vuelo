@@ -209,6 +209,7 @@ describe('consultas del archivo', () => {
         fecha: '2026-12-03',
         ruta: 'documentos/d3/B.pdf',
         solicitadaPorTripulante: false,
+        firmadaPorElDirector: false,
       },
       {
         id: 'd1',
@@ -216,6 +217,7 @@ describe('consultas del archivo', () => {
         fecha: '2026-11-02',
         ruta: 'documentos/d1/A.pdf',
         solicitadaPorTripulante: false,
+        firmadaPorElDirector: false,
       },
     ])
     controlSimulado.fallar('documentos', 'select', errorPostgrest('08006', 'x'))
@@ -228,6 +230,27 @@ describe('consultas del archivo', () => {
     await archivarCertificacion(pdf('DIRECCION.pdf'), '2026-12-05')
     expect((await consultarCertificaciones('p1')).map((c) => c.nombre)).toEqual(['MIA.pdf'])
     expect(await consultarCertificaciones()).toHaveLength(3)
+  })
+
+  it('la firmada por el Director al aprobar una solicitud se marca como firmada, no como pedida', async () => {
+    const firmada = await archivarCertificacion(pdf('FIRMADA.pdf'), '2026-12-06', 'p1')
+    await archivarCertificacion(pdf('PEDIDA.pdf'), '2026-12-05', 'p1')
+    controlSimulado.sembrar('solicitudes_certificado', [
+      { id: 's1', estado: 'aprobada', documento_id: firmada },
+      { id: 's2', estado: 'rechazada', documento_id: null },
+    ])
+    expect(
+      (await consultarCertificaciones('p1')).map((c) => [
+        c.nombre,
+        c.solicitadaPorTripulante,
+        c.firmadaPorElDirector,
+      ]),
+    ).toEqual([
+      ['FIRMADA.pdf', false, true],
+      ['PEDIDA.pdf', true, false],
+    ])
+    controlSimulado.fallar('solicitudes_certificado', 'select', errorPostgrest('08006', 'x'))
+    await expect(consultarCertificaciones('p1')).rejects.toThrow()
   })
 
   it('URL temporal para ver o descargar; sin archivo, mensaje claro', async () => {

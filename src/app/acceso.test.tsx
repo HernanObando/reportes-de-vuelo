@@ -118,7 +118,7 @@ describe('Sin sesión', () => {
 describe('Menú lateral por rol', () => {
   it.each<[RolPrueba, string[]]>([
     ['piloto', ['Vuelo', 'Mis vuelos', 'Mi programación', 'Horas', 'Mantenimiento', 'Mis Datos']],
-    ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección']],
+    ['director', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
     ['admin', ['Vuelo', 'Horas', 'Mantenimiento', 'Historial', 'Dirección', 'Configuración']],
   ])('%s ve solo sus opciones', async (rol, esperadas) => {
     controlSimulado.conSesion(rol)
@@ -172,7 +172,7 @@ describe('Rutas por rol', () => {
     ['director', '/direccion/aerocivil/bases-de-datos', true],
     ['director', '/mi-programacion', false],
     ['director', '/mantenimiento/av-1', true],
-    ['director', '/configuracion', false],
+    ['director', '/configuracion', true],
     ['director', '/mis-datos', false],
     ['admin', '/vuelo', true],
     ['admin', '/historial', true],
@@ -232,6 +232,30 @@ describe('Respaldos, Limpieza e Importar Excel (solo admin)', () => {
     ['director', '/direccion/aerocivil/importar', '1. Archivo de Excel'],
     ['piloto', '/direccion/respaldos', 'Respaldo completo'],
     ['piloto', '/direccion/limpieza', 'Limpieza de archivos huérfanos'],
+  ] as const)('%s en %s: no tiene acceso, ni escribiendo la URL', async (rol, ruta, titulo) => {
+    controlSimulado.conSesion(rol)
+    renderizarApp(ruta)
+    expect(await screen.findByRole('heading', { name: 'No tienes acceso' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: titulo })).not.toBeInTheDocument()
+  })
+})
+
+describe('Solicitudes de certificado y Documentos firmados (solo el Director de operaciones)', () => {
+  it.each([
+    ['/direccion/solicitudes', 'Solicitudes de certificado firmado'],
+    ['/direccion/firmados', 'Documentos firmados'],
+  ])('%s: el director la abre', async (ruta, titulo) => {
+    controlSimulado.conSesion('director')
+    renderizarApp(ruta)
+    expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No tienes acceso' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['admin', '/direccion/solicitudes', 'Solicitudes de certificado firmado'],
+    ['admin', '/direccion/firmados', 'Documentos firmados'],
+    ['piloto', '/direccion/solicitudes', 'Solicitudes de certificado firmado'],
+    ['piloto', '/direccion/firmados', 'Documentos firmados'],
   ] as const)('%s en %s: no tiene acceso, ni escribiendo la URL', async (rol, ruta, titulo) => {
     controlSimulado.conSesion(rol)
     renderizarApp(ruta)

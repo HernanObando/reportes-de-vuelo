@@ -7,7 +7,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fechaEnBogota } from '@/domain/tiempos'
 import { descargarArchivo, TIPO_PDF } from '@/shared/utils/descargas'
 import { archivarCertificacion } from '../services/archivoService'
-import { consultarTripulantesCertificables, generarCertificacion } from '../services/cartasService'
+import {
+  consultarTripulantesCertificables,
+  generarCertificacion,
+  type FirmaDeCarta,
+} from '../services/cartasService'
+import { registrarDocumentoFirmado } from '../services/documentosFirmadosService'
 import type { PedidoDeCertificacion, ResultadoDeArchivo, TripulanteCertificable } from '../types'
 import { archivarSinPerder, CLAVES_AEROCIVIL } from './useReportesAerocivil'
 
@@ -35,26 +40,44 @@ export function useGenerarCertificacion() {
       pedido,
       tripulantes,
       solicitadaPorTripulante = false,
+      firma,
     }: {
       pedido: PedidoDeCertificacion
       tripulantes: readonly TripulanteCertificable[]
       /** La pide el propio tripulante desde «Mis Datos». */
       solicitadaPorTripulante?: boolean
+      /** Firma del Director de operaciones (Fase 9.3c): se registra antes de entregarla. */
+      firma?: FirmaDeCarta
     }): Promise<ResultadoDeArchivo> => {
       const ahora = new Date()
       const archivo = await generarCertificacion(pedido, tripulantes, ahora, {
         solicitadaPorTripulante,
+        firma,
       })
+      if (firma) {
+        await registrarDocumentoFirmado({
+          tipo: 'certificacion_horas',
+          formato: 'pdf',
+          paraQuien: tripulantes.find((t) => t.id === pedido.tripulanteId)?.nombre ?? '',
+          tripulanteId: pedido.tripulanteId,
+          desde: pedido.desde,
+          hasta: pedido.hasta,
+          nombreArchivo: archivo.nombre,
+        })
+      }
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_PDF)
-      const errorAlArchivar = await archivarSinPerder(() =>
-        archivarCertificacion(
+      const errorAlArchivar = await archivarSinPerder(async () => {
+        await archivarCertificacion(
           archivo,
           fechaEnBogota(ahora),
           solicitadaPorTripulante ? pedido.tripulanteId : undefined,
-        ),
-      )
+        )
+      })
       return { archivo, errorAlArchivar }
     },
-    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.certificaciones }),
+    onSettled: () => {
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.certificaciones })
+      void cliente.invalidateQueries({ queryKey: CLAVES_AEROCIVIL.documentosFirmados })
+    },
   })
 }
