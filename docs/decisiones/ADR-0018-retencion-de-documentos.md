@@ -235,8 +235,9 @@ El SQL de esta rama **todavía no se toca**; al retomarla:
 2. **Decidir con Darío** si esas tablas entran en la retención (alerta, paquete y archivado) o se conservan, y
    cómo se trata un certificado aprobado que la retención archive (la solicitud lo referencia con
    `documento_id`, que pasa a vacío si se borra el documento).
-3. **Propuesta, por confirmar con Darío:** el bucket `firmas` no entra (la imagen es una sola, la cambia solo su
-   dueño y no es un documento de vuelo).
+3. **Decidido por Darío (19-dic-2026):** el bucket `firmas` **no entra** en la retención (la imagen es una sola,
+   la cambia solo su dueño y no es un documento de vuelo). Los certificados que se generan con firma
+   (Certificaciones y las solicitudes aprobadas) se guardan **con firma**.
    La limpieza de archivos huérfanos tampoco lo lista (el admin no lo puede leer).
 
 ## Pruebas
