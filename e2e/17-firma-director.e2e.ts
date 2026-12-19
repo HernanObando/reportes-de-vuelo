@@ -374,7 +374,7 @@ test.describe('director: firmar un reporte', () => {
     await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
     const libro = libroDeHoras(page)
     await libro.getByLabel('Incluir mi firma').check()
-    await libro.getByRole('button', { name: 'Descargar horas de pilotos' }).click()
+    await libro.getByRole('button', { name: 'Descargar horas de pilotos', exact: true }).click()
     const d = await escribirContrasena(
       page,
       'Firmar horas de pilotos (Excel)',
@@ -446,7 +446,7 @@ test.describe('solicitudes de certificado firmado', () => {
       const d = dialogo(page, 'Rechazar la solicitud')
       await d.getByLabel('Motivo del rechazo').fill(MOTIVO_DEL_RECHAZO)
       await d.getByRole('button', { name: 'Rechazar' }).click()
-      await esperarAviso(page, /rechazada\.$/)
+      await esperarAviso(page, /Solicitud de .* rechazada\./)
       await expect(fila).toContainText('Rechazada')
       await expect(fila).toContainText(MOTIVO_DEL_RECHAZO)
     })
@@ -473,7 +473,7 @@ test.describe('solicitudes de certificado firmado', () => {
         CLAVE_DIRECTOR,
         'Firmar',
       )
-      await esperarAviso(page, /firmado y entregado\.$/)
+      await esperarAviso(page, /firmado y entregado\./)
       await expect(fila).toContainText('Aprobada')
       const registro = await documentosFirmadosDelMes()
       expect(registro).toContainEqual(

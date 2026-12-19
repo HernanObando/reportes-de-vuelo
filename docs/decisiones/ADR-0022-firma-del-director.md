@@ -1,9 +1,8 @@
 # ADR-0022: Firma del Director de operaciones (Fase 9.3c)
 
-- **Estado:** Propuesta, implementada en la rama `fase-9.3c-firma-director`. Decisiones de Darío del
+- **Estado:** Implementada en la rama `fase-9.3c-firma-director`, sin unir a `main`. Decisiones de Darío del
   19-dic-2026 (con su revisión de la migración del mismo día). Migración `20261219120000_firma_del_director.sql`
-  **pendiente de aplicar** (dry-run correcto; se aplica solo con la aprobación de Darío). Mientras no esté
-  aplicada, la app se sigue corriendo desde `main`.
+  **aplicada el 19-dic-2026** con la aprobación de Darío.
 - **Fecha:** 2026-12-19
 - **Fase:** 9.3c
 - **Relacionados:** [ADR-0011](ADR-0011-reportes-aerocivil-pdf.md), [ADR-0012](ADR-0012-festivos-cartas-y-archivo.md),
@@ -152,12 +151,15 @@ si no hay ninguna cargada. Esto queda para la Fase 9.5 (paso a datos reales).
 - La E2E con **dos directores** (el segundo no puede leer, usar, reemplazar ni eliminar la firma del primero)
   necesita una segunda cuenta director (`E2E_DIRECTOR2_EMAIL` y `E2E_DIRECTOR2_CLAVE`, opcionales). La prueba
   no puede crear ni borrar usuarios: haría falta la `service_role`, que la E2E no usa, o la función de
-  gestión de usuarios (ADR-0016, aplazada). Sin esa cuenta, esas dos pruebas se saltan.
+  gestión de usuarios (ADR-0016, aplazada). Sin esa cuenta, esas dos pruebas se saltan. **Decisión de Darío (19-dic-2026): se dejan saltadas**; se retoman
+  cuando exista la gestión de usuarios (ADR-0016). Mientras tanto, la separación entre directores está cubierta
+  por las pruebas unitarias y por las reglas de la base, pero no por una prueba contra la base real.
 - Ejemplos con la firma y el nombre ficticios en `salida-pruebas/` (ignorada por git), con
   `SALIDA_PRUEBAS=1`.
 
 ## Pendiente (decisiones de Darío o de Duvan)
 
-- Cuenta del segundo director para la E2E (ver Consecuencias).
-- La retención de documentos (ADR-0018, rama `fase-9.2d-retencion`) no incluye todavía las tablas nuevas ni
-  el bucket `firmas`; quedó anotado en ADR-0018.
+- Las 2 pruebas E2E del segundo director, con la gestión de usuarios (ADR-0016).
+- La retención de documentos (ADR-0018, rama `fase-9.2d-retencion`) no incluye todavía las tablas nuevas;
+  quedó anotado en ADR-0018. **Decidido por Darío (19-dic-2026):** el bucket `firmas` no entra en la retención, y
+  los certificados de Certificaciones y los aprobados se guardan **con firma**.

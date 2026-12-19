@@ -66,14 +66,13 @@ test.describe('sin sesión', () => {
     await expect(page).toHaveURL(/\/login$/)
   })
 
-  test('director: entra y ve Historial y Dirección, no Configuración', async ({ page }) => {
+  test('director: entra y ve Historial, Dirección y Configuración (su firma)', async ({ page }) => {
     await entrar(page, 'director')
     await expect(page).toHaveURL(/\/vuelo$/)
     await expect(menu(page).getByRole('link', { name: 'Historial', exact: true })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Dirección', exact: true })).toBeVisible()
-    await expect(menu(page).getByRole('link', { name: 'Configuración', exact: true })).toHaveCount(
-      0,
-    )
+    // Desde la Fase 9.3c el director entra a Configuración, a su sección de la firma (ADR-0022).
+    await expect(menu(page).getByRole('link', { name: 'Configuración', exact: true })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Mis vuelos', exact: true })).toHaveCount(0)
   })
 
@@ -108,7 +107,6 @@ test.describe('piloto: rutas de otros roles', () => {
 test.describe('director: rutas solo del admin', () => {
   test.use(comoRol('director'))
   for (const ruta of [
-    '/configuracion',
     '/direccion/respaldos',
     '/direccion/limpieza',
     '/direccion/aerocivil/importar',
