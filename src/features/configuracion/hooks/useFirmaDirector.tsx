@@ -67,18 +67,29 @@ export function useEliminarFirma() {
   })
 }
 
-/**
- * Estado de la firma para la casilla «Incluir mi firma»: `visible` solo para el Director de
- * operaciones (el admin genera los documentos sin firma y no ve la casilla) y `hayFirma` si ya
- * subió su firma.
- */
-export function useEstadoDeLaFirma(): { visible: boolean; hayFirma: boolean; nombre: string } {
+/** Texto cuando la firma cargada la subió otro usuario (Fase 9.3c, ADR-0022). */
+export const FIRMA_DE_OTRO_USUARIO = 'La firma cargada pertenece a otro usuario'
+
+export interface EstadoDeLaFirma {
+  /** Solo el Director de operaciones (el admin genera sin firma y no ve la casilla). */
+  visible: boolean
+  /** Hay una firma cargada (de quien sea). */
+  hayFirma: boolean
+  /** La firma cargada la subió quien está en la sesión: solo entonces puede usarla. */
+  propia: boolean
+  nombre: string
+}
+
+/** Estado de la firma para la casilla «Incluir mi firma» y para aprobar solicitudes. */
+export function useEstadoDeLaFirma(): EstadoDeLaFirma {
   const { perfil } = useSesion()
   const esDirector = perfil?.rol === 'director'
   const compania = useCompania()
+  const hayFirma = esDirector && Boolean(compania.data?.firmaRuta)
   return {
     visible: esDirector,
-    hayFirma: esDirector && Boolean(compania.data?.firmaRuta),
+    hayFirma,
+    propia: hayFirma && compania.data?.firmaUsuarioId === perfil?.id,
     nombre: compania.data?.directorOperaciones ?? '',
   }
 }
@@ -119,20 +130,26 @@ export function useFirmarConContrasena(): {
 
 /**
  * Casilla «Incluir mi firma» de cada documento con firma (Fase 9.3c). Solo la ve el Director de
- * operaciones; sin firma cargada sale deshabilitada con «Sube tu firma en Configuración».
- * `incluir` es true solo si el director la marcó y tiene firma.
+ * operaciones; sin firma cargada sale deshabilitada con «Sube tu firma en Configuración», y si la
+ * firma cargada la subió otro usuario, deshabilitada con «La firma cargada pertenece a otro
+ * usuario». `incluir` es true solo si el director la marcó y la firma es suya.
  */
 export function useIncluirFirma(): { incluir: boolean; casilla: ReactNode } {
   const estado = useEstadoDeLaFirma()
   const [marcada, setMarcada] = useState(false)
+  const ayuda = !estado.hayFirma
+    ? 'Sube tu firma en Configuración'
+    : estado.propia
+      ? undefined
+      : FIRMA_DE_OTRO_USUARIO
   const casilla = estado.visible ? (
     <Casilla
       etiqueta="Incluir mi firma"
-      checked={marcada && estado.hayFirma}
-      disabled={!estado.hayFirma}
+      checked={marcada && estado.propia}
+      disabled={!estado.propia}
       onChange={(e) => setMarcada(e.target.checked)}
-      ayuda={estado.hayFirma ? undefined : 'Sube tu firma en Configuración'}
+      ayuda={ayuda}
     />
   ) : null
-  return { incluir: estado.visible && estado.hayFirma && marcada, casilla }
+  return { incluir: estado.visible && estado.propia && marcada, casilla }
 }

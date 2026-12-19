@@ -29,12 +29,13 @@ type FilaCompania = Pick<
   | 'revision_programacion'
   | 'fecha_revision_programacion'
   | 'firma_ruta'
+  | 'firma_usuario_id'
   | 'firma_actualizada_en'
 >
 
 // Un solo literal: supabase-js deduce el tipo de las filas a partir de este texto.
 const COLUMNAS_COMPANIA =
-  'id, nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion, firma_ruta, firma_actualizada_en'
+  'id, nombre, direccion, web, ciudad, director_operaciones, destinatario_estadistica, codigo_control_vuelos, revision_control_vuelos, fecha_revision_control_vuelos, codigo_horas, revision_horas, fecha_revision_horas, codigo_programacion, revision_programacion, fecha_revision_programacion, firma_ruta, firma_usuario_id, firma_actualizada_en'
 
 const SOLO_ADMIN = 'Solo el administrador puede cambiar los datos de la compañía.'
 
@@ -57,6 +58,7 @@ function aCompania(f: FilaCompania): Compania {
     revisionProgramacion: f.revision_programacion,
     fechaRevisionProgramacion: f.fecha_revision_programacion,
     firmaRuta: f.firma_ruta,
+    firmaUsuarioId: f.firma_usuario_id,
     firmaActualizadaEn: f.firma_actualizada_en,
   }
 }

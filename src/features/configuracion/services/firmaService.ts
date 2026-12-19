@@ -1,9 +1,10 @@
 /**
  * Nombre y firma del Director de operaciones (Fase 9.3c, ADR-0022). La imagen va en el bucket
- * PRIVADO «firmas» (director/<uuid>.png) y su ruta en compania.firma_ruta. La base exige (RLS y
- * disparador) que solo el director de operaciones lea o cambie la imagen, y solo con la
- * contraseña confirmada hace 5 minutos o menos: antes de llamar a subir, eliminar o descargar,
- * la app la vuelve a pedir (DialogoContrasena del módulo sesion). El admin no puede.
+ * PRIVADO «firmas», en la carpeta de quien la sube (director/<id del usuario>/<uuid>.png), y su
+ * ruta en compania.firma_ruta; quién la subió y cuándo los pone la base. La base exige (RLS y
+ * disparador) que solo el director de operaciones que la subió la lea, la use o la cambie, y solo
+ * con la contraseña confirmada hace 5 minutos o menos: antes de llamar a subir, eliminar o
+ * descargar, la app la vuelve a pedir (DialogoContrasena del módulo sesion). El admin no puede.
  */
 import { supabase } from '@/lib/supabase'
 import { aErrorDeDatos, ErrorDeDatos, exigirFila } from '@/lib/errores'
@@ -15,7 +16,8 @@ export const BUCKET_FIRMAS = 'firmas'
 
 const SOLO_DIRECTOR = 'Solo el Director de operaciones puede cambiar su nombre y su firma.'
 const CONFIRMA_CONTRASENA =
-  'La base no aceptó el cambio: vuelve a confirmar tu contraseña e inténtalo de nuevo.'
+  'La base no aceptó el cambio: vuelve a confirmar tu contraseña e inténtalo de nuevo. Si la ' +
+  'firma cargada es de otro usuario, solo esa persona la puede cambiar.'
 
 /** Firma lista para poner en un documento: PNG procesado y su tamaño en píxeles. */
 export interface FirmaDescargada {
@@ -59,14 +61,19 @@ export async function subirFirma(
   anterior: string | null,
   png: Blob,
 ): Promise<void> {
-  const ruta = `director/${crypto.randomUUID()}.png`
+  const { data: sesion } = await supabase.auth.getSession()
+  const usuario = sesion.session?.user.id
+  if (!usuario) {
+    throw new ErrorDeDatos('sin_permiso', 'Tu sesión se cerró. Vuelve a iniciar sesión.')
+  }
+  const ruta = `director/${usuario}/${crypto.randomUUID()}.png`
   const { error: errorSubida } = await supabase.storage
     .from(BUCKET_FIRMAS)
     .upload(ruta, png, { contentType: 'image/png', upsert: false })
   if (errorSubida) throw aErrorDeDatos(errorSubida, { sin_permiso: CONFIRMA_CONTRASENA })
   const { data, error } = await supabase
     .from('compania')
-    .update({ firma_ruta: ruta, firma_actualizada_en: new Date().toISOString() })
+    .update({ firma_ruta: ruta })
     .eq('id', companiaId)
     .select('id')
   if (error || !data?.length) {
@@ -81,7 +88,7 @@ export async function subirFirma(
 export async function eliminarFirma(companiaId: string, ruta: string): Promise<void> {
   const { data, error } = await supabase
     .from('compania')
-    .update({ firma_ruta: null, firma_actualizada_en: null })
+    .update({ firma_ruta: null })
     .eq('id', companiaId)
     .select('id')
   if (error) throw aErrorDeDatos(error, { sin_permiso: CONFIRMA_CONTRASENA })

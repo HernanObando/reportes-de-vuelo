@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { NOMBRE_FICTICIO_DEL_DIRECTOR, pngDeFirmaFicticia } from '@/test/firmaFicticia'
-import { controlSimulado, type RolPrueba } from '@/test/supabaseSimulado'
+import { controlSimulado, USUARIOS_PRUEBA, type RolPrueba } from '@/test/supabaseSimulado'
 import { DocumentosFirmadosPage } from './DocumentosFirmadosPage'
 import { SolicitudesCertificadoPage } from './SolicitudesCertificadoPage'
 import { SolicitudesDelPiloto } from './SolicitudesDelPiloto'
@@ -21,7 +21,7 @@ vi.mock('../services/solicitudesService', async (original) => ({
 }))
 
 const ESPERA = { timeout: 3000 }
-const RUTA_FIRMA = 'director/0b9f3f53-7a4e-4f0e-9a51-2f1f3c1d2e10.png'
+const rutaDeFirma = (dueno: string) => `director/${dueno}/0b9f3f53-7a4e-4f0e-9a51-2f1f3c1d2e10.png`
 const PNG = pngDeFirmaFicticia(360, 120)
 
 function renderizar(rol: RolPrueba, pagina: ReactNode) {
@@ -55,15 +55,18 @@ function solicitud(cambios: Record<string, unknown> = {}) {
   }
 }
 
-function sembrarCompania(conFirma: boolean) {
+/** `dueno`: quien subió la firma (por defecto, el director de la sesión de prueba). */
+function sembrarCompania(conFirma: boolean, dueno: string = USUARIOS_PRUEBA.director.id) {
+  const ruta = rutaDeFirma(dueno)
   controlSimulado.sembrar('compania', [
     {
       id: 'c1',
       director_operaciones: NOMBRE_FICTICIO_DEL_DIRECTOR,
-      firma_ruta: conFirma ? RUTA_FIRMA : null,
+      firma_ruta: conFirma ? ruta : null,
+      firma_usuario_id: conFirma ? dueno : null,
     },
   ])
-  if (conFirma) controlSimulado.sembrarContenido('firmas', RUTA_FIRMA, PNG)
+  if (conFirma) controlSimulado.sembrarContenido('firmas', ruta, PNG)
 }
 
 beforeEach(() => {
@@ -171,6 +174,22 @@ describe('Dirección → Solicitudes de certificado', () => {
     expect(aprobar).toBeDisabled()
     expect(screen.getByText('Para aprobar, sube tu firma en Configuración.')).toBeInTheDocument()
     expect(screen.getByText(/1 solicitud pendiente\./)).toBeInTheDocument()
+  })
+
+  it('firma cargada por otro usuario: no deja aprobar con ella, pero sí rechazar', async () => {
+    sembrarCompania(true, 'u-otro-director')
+    sembrarPendiente()
+    renderizar('director', <SolicitudesCertificadoPage />)
+    expect(
+      await screen.findByText(
+        'La firma cargada pertenece a otro usuario: no puedes aprobar con ella. Puedes rechazar.',
+        {},
+        ESPERA,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: NOMBRE_APROBAR })).toBeDisabled()
+    expect(screen.getByRole('button', { name: NOMBRE_RECHAZAR })).toBeEnabled()
+    expect(simulado.aprobarSolicitud).not.toHaveBeenCalled()
   })
 
   it('rechazar exige el motivo y lo guarda', async () => {

@@ -6,7 +6,11 @@ import {
   LARGO_MAXIMO_DEL_MOTIVO,
   ordenarSolicitudes,
 } from '@/domain/solicitudesCertificado'
-import { useEstadoDeLaFirma, useFirmarConContrasena } from '@/features/configuracion'
+import {
+  FIRMA_DE_OTRO_USUARIO,
+  useEstadoDeLaFirma,
+  useFirmarConContrasena,
+} from '@/features/configuracion'
 import { useAvisos } from '@/shared/hooks/useAvisos'
 import { fechaParaMostrar } from '@/shared/utils/fechas'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
@@ -87,6 +91,11 @@ export function SolicitudesCertificadoPage() {
           Para aprobar, sube tu firma en Configuración.
         </p>
       )}
+      {firma.hayFirma && !firma.propia && (
+        <p className={estilos.nota} role="status">
+          {FIRMA_DE_OTRO_USUARIO}: no puedes aprobar con ella. Puedes rechazar.
+        </p>
+      )}
       {solicitudes.isPending && <Cargando texto="Cargando las solicitudes…" />}
       {solicitudes.isError && (
         <MensajeError
@@ -125,7 +134,7 @@ export function SolicitudesCertificadoPage() {
                       <div className={estilos.acciones}>
                         <Boton
                           tamano="pequeno"
-                          disabled={!firma.hayFirma}
+                          disabled={!firma.propia}
                           aria-label={`Aprobar la solicitud de ${s.tripulante} del ${periodo(s)}`}
                           onClick={() => pedirAprobacion(s)}
                         >

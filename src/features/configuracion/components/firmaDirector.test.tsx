@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ProveedorSesion } from '@/features/sesion'
 import { ProveedorAvisos } from '@/shared/ui'
 import { NOMBRE_FICTICIO_DEL_DIRECTOR, pngDeFirmaFicticia } from '@/test/firmaFicticia'
-import { controlSimulado, type RolPrueba } from '@/test/supabaseSimulado'
+import { controlSimulado, USUARIOS_PRUEBA, type RolPrueba } from '@/test/supabaseSimulado'
 import { ConfiguracionPage } from './ConfiguracionPage'
 
 vi.mock('@/lib/supabase', async () => ({
@@ -19,9 +19,15 @@ vi.mock('../services/firmaService', async (original) => ({
 }))
 
 const ESPERA = { timeout: 3000 }
-const RUTA_ANTERIOR = 'director/0b9f3f53-7a4e-4f0e-9a51-2f1f3c1d2e10.png'
+const DIRECTOR = USUARIOS_PRUEBA.director.id
+const rutaDeFirma = (dueno: string) => `director/${dueno}/0b9f3f53-7a4e-4f0e-9a51-2f1f3c1d2e10.png`
+const RUTA_ANTERIOR = rutaDeFirma(DIRECTOR)
 const PNG = pngDeFirmaFicticia(360, 120)
 
+/**
+ * `firmaRuta` con su dueño: la carpeta de la ruta es quien la subió (como en la base). El
+ * simulador no corre el disparador que, en la base, pone `firma_usuario_id` al subir.
+ */
 function sembrarCompania(firmaRuta: string | null = null) {
   controlSimulado.sembrar('compania', [
     {
@@ -30,6 +36,7 @@ function sembrarCompania(firmaRuta: string | null = null) {
       ciudad: 'Bogotá D.C.',
       director_operaciones: NOMBRE_FICTICIO_DEL_DIRECTOR,
       firma_ruta: firmaRuta,
+      firma_usuario_id: firmaRuta ? firmaRuta.split('/')[1] : null,
       firma_actualizada_en: firmaRuta ? '2026-12-19T17:00:00Z' : null,
     },
   ])
@@ -157,8 +164,15 @@ describe('Configuración → Firma del Director de operaciones', () => {
     await confirmarConContrasena('Guardar la firma', 'clave-de-prueba', 'Guardar')
     expect(await screen.findByText('Firma guardada.', {}, ESPERA)).toBeInTheDocument()
     const [ruta] = controlSimulado.archivos('firmas')
-    expect(ruta).toMatch(/^director\/[0-9a-f-]{36}\.png$/)
-    expect(controlSimulado.filas('compania')[0]).toMatchObject({ firma_ruta: ruta })
+    // La imagen va en la carpeta de quien la sube; la app solo manda la ruta: el dueño y la
+    // fecha los pone la base (disparador de compania).
+    expect(ruta).toMatch(new RegExp(`^director/${DIRECTOR}/[0-9a-f-]{36}\\.png$`))
+    // El simulador no corre el disparador: si la app hubiera mandado el dueño o la fecha, estarían.
+    expect(controlSimulado.filas('compania')[0]).toMatchObject({
+      firma_ruta: ruta,
+      firma_usuario_id: null,
+      firma_actualizada_en: null,
+    })
   })
 
   it('reemplazar borra la imagen anterior; eliminar la quita', async () => {
@@ -177,9 +191,23 @@ describe('Configuración → Firma del Director de operaciones', () => {
     await confirmarConContrasena('Eliminar la firma', 'clave-de-prueba', 'Eliminar')
     expect(await screen.findByText('Firma eliminada.', {}, ESPERA)).toBeInTheDocument()
     expect(controlSimulado.archivos('firmas')).toEqual([])
-    expect(controlSimulado.filas('compania')[0]).toMatchObject({
-      firma_ruta: null,
-      firma_actualizada_en: null,
-    })
+    expect(controlSimulado.filas('compania')[0]).toMatchObject({ firma_ruta: null })
+  })
+
+  it('firma cargada por otro usuario: lo avisa y no deja reemplazarla ni eliminarla', async () => {
+    sembrarCompania(rutaDeFirma('u-otro-director'))
+    renderizar('director')
+    expect(
+      await screen.findByText(
+        'La firma cargada pertenece a otro usuario: solo esa persona la puede reemplazar o eliminar, y no puedes usarla en tus documentos.',
+        {},
+        ESPERA,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Elegir otra imagen para reemplazarla')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Eliminar firma' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reemplazar firma' })).not.toBeInTheDocument()
+    // El nombre sí lo puede editar cualquier director de operaciones.
+    expect(screen.getByLabelText('Nombre del Director de Operaciones')).toBeEnabled()
   })
 })

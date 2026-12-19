@@ -61,6 +61,7 @@ function aDatos(c: Compania): DatosCompania {
   delete datos.id
   delete datos.directorOperaciones
   delete datos.firmaRuta
+  delete datos.firmaUsuarioId
   delete datos.firmaActualizadaEn
   return datos as DatosCompania
 }

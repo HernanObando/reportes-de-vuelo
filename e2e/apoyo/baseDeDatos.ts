@@ -37,7 +37,7 @@ import {
   TRIPULANTES,
   ULTIMO_DIA_E2E,
 } from './constantes.ts'
-import type { Entorno, Rol } from './entorno.ts'
+import type { Cuenta, Entorno, Rol } from './entorno.ts'
 
 export type Cliente = SupabaseClient
 
@@ -46,18 +46,35 @@ export type Cliente = SupabaseClient
  * entrar con la contraseña, la sesión cuenta como «contraseña confirmada» durante 5 minutos (lo
  * que exige la base para la firma del director, Fase 9.3c).
  */
-export async function conectarComo(entorno: Entorno, rol: Rol): Promise<Cliente> {
+export function conectarComo(entorno: Entorno, rol: Rol): Promise<Cliente> {
+  return conectarConCuenta(entorno, entorno.cuentas[rol], rol)
+}
+
+/** Igual que conectarComo, con otra cuenta (por ejemplo, el segundo director; Fase 9.3c). */
+export async function conectarConCuenta(
+  entorno: Entorno,
+  cuenta: Cuenta,
+  nombre: string,
+): Promise<Cliente> {
   const cliente = createClient(entorno.supabaseUrl, entorno.supabaseClave, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { error } = await cliente.auth.signInWithPassword({
-    email: entorno.cuentas[rol].correo,
-    password: entorno.cuentas[rol].clave,
+    email: cuenta.correo,
+    password: cuenta.clave,
   })
   // Solo el mensaje de Supabase (nunca el correo ni la clave).
   if (error)
-    throw new Error(`No se pudo iniciar sesión con la cuenta ${rol} de prueba: ${error.message}`)
+    throw new Error(`No se pudo iniciar sesión con la cuenta ${nombre} de prueba: ${error.message}`)
   return cliente
+}
+
+/** Id del usuario con el que entró el cliente. */
+export async function idDelUsuario(cliente: Cliente): Promise<string> {
+  const { data } = await cliente.auth.getSession()
+  const id = data.session?.user.id
+  if (!id) throw new Error('El cliente de prueba no tiene sesión.')
+  return id
 }
 
 /** Cliente de Supabase con la sesión del admin de prueba (sin guardar la sesión en disco). */

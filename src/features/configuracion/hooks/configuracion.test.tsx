@@ -77,6 +77,7 @@ describe('useCompania', () => {
       revisionProgramacion: 'Rev. Original',
       fechaRevisionProgramacion: 'Abril de 2025',
       firmaRuta: null,
+      firmaUsuarioId: null,
       firmaActualizadaEn: null,
     })
   })

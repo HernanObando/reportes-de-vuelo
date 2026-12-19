@@ -71,6 +71,13 @@ el nombre del director está vacío, el nombre `E2E-Director Ficticio`:
   fila del registro de documentos firmados. El director también firma el Excel de horas de marzo de 2031.
 - La limpieza borra, como admin: las solicitudes con motivo `E2E-`, sus certificados (fila y archivo) y sus filas
   del registro y, con corrida registrada, las filas del registro de documentos firmados de marzo de 2031.
+- **Segundo director (opcional).** Para comprobar que la firma queda amarrada a quien la subió, la prueba necesita
+  otra cuenta director (`E2E_DIRECTOR2_EMAIL` y `E2E_DIRECTOR2_CLAVE` en `.env.e2e.local`, con nombre que empiece
+  por `E2E-`). La prueba **no crea ni borra usuarios** (haría falta la `service_role`, que no usa): esa cuenta la
+  crea una persona a mano y queda para las siguientes corridas. Si falta, esas dos pruebas se saltan. Con ella, la
+  prueba intenta leer, usar, reemplazar y eliminar la firma ficticia del primer director (todo debe fallar) y mira la
+  pantalla. Lo único que puede subir es una imagen de prueba en **su propia** carpeta del bucket `firmas`, que borra
+  enseguida con la misma cuenta.
 
 Como **marzo de 2031 está vacío** (la preparación lo comprueba y, si no lo está, la prueba **no arranca**), todo lo que
 haya ese mes al terminar es de la prueba y se borra. Las horas y alertas de PRUEBA Piloto en 2031 cambian solo mientras
@@ -105,6 +112,7 @@ dura la corrida.
 
 - **Limpieza de archivos huérfanos**: solo abre la pantalla y revisa la lista; **no pulsa borrar**, porque podría
   borrar archivos que no creó la prueba.
-- No cambia los datos de la compañía en Configuración ni los usuarios. La única excepción es la firma del director
-  (punto 3): solo si no había firma o nombre, y los deja como estaban al terminar.
+- No cambia los datos de la compañía en Configuración ni los usuarios (no crea ni borra cuentas, tampoco la del
+  segundo director). La única excepción es la firma del director (punto 3): solo si no había firma o nombre, y los
+  deja como estaban al terminar.
 - No restaura respaldos (la app no lo hace).

@@ -804,7 +804,11 @@ verdad solo si quieres: para probar sirve cualquier garabato en tinta oscura sob
   - Notas:
 
 - [ ] Descarga también el PDF de Horas, la Programación cumplida (Excel y PDF), la programada y la carta de estadística, con la casilla marcada.
-  - Esperado: Cada uno con la firma sobre la línea y el nombre debajo. Sin la casilla, salen como antes.
+  - Esperado: Cada uno con la firma sobre la línea y el nombre debajo. Sin la casilla, salen como antes. Al descargar un PDF firmado el aviso dice «… con tu firma. En el archivo quedó la versión sin firma.»
+  - Notas:
+
+- [ ] Baja a «Archivo de reportes» (en la misma página) y abre el PDF de Horas y la carta de estadística del mes que firmaste.
+  - Esperado: Los PDF del archivo salen **sin** la firma (solo con la línea, como antes). La versión firmada solo quedó en tu equipo y en Documentos firmados.
   - Notas:
 
 - [ ] Abre Dirección → Certificaciones y genera una certificación con «Incluir mi firma».
@@ -837,6 +841,10 @@ verdad solo si quieres: para probar sirve cualquier garabato en tinta oscura sob
 
 - [ ] Vuelve como piloto a Mis Datos.
   - Esperado: La rechazada dice el motivo; la aprobada tiene «Descargar» y el PDF trae la firma del director. En «Mis certificados» sale «firmada por el Director de operaciones».
+  - Notas:
+
+- [ ] (Opcional, si existe otro usuario director) Con tu firma cargada, entra con el otro usuario director.
+  - Esperado: En Reportes la casilla «Incluir mi firma» sale deshabilitada con «La firma cargada pertenece a otro usuario». En Configuración lo avisa y no deja reemplazar ni eliminar la firma. En Solicitudes no deja aprobar (sí rechazar).
   - Notas:
 
 - [ ] Como director, en Configuración, reemplaza la firma (otra imagen) y luego elimínala.

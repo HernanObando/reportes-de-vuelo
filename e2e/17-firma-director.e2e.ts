@@ -8,14 +8,24 @@
  * firma que no creó la prueba). Las solicitudes llevan el motivo «E2E-» y se borran al final.
  *
  * Verifica: el admin no ve la casilla «Incluir mi firma»; la contraseña incorrecta no firma; el
- * piloto (ni el admin) puede leer el bucket «firmas»; el flujo de una solicitud aprobada y otra
- * rechazada; el registro de documentos firmados.
+ * piloto (ni el admin) puede leer el bucket «firmas»; la firma queda amarrada a quien la subió (un
+ * segundo director no la puede leer, usar, reemplazar ni eliminar); el flujo de una solicitud
+ * aprobada y otra rechazada; el registro de documentos firmados.
+ *
+ * El segundo director es una cuenta OPCIONAL (E2E_DIRECTOR2_EMAIL y E2E_DIRECTOR2_CLAVE): la prueba
+ * no puede crear ni borrar usuarios sin la service_role. Si falta, esas pruebas se saltan.
  */
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import JSZip from 'jszip'
 import { pngDeFirmaFicticia } from '@/test/firmaFicticia'
-import { conectarComo, desconectar } from './apoyo/baseDeDatos.ts'
+import {
+  conectarComo,
+  conectarConCuenta,
+  desconectar,
+  idDelUsuario,
+  type Cliente,
+} from './apoyo/baseDeDatos.ts'
 import {
   MES_E2E,
   NOMBRE_DIRECTOR_E2E,
@@ -36,6 +46,9 @@ const MOTIVO_DEL_RECHAZO = `${PREFIJO_MOTIVO_SOLICITUD}periodo de prueba`
 const PERIODO = `${fechaCorta(PRIMER_DIA_E2E)} al ${fechaCorta(ULTIMO_DIA_E2E)}`
 const SIN_FIRMA_FICTICIA =
   'Ya había una firma cargada: la prueba no la reemplaza ni firma con ella (no la creó la prueba).'
+const SIN_SEGUNDO_DIRECTOR =
+  'Falta la cuenta opcional del segundo director (E2E_DIRECTOR2_EMAIL y E2E_DIRECTOR2_CLAVE).'
+const FIRMA_AJENA = 'La firma cargada pertenece a otro usuario'
 
 /** Estado compartido entre las pruebas del archivo (corren en orden, en una sola pestaña). */
 const estado = { firmaPrevia: true, nombre: '' }
@@ -45,12 +58,17 @@ async function leerCompania() {
   try {
     const { data, error } = await c
       .from('compania')
-      .select('firma_ruta, director_operaciones')
+      .select('id, firma_ruta, firma_usuario_id, director_operaciones')
       .maybeSingle()
     if (error) throw new Error(`No se pudo leer la configuración: ${error.message}`)
     if (!data)
       throw new Error('No hay datos de la compañía: la prueba necesita la fila de compania.')
-    return data as { firma_ruta: string | null; director_operaciones: string | null }
+    return data as {
+      id: string
+      firma_ruta: string | null
+      firma_usuario_id: string | null
+      director_operaciones: string | null
+    }
   } finally {
     await desconectar(c)
   }
@@ -154,8 +172,18 @@ test.describe('director: su firma en Configuración', () => {
 
     await escribirContrasena(page, 'Guardar la firma', CLAVE_DIRECTOR, 'Guardar')
     await esperarAviso(page, 'Firma guardada.')
-    const ruta = (await leerCompania()).firma_ruta
-    expect(ruta).toMatch(/^director\/[0-9a-f-]{36}\.png$/)
+    const guardada = await leerCompania()
+    const ruta = guardada.firma_ruta
+    // En la carpeta de quien la subió; el dueño lo puso la base.
+    expect(ruta).toMatch(/^director\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.png$/)
+    const director = await conectarComo(entorno, 'director')
+    try {
+      const id = await idDelUsuario(director)
+      expect(guardada.firma_usuario_id).toBe(id)
+      expect(ruta?.split('/')[1]).toBe(id)
+    } finally {
+      await desconectar(director)
+    }
     guardarMarcaDeFirma({
       ...(leerMarcaDeFirma() ?? { nombreCambiado: false, nombreAnterior: null }),
       ruta,
@@ -173,15 +201,17 @@ test.describe('nadie más lee la firma', () => {
         const lista = await c.storage.from('firmas').list('director')
         expect(lista.data ?? [], `${rol}: listar`).toEqual([])
         if (ruta) {
+          const carpeta = await c.storage.from('firmas').list(ruta.split('/').slice(0, 2).join('/'))
+          expect(carpeta.data ?? [], `${rol}: listar la carpeta del director`).toEqual([])
           const bajada = await c.storage.from('firmas').download(ruta)
           expect(bajada.data, `${rol}: descargar`).toBeNull()
           expect(bajada.error, `${rol}: descargar`).not.toBeNull()
         }
+        // Ni siquiera en una carpeta con su propio id: no es director de operaciones.
+        const propia = `director/${await idDelUsuario(c)}/${randomUUID()}.png`
         const subida = await c.storage
           .from('firmas')
-          .upload(`director/${randomUUID()}.png`, Buffer.from(pngDeFirmaFicticia(40, 20)), {
-            contentType: 'image/png',
-          })
+          .upload(propia, Buffer.from(pngDeFirmaFicticia(40, 20)), { contentType: 'image/png' })
         expect(subida.error, `${rol}: subir`).not.toBeNull()
       } finally {
         await desconectar(c)
@@ -193,6 +223,142 @@ test.describe('nadie más lee la firma', () => {
       expect(registro.data ?? []).toEqual([])
     } finally {
       await desconectar(piloto)
+    }
+  })
+})
+
+test.describe('un segundo director no puede usar la firma del primero', () => {
+  /** Si alguna comprobación falla a medias, no queda nada del segundo director en el bucket. */
+  async function borrarSiQuedo(c: Cliente, ruta: string | null) {
+    if (ruta) await c.storage.from('firmas').remove([ruta])
+  }
+
+  test('no la lee, no la usa para firmar, no la reemplaza ni la elimina (base de datos)', async () => {
+    test.skip(estado.firmaPrevia, SIN_FIRMA_FICTICIA)
+    test.skip(!entorno.segundoDirector, SIN_SEGUNDO_DIRECTOR)
+    const compania = await leerCompania()
+    const ruta = compania.firma_ruta
+    expect(ruta, 'la firma ficticia del primer director').not.toBeNull()
+    if (!ruta || !entorno.segundoDirector) return
+    const carpetaDelPrimero = ruta.split('/').slice(0, 2).join('/')
+
+    const c = await conectarConCuenta(entorno, entorno.segundoDirector, 'segundo director')
+    let subidaPropia: string | null = null
+    try {
+      const otroId = await idDelUsuario(c)
+      expect(otroId, 'el segundo director es otro usuario').not.toBe(compania.firma_usuario_id)
+
+      // Leer: ni listar la carpeta del primero ni descargar su imagen (con contraseña reciente).
+      const lista = await c.storage.from('firmas').list(carpetaDelPrimero)
+      expect(lista.data ?? [], 'listar la carpeta del primero').toEqual([])
+      const bajada = await c.storage.from('firmas').download(ruta)
+      expect(bajada.data, 'descargar la firma del primero').toBeNull()
+      expect(bajada.error).not.toBeNull()
+
+      // Escribir en la carpeta del primero: ni subir ni sobrescribir ni borrar su imagen.
+      const ajena = await c.storage
+        .from('firmas')
+        .upload(
+          `${carpetaDelPrimero}/${randomUUID()}.png`,
+          Buffer.from(pngDeFirmaFicticia(40, 20)),
+          {
+            contentType: 'image/png',
+          },
+        )
+      expect(ajena.error, 'subir a la carpeta del primero').not.toBeNull()
+      const encima = await c.storage
+        .from('firmas')
+        .upload(ruta, Buffer.from(pngDeFirmaFicticia(40, 20)), {
+          contentType: 'image/png',
+          upsert: true,
+        })
+      expect(encima.error, 'sobrescribir la firma del primero').not.toBeNull()
+      await c.storage.from('firmas').remove([ruta])
+
+      // Reemplazarla en la configuración: puede subir a SU carpeta, pero la base no deja cambiar
+      // una firma que subió otro; tampoco quitarla.
+      subidaPropia = `director/${otroId}/${randomUUID()}.png`
+      const propia = await c.storage
+        .from('firmas')
+        .upload(subidaPropia, Buffer.from(pngDeFirmaFicticia(40, 20)), { contentType: 'image/png' })
+      if (propia.error) subidaPropia = null
+      const reemplazo = await c
+        .from('compania')
+        .update({ firma_ruta: subidaPropia ?? `director/${otroId}/${randomUUID()}.png` })
+        .eq('id', compania.id)
+        .select('id')
+      expect(reemplazo.error?.message ?? '', 'reemplazar la firma del primero').toContain(
+        FIRMA_AJENA,
+      )
+      const quitar = await c
+        .from('compania')
+        .update({ firma_ruta: null })
+        .eq('id', compania.id)
+        .select('id')
+      expect(quitar.error?.message ?? '', 'eliminar la firma del primero').toContain(FIRMA_AJENA)
+      const dueno = await c
+        .from('compania')
+        .update({ firma_usuario_id: otroId })
+        .eq('id', compania.id)
+        .select('firma_usuario_id')
+      // El dueño lo pone la base: si el cambio pasa, la base conserva el anterior.
+      if (!dueno.error) expect(dueno.data?.[0]?.firma_usuario_id).toBe(compania.firma_usuario_id)
+
+      // Usarla: no puede registrar un documento firmado.
+      const registro = await c.from('documentos_firmados').insert({
+        tipo: 'horas_pilotos',
+        formato: 'pdf',
+        para_quien: 'Aerocivil',
+        periodo_desde: PRIMER_DIA_E2E,
+        periodo_hasta: ULTIMO_DIA_E2E,
+        nombre_archivo: 'E2E-no-debe-quedar.pdf',
+      })
+      expect(registro.error, 'registrar un documento con la firma del primero').not.toBeNull()
+    } finally {
+      await borrarSiQuedo(c, subidaPropia)
+      await desconectar(c)
+    }
+
+    // Todo sigue como lo dejó el primer director.
+    const despues = await leerCompania()
+    expect(despues.firma_ruta).toBe(ruta)
+    expect(despues.firma_usuario_id).toBe(compania.firma_usuario_id)
+    expect(await documentosFirmadosDelMes()).toEqual([])
+  })
+
+  test('en la app: la casilla sale deshabilitada y no puede cambiar la firma', async ({
+    browser,
+  }) => {
+    test.skip(estado.firmaPrevia, SIN_FIRMA_FICTICIA)
+    test.skip(!entorno.segundoDirector, SIN_SEGUNDO_DIRECTOR)
+    if (!entorno.segundoDirector) return
+    // Sesión propia (sin la guardada del primer director); se cierra al final.
+    const contexto = await browser.newContext()
+    try {
+      const page = await contexto.newPage()
+      await page.goto('/login')
+      await page.getByLabel('Correo').fill(entorno.segundoDirector.correo)
+      await page.getByLabel('Contraseña').fill(entorno.segundoDirector.clave)
+      await page.getByRole('button', { name: 'Entrar' }).click()
+      await expect(page).not.toHaveURL(/\/login/)
+
+      await page.goto('/direccion/aerocivil/reportes')
+      await page.getByLabel('Mes', { exact: true }).fill(MES_E2E)
+      const libro = libroDeHoras(page)
+      await expect(libro.getByText(FIRMA_AJENA, { exact: true })).toBeVisible()
+      await expect(libro.getByLabel('Incluir mi firma')).toBeDisabled()
+      for (const casilla of await page.getByLabel('Incluir mi firma').all())
+        await expect(casilla).toBeDisabled()
+
+      await page.goto('/direccion/solicitudes')
+      await expect(page.getByText(`${FIRMA_AJENA}: no puedes aprobar con ella.`)).toBeVisible()
+
+      await page.goto('/configuracion')
+      await expect(page.getByText(new RegExp(`^${FIRMA_AJENA}: solo esa persona`))).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Eliminar firma' })).toHaveCount(0)
+      await expect(page.getByLabel(/^Elegir/)).toHaveCount(0)
+    } finally {
+      await contexto.close()
     }
   })
 })

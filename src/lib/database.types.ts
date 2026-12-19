@@ -278,6 +278,7 @@ export type Database = {
           fecha_revision_programacion: string
           firma_actualizada_en: string | null
           firma_ruta: string | null
+          firma_usuario_id: string | null
           id: string
           nombre: string
           revision_control_vuelos: string
@@ -304,6 +305,7 @@ export type Database = {
           fecha_revision_programacion?: string
           firma_actualizada_en?: string | null
           firma_ruta?: string | null
+          firma_usuario_id?: string | null
           id?: string
           nombre: string
           revision_control_vuelos?: string
@@ -329,6 +331,7 @@ export type Database = {
           fecha_revision_programacion?: string
           firma_actualizada_en?: string | null
           firma_ruta?: string | null
+          firma_usuario_id?: string | null
           id?: string
           nombre?: string
           revision_control_vuelos?: string

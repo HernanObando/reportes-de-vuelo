@@ -6,8 +6,10 @@ export type { Compania } from './types'
 // Firma del Director de operaciones (Fase 9.3c, ADR-0022): casilla «Incluir mi firma», diálogo
 // de la contraseña antes de firmar y descarga de la firma para ponerla en un documento.
 export {
+  FIRMA_DE_OTRO_USUARIO,
   useEstadoDeLaFirma,
   useFirmarConContrasena,
   useIncluirFirma,
 } from './hooks/useFirmaDirector'
+export type { EstadoDeLaFirma } from './hooks/useFirmaDirector'
 export type { FirmaDescargada } from './services/firmaService'

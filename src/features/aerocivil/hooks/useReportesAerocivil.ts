@@ -178,6 +178,10 @@ export type ResultadoDePdfArchivado =
 /**
  * Genera el PDF del libro, lo descarga y lo archiva (reemplaza el del mismo mes y tipo). Si el
  * mes no tiene datos para ese PDF, no descarga nada y devuelve el mensaje para mostrar.
+ *
+ * El archivo de reportes guarda SIEMPRE la versión sin firma (decisión de Darío, 19-dic-2026,
+ * ADR-0022): si el director descargó el PDF firmado, se genera otra vez sin firma para archivarlo.
+ * La versión firmada solo la descarga el director y queda registrada en los documentos firmados.
  */
 export function useDescargarPdf() {
   const cliente = useQueryClient()
@@ -195,15 +199,17 @@ export function useDescargarPdf() {
         await registrarDelMes(libro, 'pdf', anioMes, resultado.archivo.nombre)
       }
       descargarArchivo(resultado.archivo.nombre, resultado.archivo.datos, TIPO_PDF)
-      const errorAlArchivar = await archivarSinPerder(() =>
-        archivarPdfDelMes(
+      const errorAlArchivar = await archivarSinPerder(async () => {
+        const sinFirma = firma ? await generarPdf(libro, anioMes, datos, ahora) : resultado
+        if (sinFirma.tipo === 'sin_datos') return
+        await archivarPdfDelMes(
           TIPO_DE_ARCHIVO[libro],
           anioMes,
-          resultado.archivo,
+          sinFirma.archivo,
           estadisticaDeLosDatos(datos, anioMes),
           ahora,
-        ),
-      )
+        )
+      })
       return { ...resultado, errorAlArchivar }
     },
     onSettled: () => {
@@ -221,7 +227,10 @@ interface PedidoDeCarta {
   firma?: FirmaDeCarta
 }
 
-/** Genera la carta de estadística del mes, la descarga y la archiva. */
+/**
+ * Genera la carta de estadística del mes, la descarga y la archiva. Como los PDF del mes, se
+ * archiva siempre sin firma (ADR-0022): si la descargada lleva la firma, se genera otra sin ella.
+ */
 export function useCartaDeEstadistica() {
   const cliente = useQueryClient()
   return useMutation({
@@ -241,9 +250,19 @@ export function useCartaDeEstadistica() {
       )
       if (firma) await registrarDelMes('estadistica', 'pdf', anioMes, archivo.nombre)
       descargarArchivo(archivo.nombre, archivo.datos, TIPO_PDF)
-      const errorAlArchivar = await archivarSinPerder(() =>
-        archivarPdfDelMes(TIPO_DE_ARCHIVO.estadistica, anioMes, archivo, estadistica, ahora),
-      )
+      const errorAlArchivar = await archivarSinPerder(async () => {
+        const sinFirma = firma
+          ? await generarCartaDeEstadistica(anioMes, datos, destinatario, ahora)
+          : { estadistica, ...archivo }
+        const { estadistica: estadisticaArchivada, ...archivoSinFirma } = sinFirma
+        await archivarPdfDelMes(
+          TIPO_DE_ARCHIVO.estadistica,
+          anioMes,
+          archivoSinFirma,
+          estadisticaArchivada,
+          ahora,
+        )
+      })
       return { archivo, errorAlArchivar }
     },
     onSettled: () => {

@@ -28,11 +28,13 @@ export interface Compania extends DatosCompania {
   id: string
   /**
    * Nombre del Director de operaciones: lo escribe solo el director en su sección de
-   * Configuración (Fase 9.3c, decisión de Darío); el admin lo ve sin poder cambiarlo.
+   * Configuración (Fase 9.3c, ADR-0022); el admin lo ve sin poder cambiarlo.
    */
   directorOperaciones: string | null
   /** Ruta de la imagen de la firma en el bucket privado «firmas» (null: sin firma). */
   firmaRuta: string | null
+  /** Quién subió la firma (lo pone la base): solo esa persona la usa, la cambia o la quita. */
+  firmaUsuarioId: string | null
   firmaActualizadaEn: string | null
 }
 

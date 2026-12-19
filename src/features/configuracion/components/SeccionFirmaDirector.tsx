@@ -10,7 +10,9 @@ import { useAvisos } from '@/shared/hooks/useAvisos'
 import { Boton, CampoTexto, Tarjeta } from '@/shared/ui'
 import { mensajeDeError } from '@/shared/utils/mensajeDeError'
 import {
+  FIRMA_DE_OTRO_USUARIO,
   useEliminarFirma,
+  useEstadoDeLaFirma,
   useGuardarNombreDelDirector,
   usePrepararFirma,
   useSubirFirma,
@@ -39,7 +41,8 @@ type Pedido = 'guardar' | 'eliminar' | null
  * Configuración del Director de operaciones (Fase 9.3c, ADR-0022): su nombre (el que va en la
  * línea de firma de las cartas y los libros) y la imagen de su firma. Al elegir la imagen se
  * vuelve transparente el fondo blanco, se recortan los márgenes y se muestra antes de guardar.
- * Guardar, reemplazar y eliminar la firma piden otra vez la contraseña.
+ * Guardar, reemplazar y eliminar la firma piden otra vez la contraseña. Si la firma cargada la
+ * subió otro usuario, no se puede cambiar ni subir otra (solo esa persona la cambia o la quita).
  */
 export function SeccionFirmaDirector({ compania }: { compania: Compania | null }) {
   const { avisar } = useAvisos()
@@ -53,6 +56,7 @@ export function SeccionFirmaDirector({ compania }: { compania: Compania | null }
   const preparar = usePrepararFirma()
   const subir = useSubirFirma()
   const eliminar = useEliminarFirma()
+  const estadoFirma = useEstadoDeLaFirma()
 
   // La URL de la vista previa se libera al cambiarla o al salir.
   useEffect(() => () => (vista ? URL.revokeObjectURL(vista.url) : undefined), [vista])
@@ -113,6 +117,7 @@ export function SeccionFirmaDirector({ compania }: { compania: Compania | null }
   }
 
   const tieneFirma = Boolean(compania.firmaRuta)
+  const ajena = tieneFirma && !estadoFirma.propia
   return (
     <>
       <Tarjeta titulo="Firma del Director de operaciones">
@@ -154,18 +159,26 @@ export function SeccionFirmaDirector({ compania }: { compania: Compania | null }
           PNG o JPG de máximo 2 MB, firma en tinta oscura sobre papel blanco. El fondo blanco se
           vuelve transparente y se recortan los márgenes.
         </p>
-        <div className={estilos.archivoFirma}>
-          <label htmlFor={idArchivo}>
-            {tieneFirma ? 'Elegir otra imagen para reemplazarla' : 'Elegir la imagen de la firma'}
-          </label>
-          <input
-            id={idArchivo}
-            type="file"
-            accept={TIPOS_DE_IMAGEN_DE_FIRMA.join(',')}
-            onChange={(e) => void elegir(e)}
-            disabled={preparar.isPending}
-          />
-        </div>
+        {ajena && (
+          <p className={estilos.nota} role="status">
+            {FIRMA_DE_OTRO_USUARIO}: solo esa persona la puede reemplazar o eliminar, y no puedes
+            usarla en tus documentos.
+          </p>
+        )}
+        {!ajena && (
+          <div className={estilos.archivoFirma}>
+            <label htmlFor={idArchivo}>
+              {tieneFirma ? 'Elegir otra imagen para reemplazarla' : 'Elegir la imagen de la firma'}
+            </label>
+            <input
+              id={idArchivo}
+              type="file"
+              accept={TIPOS_DE_IMAGEN_DE_FIRMA.join(',')}
+              onChange={(e) => void elegir(e)}
+              disabled={preparar.isPending}
+            />
+          </div>
+        )}
         {preparar.isPending && <p className={estilos.nota}>Preparando la imagen…</p>}
         {errorArchivo && (
           <p className={estilos.errorFormulario} role="alert">
@@ -189,7 +202,7 @@ export function SeccionFirmaDirector({ compania }: { compania: Compania | null }
               </Boton>
             </>
           )}
-          {!vista && tieneFirma && (
+          {!vista && tieneFirma && !ajena && (
             <Boton variante="peligro" onClick={() => setPedido('eliminar')}>
               Eliminar firma
             </Boton>

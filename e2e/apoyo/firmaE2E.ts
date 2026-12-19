@@ -61,7 +61,8 @@ export async function limpiarFirmaE2E(entorno: Entorno, resumen: ResumenLimpieza
       if (data && data.firma_ruta === marca.ruta) {
         const r = await c
           .from('compania')
-          .update({ firma_ruta: null, firma_actualizada_en: null })
+          // El dueño y la fecha los quita la base (disparador de compania).
+          .update({ firma_ruta: null })
           .eq('id', data.id)
         if (r.error) throw new Error(`No se pudo quitar la firma ficticia: ${r.error.message}`)
       }

@@ -6,15 +6,19 @@
 --   - privado.contrasena_reciente(): el token de la sesión trae un inicio de sesión con contraseña
 --     de hace 5 minutos o menos (dato «amr» de Supabase Auth). La app pide la contraseña y vuelve a
 --     iniciar sesión justo antes de firmar; así la base también lo exige.
---   - compania.firma_ruta y compania.firma_actualizada_en: dónde está la imagen de la firma.
---   - Bucket PRIVADO «firmas»: solo el director de operaciones lee y escribe, y solo con la
---     contraseña puesta hace 5 minutos o menos. El admin y el piloto no lo pueden leer.
+--   - privado.es_dueno_de_la_firma(): el usuario actual es quien subió la firma cargada.
+--   - compania.firma_ruta, compania.firma_usuario_id y compania.firma_actualizada_en: dónde está la
+--     imagen de la firma, quién la subió y cuándo. El dueño y la fecha los pone la base.
+--   - Bucket PRIVADO «firmas»: cada director de operaciones lee y escribe solo su carpeta
+--     (director/<su id>/), y solo con la contraseña puesta hace 5 minutos o menos. El admin y el
+--     piloto no lo pueden leer.
 --   - Tablas solicitudes_certificado (el piloto pide un certificado firmado) y documentos_firmados
 --     (registro de cada documento que sale con la firma).
 -- Cambia una cosa existente: public.compania, que hasta hoy solo escribía el admin, admite que el
 -- director de operaciones cambie su nombre (director_operaciones) y su firma; un disparador impide
--- que el director cambie otra columna y que el admin cambie esas (decisión de Darío: «el nombre lo
--- edita solo el director»).
+-- que el director cambie otra columna y que el admin cambie esas (decisión de Darío al pedir la
+-- sección solo para el director (19-dic-2026)). La firma queda amarrada a quien la subió: solo esa
+-- persona la usa, la reemplaza o la elimina; otro director sube la suya solo si no hay firma cargada.
 --
 -- La imagen de la firma no entra en los respaldos (los respaldos guardan solo datos de las tablas);
 -- las tablas nuevas sí, por eso el admin puede leerlas (la app solo se las muestra al director).
@@ -64,12 +68,43 @@ grant execute on function privado.contrasena_reciente() to authenticated;
 
 -- 2. Nombre y firma del director en la configuración de la compañía -------------------------------
 
--- La imagen ya procesada (fondo transparente, sin márgenes) se guarda como director/<uuid>.png;
--- cada imagen nueva lleva otro nombre y la anterior se borra.
+-- La imagen ya procesada (fondo transparente, sin márgenes) se guarda como
+-- director/<id de quien la subió>/<uuid>.png; cada imagen nueva lleva otro nombre y la anterior se
+-- borra. Si se borra la cuenta del dueño, firma_usuario_id queda en null y nadie puede usar ni
+-- cambiar esa firma desde la app (se quita desde el panel de Supabase).
 alter table public.compania
   add column firma_ruta text
-    check (firma_ruta ~ '^director/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'),
-  add column firma_actualizada_en timestamptz;
+    check (firma_ruta ~ (
+      '^director/'
+      || '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+      || '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'
+    )),
+  add column firma_usuario_id uuid references auth.users (id) on delete set null,
+  add column firma_actualizada_en timestamptz,
+  add constraint compania_firma_en_la_carpeta_de_su_dueno check (
+    firma_ruta is null
+    or firma_usuario_id is null
+    or split_part(firma_ruta, '/', 2) = firma_usuario_id::text
+  );
+
+-- El usuario actual es quien subió la firma cargada (firmar documentos y aprobar solicitudes).
+create or replace function privado.es_dueno_de_la_firma()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.compania c
+    where c.firma_ruta is not null
+      and c.firma_usuario_id = (select auth.uid())
+  )
+$$;
+
+revoke execute on function privado.es_dueno_de_la_firma() from public;
+grant execute on function privado.es_dueno_de_la_firma() to authenticated;
 
 create policy compania_update_director on public.compania
   for update to authenticated
@@ -85,7 +120,7 @@ set search_path = ''
 as $$
 declare
   propias constant text[] := array[
-    'director_operaciones', 'firma_ruta', 'firma_actualizada_en',
+    'director_operaciones', 'firma_ruta', 'firma_usuario_id', 'firma_actualizada_en',
     'updated_at', 'updated_by', 'created_at', 'created_by'
   ];
 begin
@@ -101,22 +136,48 @@ begin
       raise exception 'El director de operaciones solo puede cambiar su nombre y su firma.'
         using errcode = '42501';
     end if;
-    if new.firma_ruta is distinct from old.firma_ruta
-       and not (select privado.contrasena_reciente()) then
-      raise exception 'Para cambiar la firma hay que confirmar la contraseña.'
-        using errcode = '42501';
+    if new.firma_ruta is distinct from old.firma_ruta then
+      if not (select privado.contrasena_reciente()) then
+        raise exception 'Para cambiar la firma hay que confirmar la contraseña.'
+          using errcode = '42501';
+      end if;
+      -- Solo quien subió la firma la reemplaza o la elimina; otro director sube la suya solo si
+      -- no hay firma cargada.
+      if old.firma_ruta is not null
+         and old.firma_usuario_id is distinct from (select auth.uid()) then
+        raise exception 'La firma cargada pertenece a otro usuario: solo esa persona la puede cambiar.'
+          using errcode = '42501';
+      end if;
+      if new.firma_ruta is not null
+         and split_part(new.firma_ruta, '/', 2) <> (select auth.uid())::text then
+        raise exception 'La firma va en la carpeta de quien la sube.'
+          using errcode = '42501';
+      end if;
+      -- Quién la subió y cuándo los pone la base.
+      if new.firma_ruta is null then
+        new.firma_usuario_id := null;
+        new.firma_actualizada_en := null;
+      else
+        new.firma_usuario_id := (select auth.uid());
+        new.firma_actualizada_en := now();
+      end if;
+    else
+      new.firma_usuario_id := old.firma_usuario_id;
+      new.firma_actualizada_en := old.firma_actualizada_en;
     end if;
     return new;
   end if;
   if tg_op = 'INSERT' then
     if new.director_operaciones is not null
        or new.firma_ruta is not null
+       or new.firma_usuario_id is not null
        or new.firma_actualizada_en is not null then
       raise exception 'El nombre y la firma del director de operaciones solo los cambia el director.'
         using errcode = '42501';
     end if;
   elsif new.director_operaciones is distinct from old.director_operaciones
      or new.firma_ruta is distinct from old.firma_ruta
+     or new.firma_usuario_id is distinct from old.firma_usuario_id
      or new.firma_actualizada_en is distinct from old.firma_actualizada_en then
     raise exception 'El nombre y la firma del director de operaciones solo los cambia el director.'
       using errcode = '42501';
@@ -131,8 +192,9 @@ create trigger compania_cambios_permitidos before insert or update on public.com
   for each row execute function privado.compania_cambios_permitidos();
 
 -- 3. Bucket privado «firmas» ----------------------------------------------------------------------
---    Solo PNG (la app sube la imagen ya procesada), máximo 2 MB. Solo el director de operaciones,
---    y solo con la contraseña puesta hace 5 minutos o menos, para leer, subir, reemplazar y borrar.
+--    Solo PNG (la app sube la imagen ya procesada), máximo 2 MB. Cada director de operaciones solo
+--    en su carpeta (director/<su id>/), y solo con la contraseña puesta hace 5 minutos o menos,
+--    para leer, subir, reemplazar y borrar.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('firmas', 'firmas', false, 2097152, array['image/png']);
@@ -141,6 +203,8 @@ create policy firmas_select on storage.objects
   for select to authenticated
   using (
     bucket_id = 'firmas'
+    and (storage.foldername(name))[1] = 'director'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
     and (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
   );
@@ -148,6 +212,8 @@ create policy firmas_insert on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'firmas'
+    and (storage.foldername(name))[1] = 'director'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
     and (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
   );
@@ -155,11 +221,15 @@ create policy firmas_update on storage.objects
   for update to authenticated
   using (
     bucket_id = 'firmas'
+    and (storage.foldername(name))[1] = 'director'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
     and (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
   )
   with check (
     bucket_id = 'firmas'
+    and (storage.foldername(name))[1] = 'director'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
     and (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
   );
@@ -167,14 +237,17 @@ create policy firmas_delete on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'firmas'
+    and (storage.foldername(name))[1] = 'director'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
     and (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
   );
 
 -- 4. Solicitudes de certificado firmado -----------------------------------------------------------
 --    El piloto (o copiloto) pide su certificado de horas firmado para un periodo, con un motivo
---    opcional. El director de operaciones lo aprueba (genera el PDF firmado y lo guarda como
---    certificado del piloto, documento_id) o lo rechaza con un motivo que el piloto ve.
+--    opcional. El director de operaciones dueño de la firma lo aprueba (genera el PDF firmado y lo
+--    guarda como certificado del piloto, documento_id) o cualquier director de operaciones lo
+--    rechaza con un motivo que el piloto ve.
 
 create table public.solicitudes_certificado (
   id uuid primary key default gen_random_uuid(),
@@ -210,8 +283,8 @@ create index solicitudes_certificado_pendientes_idx
   on public.solicitudes_certificado (created_at) where estado = 'pendiente';
 
 -- Al resolver: solo se pasa de «pendiente» a «aprobada» o «rechazada», sin cambiar el pedido;
--- quién y cuándo los pone la base. Aprobar exige la contraseña reciente y un documento que sea
--- certificado de ese tripulante.
+-- quién y cuándo los pone la base. Aprobar exige la contraseña reciente, ser quien subió la firma
+-- cargada y un documento que sea certificado de ese tripulante.
 create or replace function privado.resolver_solicitud_certificado()
 returns trigger
 language plpgsql
@@ -234,6 +307,10 @@ begin
   if new.estado = 'aprobada' then
     if not (select privado.contrasena_reciente()) then
       raise exception 'Para aprobar hay que confirmar la contraseña.' using errcode = '42501';
+    end if;
+    if not (select privado.es_dueno_de_la_firma()) then
+      raise exception 'Solo quien subió la firma cargada puede aprobar con ella.'
+        using errcode = '42501';
     end if;
     if new.documento_id is null or not exists (
       select 1 from public.documentos d
@@ -291,9 +368,9 @@ create policy solicitudes_certificado_delete_admin on public.solicitudes_certifi
 
 -- 5. Registro de documentos firmados --------------------------------------------------------------
 --    Una fila por documento que sale con la firma: qué, para quién, de qué periodo, cuándo y quién
---    firmó. Solo lectura en la app. Lo inserta el director de operaciones al firmar (con la
---    contraseña reciente); quién y cuándo los pone la base. Nadie lo modifica; el admin puede borrar
---    filas (limpieza de datos de prueba) y la auditoría guarda lo borrado.
+--    firmó. Solo lectura en la app. Lo inserta el director de operaciones dueño de la firma al
+--    firmar (con la contraseña reciente); quién y cuándo los pone la base. Nadie lo modifica; el
+--    admin puede borrar filas (limpieza de datos de prueba) y la auditoría guarda lo borrado.
 
 create table public.documentos_firmados (
   id uuid primary key default gen_random_uuid(),
@@ -362,6 +439,7 @@ create policy documentos_firmados_insert_director on public.documentos_firmados
   with check (
     (select privado.es_director_de_operaciones())
     and (select privado.contrasena_reciente())
+    and (select privado.es_dueno_de_la_firma())
   );
 create policy documentos_firmados_delete_admin on public.documentos_firmados
   for delete to authenticated

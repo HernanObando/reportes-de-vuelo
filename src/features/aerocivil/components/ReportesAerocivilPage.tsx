@@ -257,7 +257,8 @@ function ArchivoDeReportes() {
     <Tarjeta titulo="Archivo de reportes">
       <p className={estilos.nota}>
         Cada PDF que se descarga aquí queda guardado por mes. Si se vuelve a generar, reemplaza al
-        anterior del mismo tipo y mes, y se actualiza la foto de la estadística del mes.
+        anterior del mismo tipo y mes, y se actualiza la foto de la estadística del mes. Aquí se
+        guarda siempre la versión sin firma.
       </p>
       {archivo.isPending && <Cargando texto="Cargando el archivo…" />}
       {archivo.isError && (
@@ -317,6 +318,11 @@ export function ReportesAerocivilPage() {
     programada: firmaProgramada,
   }
   const conTuFirma = (firma?: FirmaDescargada) => (firma ? ' con tu firma' : '')
+  /** El archivo de reportes guarda siempre la versión sin firma (ADR-0022). */
+  const quedoEnElArchivo = (nombre: string, firma?: FirmaDescargada) =>
+    firma
+      ? `Se descargó ${nombre} con tu firma. En el archivo quedó la versión sin firma.`
+      : `Se descargó ${nombre} y quedó en el archivo.`
 
   /**
    * Con firma, primero la contraseña (si falla, no se firma; el error queda en el diálogo); sin
@@ -363,11 +369,7 @@ export function ReportesAerocivilPage() {
         return
       }
       if (resultado.errorAlArchivar) avisar('error', resultado.errorAlArchivar)
-      else
-        avisar(
-          'exito',
-          `Se descargó ${resultado.archivo.nombre}${conTuFirma(firma)} y quedó en el archivo.`,
-        )
+      else avisar('exito', quedoEnElArchivo(resultado.archivo.nombre, firma))
       for (const aviso of resultado.archivo.avisos) avisar('info', aviso)
     } finally {
       setEnCurso(null)
@@ -385,8 +387,7 @@ export function ReportesAerocivilPage() {
         firma,
       })
       if (errorAlArchivar) avisar('error', errorAlArchivar)
-      else
-        avisar('exito', `Se descargó ${archivo.nombre}${conTuFirma(firma)} y quedó en el archivo.`)
+      else avisar('exito', quedoEnElArchivo(archivo.nombre, firma))
     } finally {
       setEnCurso(null)
     }
