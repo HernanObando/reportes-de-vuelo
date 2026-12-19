@@ -1,6 +1,7 @@
 # ADR-0022: Firma del Director de operaciones (Fase 9.3c)
 
-- **Estado:** Implementada en la rama `fase-9.3c-firma-director`, sin unir a `main`. Decisiones de Darío del
+- **Estado:** Implementada y **unida a `main` el 19-dic-2026**; la prueba manual de Darío está pendiente (sección 22
+  de la guía). Decisiones de Darío del
   19-dic-2026 (con su revisión de la migración del mismo día). Migración `20261219120000_firma_del_director.sql`
   **aplicada el 19-dic-2026** con la aprobación de Darío.
 - **Fecha:** 2026-12-19
